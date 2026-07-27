@@ -61,7 +61,7 @@ class _ItemsScreenState extends ConsumerState<ItemsScreen> {
   bool _sortAscending = true;
   bool _filtersExpanded = false;
   Timer? _searchDebounce;
-  
+
   // ── Items state ──────────────────────────────────────────────────────────
   // _rawItems = full accumulated list from all loaded pages.
   // _visibleItems = filtered/sorted projection of _rawItems (client-side only).
@@ -76,6 +76,13 @@ class _ItemsScreenState extends ConsumerState<ItemsScreen> {
   String? _pageCursorName;
   String? _pageCursorId;
   Object? _error;
+
+  // Display pagination (separate from the network fetch page size above):
+  // _visibleItems is sliced into fixed-size pages, navigated via the
+  // pagination bar at the bottom of the list instead of showing everything
+  // at once.
+  static const int _itemsPerPage = 20;
+  int _currentPage = 1;
 
   // Memoized stats - recomputed only when _visibleItems reference changes.
   Map<String, int>? _statsCache;
@@ -96,13 +103,14 @@ class _ItemsScreenState extends ConsumerState<ItemsScreen> {
     _searchCtrl.addListener(_onSearchChanged);
     _loadItems();
   }
-  
+
   void _onSearchChanged() {
     _searchDebounce?.cancel();
     _searchDebounce = Timer(const Duration(milliseconds: 250), () {
       if (!mounted) return;
       // Local filter only - no network call. Search filtering is instant
       // because all items are already in memory.
+      _currentPage = 1;
       _applyFiltersAndSort();
       _persistFilters();
     });
@@ -154,6 +162,7 @@ class _ItemsScreenState extends ConsumerState<ItemsScreen> {
       _pageCursorId = null;
       _error = null;
       _lastNetworkFetch = null;
+      _currentPage = 1;
     });
     if (mounted) {
       _loadItems();
@@ -266,7 +275,7 @@ class _ItemsScreenState extends ConsumerState<ItemsScreen> {
         catMap[cat.id] = cat;
         catNameMapLower[cat.name.trim().toLowerCase()] = cat;
       }
-      
+
       setState(() {
         _departments = ds;
         _categories = cs;
@@ -541,7 +550,8 @@ class _ItemsScreenState extends ConsumerState<ItemsScreen> {
             tooltip: 'View All Assets',
             onPressed: () {
               // Load from cache instantly
-              final cached = _cache.get<List<InventoryItem>>(CacheKeys.items(null, null));
+              final cached =
+                  _cache.get<List<InventoryItem>>(CacheKeys.items(null, null));
               Navigator.of(context).push(
                 MaterialPageRoute(
                   builder: (_) => AllItemsScreen(
@@ -608,6 +618,20 @@ class _ItemsScreenState extends ConsumerState<ItemsScreen> {
     final items = _visibleItems;
     final stats = _calculateStats(items);
 
+    // Slice the filtered list into a fixed-size page. _currentPage is
+    // clamped here (rather than mutated) so a shrinking filtered set never
+    // throws — it self-corrects once the user picks a valid page again.
+    final totalPages =
+        items.isEmpty ? 1 : (items.length / _itemsPerPage).ceil();
+    final currentPage = _currentPage < 1
+        ? 1
+        : (_currentPage > totalPages ? totalPages : _currentPage);
+    final pageStart = (currentPage - 1) * _itemsPerPage;
+    final pageEndUnclamped = pageStart + _itemsPerPage;
+    final pageEnd =
+        pageEndUnclamped > items.length ? items.length : pageEndUnclamped;
+    final pageItems = items.sublist(pageStart, pageEnd);
+
     final role = ref.watch(currentUserDataProvider).valueOrNull?.role;
     final compact = isOperatorLayoutRole(role);
 
@@ -630,7 +654,7 @@ class _ItemsScreenState extends ConsumerState<ItemsScreen> {
                 allLoaded: _allLoaded,
               ),
             ),
-          
+
           // Quick Stats
           SliverToBoxAdapter(
             child: Padding(
@@ -651,7 +675,9 @@ class _ItemsScreenState extends ConsumerState<ItemsScreen> {
                 ResponsiveHelper.responsivePadding(context).left,
                 0,
                 ResponsiveHelper.responsivePadding(context).right,
-                compact ? AppSpacing.sm : ResponsiveHelper.responsiveSpacing(context),
+                compact
+                    ? AppSpacing.sm
+                    : ResponsiveHelper.responsiveSpacing(context),
               ),
               child: _EnhancedFiltersBar(
                 searchController: _searchCtrl,
@@ -672,24 +698,28 @@ class _ItemsScreenState extends ConsumerState<ItemsScreen> {
                 onDeptChanged: (deptId) {
                   _selectedDeptId =
                       (deptId == null || deptId.isEmpty) ? null : deptId;
+                  _currentPage = 1;
                   _persistFilters();
                   _applyFiltersAndSort();
                 },
                 onCategoryChanged: (catId) {
                   _selectedCategoryId =
                       (catId == null || catId.isEmpty) ? null : catId;
+                  _currentPage = 1;
                   _persistFilters();
                   _applyFiltersAndSort();
                 },
                 onStatusChanged: (status) {
                   _selectedStatus =
                       (status == null || status.isEmpty) ? null : status;
+                  _currentPage = 1;
                   _persistFilters();
                   _applyFiltersAndSort();
                 },
                 onSortChanged: (sortBy, ascending) {
                   _sortBy = sortBy;
                   _sortAscending = ascending;
+                  _currentPage = 1;
                   _persistFilters();
                   _applyFiltersAndSort();
                 },
@@ -698,6 +728,7 @@ class _ItemsScreenState extends ConsumerState<ItemsScreen> {
                   _selectedCategoryId = null;
                   _selectedStatus = null;
                   _searchCtrl.clear();
+                  _currentPage = 1;
                   _persistFilters();
                   _applyFiltersAndSort();
                 },
@@ -716,17 +747,17 @@ class _ItemsScreenState extends ConsumerState<ItemsScreen> {
               child: _QuickActionsBar(
                 onAddNew: () => Navigator.of(context).pushNamed('/items/add'),
                 onScan: () => Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) => const QrScannerScreen(),
-                      ),
-                    ),
-                onGenerateQr: () =>
-                    Navigator.of(context).pushNamed(BulkQrPrintScreen.routeName),
+                  MaterialPageRoute(
+                    builder: (_) => const QrScannerScreen(),
+                  ),
+                ),
+                onGenerateQr: () => Navigator.of(context)
+                    .pushNamed(BulkQrPrintScreen.routeName),
                 onBulkAssign: () => Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) => const BulkAssignScreen(),
-                      ),
-                    ),
+                  MaterialPageRoute(
+                    builder: (_) => const BulkAssignScreen(),
+                  ),
+                ),
                 onAdvancedSearch: () {
                   Navigator.of(context).push(
                     MaterialPageRoute(
@@ -766,12 +797,13 @@ class _ItemsScreenState extends ConsumerState<ItemsScreen> {
                   crossAxisCount: ResponsiveHelper.gridColumns(context),
                   crossAxisSpacing: ResponsiveHelper.responsiveSpacing(context),
                   mainAxisSpacing: ResponsiveHelper.responsiveSpacing(context),
-                  childAspectRatio: ResponsiveHelper.isMobile(context) ? 0.75 : 0.85,
+                  childAspectRatio:
+                      ResponsiveHelper.isMobile(context) ? 0.75 : 0.85,
                 ),
                 delegate: SliverChildBuilderDelegate(
                   (context, index) {
-                    if (index >= items.length) return null;
-                    final item = items[index];
+                    if (index >= pageItems.length) return null;
+                    final item = pageItems[index];
                     return RepaintBoundary(
                       key: ValueKey(item.id),
                       child: _ItemCard(
@@ -781,12 +813,13 @@ class _ItemsScreenState extends ConsumerState<ItemsScreen> {
                       ),
                     );
                   },
-                  childCount: items.length,
+                  childCount: pageItems.length,
                   addAutomaticKeepAlives: false,
                   addRepaintBoundaries: false,
                   findChildIndexCallback: (key) {
                     if (key is ValueKey<String>) {
-                      final idx = items.indexWhere((i) => i.id == key.value);
+                      final idx =
+                          pageItems.indexWhere((i) => i.id == key.value);
                       return idx >= 0 ? idx : null;
                     }
                     return null;
@@ -804,8 +837,8 @@ class _ItemsScreenState extends ConsumerState<ItemsScreen> {
               sliver: SliverList(
                 delegate: SliverChildBuilderDelegate(
                   (context, index) {
-                    if (index >= items.length) return null;
-                    final item = items[index];
+                    if (index >= pageItems.length) return null;
+                    final item = pageItems[index];
                     return RepaintBoundary(
                       key: ValueKey(item.id),
                       child: Padding(
@@ -820,12 +853,13 @@ class _ItemsScreenState extends ConsumerState<ItemsScreen> {
                       ),
                     );
                   },
-                  childCount: items.length,
+                  childCount: pageItems.length,
                   addAutomaticKeepAlives: false,
                   addRepaintBoundaries: false,
                   findChildIndexCallback: (key) {
                     if (key is ValueKey<String>) {
-                      final idx = items.indexWhere((i) => i.id == key.value);
+                      final idx =
+                          pageItems.indexWhere((i) => i.id == key.value);
                       return idx >= 0 ? idx : null;
                     }
                     return null;
@@ -843,10 +877,18 @@ class _ItemsScreenState extends ConsumerState<ItemsScreen> {
               isLoading: _isLoadingMore,
             ),
           ),
+
+          if (totalPages > 1)
+            SliverToBoxAdapter(
+              child: _PaginationBar(
+                currentPage: currentPage,
+                totalPages: totalPages,
+                onPageChanged: (page) => setState(() => _currentPage = page),
+              ),
+            ),
           SliverToBoxAdapter(
             child: SizedBox(
-              height:
-                  rootShellTabScrollBottomInset(context, compact: compact),
+              height: rootShellTabScrollBottomInset(context, compact: compact),
             ),
           ),
         ],
@@ -876,9 +918,12 @@ class _QuickStatsGrid extends StatelessWidget {
         Icons.inventory_2,
         theme.colorScheme.primary,
       ),
-      _StatItem('Assigned', stats['assigned'] ?? 0, Icons.person, AppTheme.statusAssigned),
-      _StatItem('Available', stats['available'] ?? 0, Icons.check_circle, AppTheme.statusAvailable),
-      _StatItem('Maintenance', stats['maintenance'] ?? 0, Icons.build, AppTheme.statusMaintenance),
+      _StatItem('Assigned', stats['assigned'] ?? 0, Icons.person,
+          AppTheme.statusAssigned),
+      _StatItem('Available', stats['available'] ?? 0, Icons.check_circle,
+          AppTheme.statusAvailable),
+      _StatItem('Maintenance', stats['maintenance'] ?? 0, Icons.build,
+          AppTheme.statusMaintenance),
     ];
 
     final cross = ResponsiveHelper.metricsGridColumns(context);
@@ -893,8 +938,7 @@ class _QuickStatsGrid extends StatelessWidget {
         final tileW = (maxW - spacing * (cross - 1)) / cross;
         final tileH = tileW / aspect;
         final rows = (statItems.length / cross).ceil();
-        final gridH =
-            rows * tileH + (rows > 1 ? (rows - 1) * spacing : 0);
+        final gridH = rows * tileH + (rows > 1 ? (rows - 1) * spacing : 0);
 
         return SizedBox(
           height: gridH,
@@ -911,8 +955,8 @@ class _QuickStatsGrid extends StatelessWidget {
               final item = statItems[index];
               return Card(
                 shape: RoundedRectangleBorder(
-                  borderRadius:
-                      BorderRadius.circular(ResponsiveHelper.borderRadius(context)),
+                  borderRadius: AppSpacing.roundedXl,
+                  side: const BorderSide(color: Color(0xFFE5E5E5), width: 1),
                 ),
                 child: Padding(
                   padding: ResponsiveHelper.cardPadding(context),
@@ -925,10 +969,14 @@ class _QuickStatsGrid extends StatelessWidget {
                         size: ResponsiveHelper.iconSize(context, baseSize: 28),
                         color: item.color,
                       ),
-                      SizedBox(height: ResponsiveHelper.responsiveSpacing(context)),
+                      SizedBox(
+                          height: ResponsiveHelper.responsiveSpacing(context)),
                       Text(
                         '${item.value}',
-                        style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                        style: Theme.of(context)
+                            .textTheme
+                            .headlineSmall
+                            ?.copyWith(
                               fontWeight: FontWeight.bold,
                               color: item.color,
                               fontSize:
@@ -1067,6 +1115,182 @@ class _ListFooter extends StatelessWidget {
   }
 }
 
+// ── Pagination bar ────────────────────────────────────────────────────────────
+
+/// Right-aligned pager: prev/next arrows around numbered page pills, with an
+/// ellipsis collapsing runs of skipped pages. Clicking a number jumps
+/// straight to that page instead of scrolling through everything at once.
+class _PaginationBar extends StatelessWidget {
+  const _PaginationBar({
+    required this.currentPage,
+    required this.totalPages,
+    required this.onPageChanged,
+  });
+
+  final int currentPage;
+  final int totalPages;
+  final ValueChanged<int> onPageChanged;
+
+  static const String _ellipsis = '…';
+
+  List<Object> _pageEntries() {
+    if (totalPages <= 7) {
+      return List<Object>.generate(totalPages, (i) => i + 1);
+    }
+    final pages = <int>{1, totalPages, currentPage};
+    if (currentPage - 1 >= 1) pages.add(currentPage - 1);
+    if (currentPage + 1 <= totalPages) pages.add(currentPage + 1);
+    final sorted = pages.toList()..sort();
+    final entries = <Object>[];
+    for (var i = 0; i < sorted.length; i++) {
+      if (i > 0 && sorted[i] - sorted[i - 1] > 1) entries.add(_ellipsis);
+      entries.add(sorted[i]);
+    }
+    return entries;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+      decoration: const BoxDecoration(
+        border: Border(top: BorderSide(color: AppTheme.lightBorder)),
+      ),
+      child: Align(
+        alignment: Alignment.centerRight,
+        child: SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: [
+              _PageArrowButton(
+                icon: Icons.arrow_back_rounded,
+                enabled: currentPage > 1,
+                onTap: () => onPageChanged(currentPage - 1),
+              ),
+              const SizedBox(width: 8),
+              Row(
+                children: [
+                  for (final entry in _pageEntries()) ...[
+                    if (entry == _ellipsis)
+                      const _PageEllipsis()
+                    else
+                      _PageNumberButton(
+                        page: entry as int,
+                        isActive: entry == currentPage,
+                        onTap: () => onPageChanged(entry),
+                      ),
+                    const SizedBox(width: 2),
+                  ],
+                ],
+              ),
+              const SizedBox(width: 6),
+              _PageArrowButton(
+                icon: Icons.arrow_forward_rounded,
+                enabled: currentPage < totalPages,
+                onTap: () => onPageChanged(currentPage + 1),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _PageNumberButton extends StatelessWidget {
+  const _PageNumberButton({
+    required this.page,
+    required this.isActive,
+    required this.onTap,
+  });
+
+  final int page;
+  final bool isActive;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return SizedBox(
+      width: 40,
+      height: 40,
+      child: Material(
+        color: isActive ? AppTheme.primary : Colors.transparent,
+        borderRadius: BorderRadius.circular(8),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(8),
+          onTap: isActive ? null : onTap,
+          child: Center(
+            child: Text(
+              '$page',
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: isActive ? Colors.white : cs.onSurface,
+                  ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _PageEllipsis extends StatelessWidget {
+  const _PageEllipsis();
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: 40,
+      height: 40,
+      child: Center(
+        child: Text(
+          '…',
+          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+        ),
+      ),
+    );
+  }
+}
+
+class _PageArrowButton extends StatelessWidget {
+  const _PageArrowButton({
+    required this.icon,
+    required this.enabled,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final bool enabled;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return SizedBox(
+      width: 40,
+      height: 40,
+      child: Material(
+        color: cs.surface,
+        shape: RoundedRectangleBorder(
+          side: const BorderSide(color: AppTheme.lightBorder),
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(8),
+          onTap: enabled ? onTap : null,
+          child: Icon(
+            icon,
+            size: 20,
+            color: enabled ? AppTheme.primary : cs.onSurfaceVariant,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _EnhancedFiltersBar extends StatelessWidget {
   const _EnhancedFiltersBar({
     required this.searchController,
@@ -1102,8 +1326,19 @@ class _EnhancedFiltersBar extends StatelessWidget {
   final void Function(String, bool) onSortChanged;
   final VoidCallback onClear;
 
-  static const _statusOptions = <String>['', 'available', 'assigned', 'maintenance', 'retired'];
-  static const _sortOptions = <String>['name', 'assetId', 'status', 'purchaseDate'];
+  static const _statusOptions = <String>[
+    '',
+    'available',
+    'assigned',
+    'maintenance',
+    'retired'
+  ];
+  static const _sortOptions = <String>[
+    'name',
+    'assetId',
+    'status',
+    'purchaseDate'
+  ];
 
   @override
   Widget build(BuildContext context) {
@@ -1114,7 +1349,8 @@ class _EnhancedFiltersBar extends StatelessWidget {
 
     return Card(
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(ResponsiveHelper.borderRadius(context)),
+        borderRadius: AppSpacing.roundedXl,
+        side: const BorderSide(color: Color(0xFFE5E5E5), width: 1),
       ),
       child: Column(
         children: [
@@ -1146,7 +1382,8 @@ class _EnhancedFiltersBar extends StatelessWidget {
                 ),
                 const SizedBox(width: 12),
                 IconButton(
-                  icon: Icon(filtersExpanded ? Icons.expand_less : Icons.expand_more),
+                  icon: Icon(
+                      filtersExpanded ? Icons.expand_less : Icons.expand_more),
                   tooltip: filtersExpanded ? 'Hide Filters' : 'Show Filters',
                   onPressed: onFiltersToggle,
                 ),
@@ -1181,7 +1418,9 @@ class _EnhancedFiltersBar extends StatelessWidget {
                     runSpacing: 12,
                     children: [
                       SizedBox(
-                        width: ResponsiveHelper.isMobile(context) ? double.infinity : 200,
+                        width: ResponsiveHelper.isMobile(context)
+                            ? double.infinity
+                            : 200,
                         child: DropdownButtonFormField<String>(
                           value: selectedDeptId ?? '',
                           isExpanded: true,
@@ -1190,16 +1429,20 @@ class _EnhancedFiltersBar extends StatelessWidget {
                             border: OutlineInputBorder(),
                           ),
                           items: <DropdownMenuItem<String>>[
-                            const DropdownMenuItem(value: '', child: Text('All Departments')),
+                            const DropdownMenuItem(
+                                value: '', child: Text('All Departments')),
                             ...departments.map(
-                              (d) => DropdownMenuItem(value: d.id, child: Text(d.name)),
+                              (d) => DropdownMenuItem(
+                                  value: d.id, child: Text(d.name)),
                             ),
                           ],
                           onChanged: onDeptChanged,
                         ),
                       ),
                       SizedBox(
-                        width: ResponsiveHelper.isMobile(context) ? double.infinity : 200,
+                        width: ResponsiveHelper.isMobile(context)
+                            ? double.infinity
+                            : 200,
                         child: DropdownButtonFormField<String>(
                           value: selectedCategoryId ?? '',
                           isExpanded: true,
@@ -1208,16 +1451,20 @@ class _EnhancedFiltersBar extends StatelessWidget {
                             border: OutlineInputBorder(),
                           ),
                           items: <DropdownMenuItem<String>>[
-                            const DropdownMenuItem(value: '', child: Text('All Categories')),
+                            const DropdownMenuItem(
+                                value: '', child: Text('All Categories')),
                             ...categories.map(
-                              (c) => DropdownMenuItem(value: c.id, child: Text(c.name)),
+                              (c) => DropdownMenuItem(
+                                  value: c.id, child: Text(c.name)),
                             ),
                           ],
                           onChanged: onCategoryChanged,
                         ),
                       ),
                       SizedBox(
-                        width: ResponsiveHelper.isMobile(context) ? double.infinity : 180,
+                        width: ResponsiveHelper.isMobile(context)
+                            ? double.infinity
+                            : 180,
                         child: DropdownButtonFormField<String>(
                           value: selectedStatus ?? '',
                           isExpanded: true,
@@ -1229,7 +1476,9 @@ class _EnhancedFiltersBar extends StatelessWidget {
                               .map(
                                 (s) => DropdownMenuItem(
                                   value: s,
-                                  child: Text(s.isEmpty ? 'All Statuses' : s.toUpperCase()),
+                                  child: Text(s.isEmpty
+                                      ? 'All Statuses'
+                                      : s.toUpperCase()),
                                 ),
                               )
                               .toList(),
@@ -1237,7 +1486,9 @@ class _EnhancedFiltersBar extends StatelessWidget {
                         ),
                       ),
                       SizedBox(
-                        width: ResponsiveHelper.isMobile(context) ? double.infinity : 180,
+                        width: ResponsiveHelper.isMobile(context)
+                            ? double.infinity
+                            : 180,
                         child: DropdownButtonFormField<String>(
                           value: sortBy,
                           isExpanded: true,
@@ -1251,7 +1502,8 @@ class _EnhancedFiltersBar extends StatelessWidget {
                                   value: s,
                                   child: Text(s == 'purchaseDate'
                                       ? 'Purchase Date'
-                                      : s.substring(0, 1).toUpperCase() + s.substring(1)),
+                                      : s.substring(0, 1).toUpperCase() +
+                                          s.substring(1)),
                                 ),
                               )
                               .toList(),
@@ -1263,7 +1515,9 @@ class _EnhancedFiltersBar extends StatelessWidget {
                         ),
                       ),
                       IconButton(
-                        icon: Icon(sortAscending ? Icons.arrow_upward : Icons.arrow_downward),
+                        icon: Icon(sortAscending
+                            ? Icons.arrow_upward
+                            : Icons.arrow_downward),
                         tooltip: sortAscending ? 'Ascending' : 'Descending',
                         onPressed: () {
                           onSortChanged(sortBy, !sortAscending);
@@ -1335,15 +1589,17 @@ class _QuickActionsBar extends StatelessWidget {
             ),
           ),
         ),
-        if (!ResponsiveHelper.isMobile(context))
-          OutlinedButton.icon(
-            onPressed: onGenerateQr,
-            icon: const Icon(Icons.qr_code_2),
-            label: const Text('Generate QR'),
-            style: OutlinedButton.styleFrom(
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+        OutlinedButton.icon(
+          onPressed: onGenerateQr,
+          icon: const Icon(Icons.qr_code_2),
+          label: const Text('Generate QR'),
+          style: OutlinedButton.styleFrom(
+            padding: EdgeInsets.symmetric(
+              horizontal: ResponsiveHelper.isMobile(context) ? 16 : 24,
+              vertical: 12,
             ),
           ),
+        ),
         ItemManagementOnly(
           child: OutlinedButton.icon(
             onPressed: onBulkAssign,
@@ -1381,7 +1637,8 @@ class _ItemCard extends StatelessWidget {
     return Card(
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(ResponsiveHelper.borderRadius(context)),
+        borderRadius: AppSpacing.roundedXl,
+        side: const BorderSide(color: Color(0xFFE5E5E5), width: 1),
       ),
       child: InkWell(
         onTap: () {
@@ -1400,7 +1657,8 @@ class _ItemCard extends StatelessWidget {
               child: Container(
                 width: double.infinity,
                 color: theme.colorScheme.surfaceContainerHighest,
-                child: item.thumbnailUrl != null && item.thumbnailUrl!.isNotEmpty
+                child: item.thumbnailUrl != null &&
+                        item.thumbnailUrl!.isNotEmpty
                     ? Builder(
                         builder: (context) {
                           final imageUrl = item.thumbnailUrl!;
@@ -1488,18 +1746,22 @@ class _ItemCard extends StatelessWidget {
                       children: [
                         Text(
                           item.name,
-                          style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                                fontWeight: FontWeight.bold,
-                              ),
+                          style:
+                              Theme.of(context).textTheme.titleSmall?.copyWith(
+                                    fontWeight: FontWeight.bold,
+                                  ),
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                         ),
                         const SizedBox(height: 4),
                         Text(
                           item.assetId,
-                          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                                color: Theme.of(context).colorScheme.onSurfaceVariant,
-                              ),
+                          style:
+                              Theme.of(context).textTheme.bodySmall?.copyWith(
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .onSurfaceVariant,
+                                  ),
                         ),
                         if (departmentLabel.isNotEmpty) ...[
                           const SizedBox(height: 4),
@@ -1509,14 +1771,19 @@ class _ItemCard extends StatelessWidget {
                               Icon(
                                 Icons.apartment,
                                 size: 12,
-                                color: theme.colorScheme.onSurface.withOpacity(0.6),
+                                color: theme.colorScheme.onSurface
+                                    .withOpacity(0.6),
                               ),
                               const SizedBox(width: 4),
                               Flexible(
                                 child: Text(
                                   departmentLabel,
-                                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                                        color: theme.colorScheme.onSurface.withOpacity(0.6),
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .bodySmall
+                                      ?.copyWith(
+                                        color: theme.colorScheme.onSurface
+                                            .withOpacity(0.6),
                                         fontSize: 11,
                                       ),
                                   maxLines: 1,
@@ -1534,14 +1801,19 @@ class _ItemCard extends StatelessWidget {
                               Icon(
                                 Icons.category,
                                 size: 12,
-                                color: theme.colorScheme.onSurface.withOpacity(0.6),
+                                color: theme.colorScheme.onSurface
+                                    .withOpacity(0.6),
                               ),
                               const SizedBox(width: 4),
                               Flexible(
                                 child: Text(
                                   categoryLabel,
-                                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                                        color: theme.colorScheme.onSurface.withOpacity(0.6),
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .bodySmall
+                                      ?.copyWith(
+                                        color: theme.colorScheme.onSurface
+                                            .withOpacity(0.6),
                                         fontSize: 11,
                                       ),
                                   maxLines: 1,
@@ -1551,7 +1823,8 @@ class _ItemCard extends StatelessWidget {
                             ],
                           ),
                         ],
-                        if (item.assignedTo != null && item.assignedTo!.isNotEmpty) ...[
+                        if (item.assignedTo != null &&
+                            item.assignedTo!.isNotEmpty) ...[
                           const SizedBox(height: 4),
                           Row(
                             mainAxisSize: MainAxisSize.min,
@@ -1565,7 +1838,10 @@ class _ItemCard extends StatelessWidget {
                               Flexible(
                                 child: Text(
                                   item.assignedTo!,
-                                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .bodySmall
+                                      ?.copyWith(
                                         color: AppTheme.statusAssigned,
                                         fontSize: 11,
                                       ),
@@ -1583,15 +1859,16 @@ class _ItemCard extends StatelessWidget {
                       children: [
                         Container(
                           padding: const EdgeInsets.symmetric(
-                              horizontal: AppSpacing.sm, vertical: AppSpacing.xs),
+                              horizontal: AppSpacing.sm,
+                              vertical: AppSpacing.xs),
                           decoration: BoxDecoration(
                             color: context.getStatusBgColor(item.status),
                             borderRadius: AppSpacing.roundedSm,
                           ),
                           child: Text(
                             (item.status ?? 'Unknown')
-                                .substring(0, 1)
-                                .toUpperCase() +
+                                    .substring(0, 1)
+                                    .toUpperCase() +
                                 (item.status ?? 'Unknown').substring(1),
                             style: TextStyle(
                                 fontSize: 10,
@@ -1634,7 +1911,8 @@ class _EnhancedItemCard extends StatelessWidget {
 
     return Card(
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(ResponsiveHelper.borderRadius(context)),
+        borderRadius: AppSpacing.roundedXl,
+        side: const BorderSide(color: Color(0xFFE5E5E5), width: 1),
       ),
       child: InkWell(
         onTap: () {
@@ -1651,7 +1929,8 @@ class _EnhancedItemCard extends StatelessWidget {
               // Thumbnail
               ClipRRect(
                 borderRadius: BorderRadius.circular(12),
-                child: item.thumbnailUrl != null && item.thumbnailUrl!.isNotEmpty
+                child: item.thumbnailUrl != null &&
+                        item.thumbnailUrl!.isNotEmpty
                     ? Builder(
                         builder: (context) {
                           final imageUrl = item.thumbnailUrl!;
@@ -1690,7 +1969,8 @@ class _EnhancedItemCard extends StatelessWidget {
                               return Container(
                                 width: 80,
                                 height: 80,
-                                color: theme.colorScheme.surfaceContainerHighest,
+                                color:
+                                    theme.colorScheme.surfaceContainerHighest,
                                 child: Icon(
                                   Icons.broken_image,
                                   color: theme.colorScheme.error,
@@ -1722,7 +2002,10 @@ class _EnhancedItemCard extends StatelessWidget {
                         Expanded(
                           child: Text(
                             item.name,
-                            style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                            style: Theme.of(context)
+                                .textTheme
+                                .titleMedium
+                                ?.copyWith(
                                   fontWeight: FontWeight.bold,
                                 ),
                             maxLines: 1,
@@ -1731,13 +2014,18 @@ class _EnhancedItemCard extends StatelessWidget {
                         ),
                         Chip(
                           label: Text(
-                            (item.status ?? 'Unknown').substring(0, 1).toUpperCase() +
+                            (item.status ?? 'Unknown')
+                                    .substring(0, 1)
+                                    .toUpperCase() +
                                 (item.status ?? 'Unknown').substring(1),
-                            style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold),
+                            style: const TextStyle(
+                                fontSize: 10, fontWeight: FontWeight.bold),
                           ),
-                          backgroundColor: context.getStatusBgColor(item.status),
+                          backgroundColor:
+                              context.getStatusBgColor(item.status),
                           labelStyle: TextStyle(color: statusColor),
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 8, vertical: 4),
                           visualDensity: VisualDensity.compact,
                           side: BorderSide.none,
                         ),
@@ -1759,12 +2047,19 @@ class _EnhancedItemCard extends StatelessWidget {
                           Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Icon(Icons.apartment, size: 14, color: theme.colorScheme.onSurface.withOpacity(0.6)),
+                              Icon(Icons.apartment,
+                                  size: 14,
+                                  color: theme.colorScheme.onSurface
+                                      .withOpacity(0.6)),
                               const SizedBox(width: 4),
                               Text(
                                 departmentLabel,
-                                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                                      color: theme.colorScheme.onSurface.withOpacity(0.6),
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .bodySmall
+                                    ?.copyWith(
+                                      color: theme.colorScheme.onSurface
+                                          .withOpacity(0.6),
                                     ),
                               ),
                             ],
@@ -1773,26 +2068,38 @@ class _EnhancedItemCard extends StatelessWidget {
                           Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Icon(Icons.category, size: 14, color: theme.colorScheme.onSurface.withOpacity(0.6)),
+                              Icon(Icons.category,
+                                  size: 14,
+                                  color: theme.colorScheme.onSurface
+                                      .withOpacity(0.6)),
                               const SizedBox(width: 4),
                               Text(
                                 categoryLabel,
-                                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                                      color: theme.colorScheme.onSurface.withOpacity(0.6),
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .bodySmall
+                                    ?.copyWith(
+                                      color: theme.colorScheme.onSurface
+                                          .withOpacity(0.6),
                                     ),
                               ),
                             ],
                           ),
-                        if (item.assignedTo != null && item.assignedTo!.isNotEmpty)
+                        if (item.assignedTo != null &&
+                            item.assignedTo!.isNotEmpty)
                           Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Icon(Icons.person, size: 14, color: AppTheme.statusAssigned),
+                              Icon(Icons.person,
+                                  size: 14, color: AppTheme.statusAssigned),
                               const SizedBox(width: 4),
                               Flexible(
                                 child: Text(
                                   item.assignedTo!,
-                                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .bodySmall
+                                      ?.copyWith(
                                         color: AppTheme.statusAssigned,
                                       ),
                                   maxLines: 1,
@@ -1805,12 +2112,20 @@ class _EnhancedItemCard extends StatelessWidget {
                           Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Icon(Icons.calendar_today, size: 14, color: theme.colorScheme.onSurface.withOpacity(0.6)),
+                              Icon(Icons.calendar_today,
+                                  size: 14,
+                                  color: theme.colorScheme.onSurface
+                                      .withOpacity(0.6)),
                               const SizedBox(width: 4),
                               Text(
-                                DateFormatter.formatDateShort(item.purchaseDate),
-                                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                                      color: theme.colorScheme.onSurface.withOpacity(0.6),
+                                DateFormatter.formatDateShort(
+                                    item.purchaseDate),
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .bodySmall
+                                    ?.copyWith(
+                                      color: theme.colorScheme.onSurface
+                                          .withOpacity(0.6),
                                     ),
                               ),
                             ],

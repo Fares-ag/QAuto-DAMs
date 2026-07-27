@@ -48,7 +48,7 @@ class _StatusChart extends StatelessWidget {
       return const SizedBox.shrink();
     }
 
-    final colors = AppTheme.chartColors;
+    const colors = AppTheme.chartColors;
 
     return Card(
       child: Padding(

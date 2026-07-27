@@ -167,7 +167,7 @@ class QuarterlyReportService {
               child: pw.Container(
                 width: 300,
                 height: 300,
-                decoration: pw.BoxDecoration(
+                decoration: const pw.BoxDecoration(
                   shape: pw.BoxShape.circle,
                   color: _brandPrimaryLight,
                 ),
@@ -296,7 +296,7 @@ class QuarterlyReportService {
                   // Subtitle
                   pw.Text(
                     'Comprehensive inventory analysis and asset tracking overview',
-                    style: pw.TextStyle(
+                    style: const pw.TextStyle(
                       fontSize: 16,
                       color: _grey400,
                       lineSpacing: 2,
@@ -305,7 +305,7 @@ class QuarterlyReportService {
                   pw.SizedBox(height: 8),
                   pw.Text(
                     _sanitize(dateRange),
-                    style: pw.TextStyle(
+                    style: const pw.TextStyle(
                       fontSize: 14,
                       color: _brandAccentLight,
                       letterSpacing: 0.5,
@@ -320,7 +320,7 @@ class QuarterlyReportService {
                     decoration: pw.BoxDecoration(
                       color: _brandPrimaryLight,
                       border: pw.Border.all(
-                        color: PdfColor.fromInt(0xFF2D3A4F),
+                        color: const PdfColor.fromInt(0xFF2D3A4F),
                         width: 1,
                       ),
                     ),
@@ -394,7 +394,7 @@ class QuarterlyReportService {
             pw.SizedBox(height: 8),
             pw.Text(
               _sanitize('A high-level overview of asset portfolio for $dateRange.'),
-              style: pw.TextStyle(fontSize: 11, color: _grey600),
+              style: const pw.TextStyle(fontSize: 11, color: _grey600),
             ),
             pw.SizedBox(height: 24),
 
@@ -637,7 +637,7 @@ class QuarterlyReportService {
                 if (isFirst)
                   pw.Text(
                     'Complete listing of all ${items.length} assets sorted by department.',
-                    style: pw.TextStyle(fontSize: 10, color: _grey600),
+                    style: const pw.TextStyle(fontSize: 10, color: _grey600),
                   ),
                 if (isFirst) pw.SizedBox(height: 12),
                 _styledTable(tableHeaders, chunk),
@@ -662,7 +662,7 @@ class QuarterlyReportService {
                         pw.Spacer(),
                         pw.Text(
                           'End of Asset Register',
-                          style: pw.TextStyle(
+                          style: const pw.TextStyle(
                               fontSize: 9, color: _grey500),
                         ),
                       ],
@@ -707,7 +707,7 @@ class QuarterlyReportService {
               child: pw.Container(
                 width: 350,
                 height: 350,
-                decoration: pw.BoxDecoration(
+                decoration: const pw.BoxDecoration(
                   shape: pw.BoxShape.circle,
                   color: _brandPrimaryLight,
                 ),
@@ -762,7 +762,7 @@ class QuarterlyReportService {
                   pw.SizedBox(height: 12),
                   pw.Text(
                     'Q$quarter $year Quarterly Asset Report',
-                    style: pw.TextStyle(
+                    style: const pw.TextStyle(
                       fontSize: 16,
                       color: _brandAccentLight,
                     ),
@@ -772,7 +772,7 @@ class QuarterlyReportService {
                   pw.Container(
                     width: double.infinity,
                     height: 1,
-                    color: PdfColor.fromInt(0xFF2D3A4F),
+                    color: const PdfColor.fromInt(0xFF2D3A4F),
                   ),
                   pw.SizedBox(height: 30),
 
@@ -791,14 +791,14 @@ class QuarterlyReportService {
                     padding: const pw.EdgeInsets.all(16),
                     decoration: pw.BoxDecoration(
                       border: pw.Border.all(
-                        color: PdfColor.fromInt(0xFF2D3A4F),
+                        color: const PdfColor.fromInt(0xFF2D3A4F),
                       ),
                     ),
                     child: pw.Text(
                       'This document contains confidential information. '
                       'Distribution is limited to authorized personnel only. '
                       'Do not reproduce without written consent.',
-                      style: pw.TextStyle(
+                      style: const pw.TextStyle(
                         fontSize: 9,
                         color: _grey500,
                         lineSpacing: 3,
@@ -832,7 +832,7 @@ class QuarterlyReportService {
         ),
         pw.Text(
           _sanitize(value),
-          style: pw.TextStyle(
+          style: const pw.TextStyle(
             fontSize: 12,
             color: _white,
           ),
@@ -890,7 +890,7 @@ class QuarterlyReportService {
         pw.Container(
           width: double.infinity,
           height: 2,
-          decoration: pw.BoxDecoration(
+          decoration: const pw.BoxDecoration(
             gradient: pw.LinearGradient(
               colors: [_contentAccent, _contentTeal],
             ),
@@ -911,7 +911,7 @@ class QuarterlyReportService {
         children: [
           pw.Text(
             _sanitize('$companyName  |  Q$quarter $year Quarterly Report'),
-            style: pw.TextStyle(fontSize: 8, color: _grey500),
+            style: const pw.TextStyle(fontSize: 8, color: _grey500),
           ),
           pw.Spacer(),
           pw.Text(
@@ -926,7 +926,7 @@ class QuarterlyReportService {
           pw.SizedBox(width: 16),
           pw.Text(
             'Page ${context.pageNumber} of ${context.pagesCount}',
-            style: pw.TextStyle(fontSize: 8, color: _grey500),
+            style: const pw.TextStyle(fontSize: 8, color: _grey500),
           ),
         ],
       ),
@@ -1078,7 +1078,7 @@ class QuarterlyReportService {
                         pw.SizedBox(width: 8),
                         pw.Text(
                           _sanitize(_capitalize(entry.key)),
-                          style: pw.TextStyle(
+                          style: const pw.TextStyle(
                               fontSize: 9, color: _grey900),
                         ),
                       ],
@@ -1125,7 +1125,7 @@ class QuarterlyReportService {
                         pw.SizedBox(width: 8),
                         pw.Text(
                           '${pct.toStringAsFixed(1)}%',
-                          style: pw.TextStyle(
+                          style: const pw.TextStyle(
                               fontSize: 8, color: _grey600),
                         ),
                       ],
@@ -1220,7 +1220,7 @@ class QuarterlyReportService {
                           pw.Expanded(
                             child: pw.Text(
                               _sanitize(entry.key),
-                              style: pw.TextStyle(
+                              style: const pw.TextStyle(
                                 fontSize: 9,
                                 color: _grey900,
                               ),
@@ -1244,7 +1244,7 @@ class QuarterlyReportService {
                       flex: 2,
                       child: pw.Text(
                         '${pct.toStringAsFixed(1)}%',
-                        style: pw.TextStyle(
+                        style: const pw.TextStyle(
                             fontSize: 9, color: _grey600),
                       ),
                     ),
@@ -1311,7 +1311,7 @@ class QuarterlyReportService {
                   width: 100,
                   child: pw.Text(
                     _truncate(_sanitize(entry.key), 16),
-                    style: pw.TextStyle(
+                    style: const pw.TextStyle(
                         fontSize: 8, color: _grey700),
                   ),
                 ),
@@ -1367,8 +1367,8 @@ class QuarterlyReportService {
   pw.Widget _styledTable(
       List<String> headers, List<List<String>> rows) {
     return pw.Table(
-        border: pw.TableBorder(
-          horizontalInside: const pw.BorderSide(
+        border: const pw.TableBorder(
+          horizontalInside: pw.BorderSide(
             color: _grey200,
             width: 0.5,
           ),
@@ -1416,7 +1416,7 @@ class QuarterlyReportService {
                       ? _statusBadge(cell.value)
                       : pw.Text(
                           _sanitize(cell.value),
-                          style: pw.TextStyle(
+                          style: const pw.TextStyle(
                             fontSize: 8,
                             color: _grey900,
                           ),

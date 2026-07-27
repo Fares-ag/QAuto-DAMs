@@ -28,7 +28,20 @@ class PermissionGuardWrapper extends ConsumerWidget {
       ),
       error: (_, __) => Scaffold(
         appBar: AppBar(title: const Text('Error')),
-        body: const Center(child: Text('Failed to load permissions')),
+        body: Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text('Failed to load permissions. Check your connection.'),
+              AppSpacing.gapXl2,
+              FilledButton.icon(
+                onPressed: () => ref.invalidate(currentUserDataProvider),
+                icon: const Icon(Icons.refresh_rounded),
+                label: const Text('Retry'),
+              ),
+            ],
+          ),
+        ),
       ),
       data: (user) {
         if (user == null) {

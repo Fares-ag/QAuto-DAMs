@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:fl_chart/fl_chart.dart';
@@ -37,16 +39,20 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
     final issueService = context.read<IssueService>();
 
     // Load all data
-    final items = await catalog.listAllItems(pageSize: 500); // Reduced from 10000 to minimize memory
-    final departments = await departmentService.listDepartments(includeInactive: true);
+    final items = await catalog.listAllItems(
+        pageSize: 500); // Reduced from 10000 to minimize memory
+    final departments =
+        await departmentService.listDepartments(includeInactive: true);
     final categories = await catalog.listCategories(includeInactive: true);
     final staff = await staffService.listStaff(activeOnly: false);
-    final issues = await issueService.listOpenIssues(limit: 200); // Reduced from 1000
-    
+    final issues =
+        await issueService.listOpenIssues(limit: 200); // Reduced from 1000
+
     // Load history for trends - get recent history with large limit
     // Note: For production, consider adding pagination or date-range queries
-    final allHistory = await historyService.recentHistory(limit: 500); // Reduced from 5000
-    
+    final allHistory =
+        await historyService.recentHistory(limit: 500); // Reduced from 5000
+
     // Filter history by time range
     final now = DateTime.now();
     final filteredHistory = _filterHistoryByTimeRange(allHistory, now);
@@ -59,71 +65,79 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
     final locationCounts = <String, int>{};
     final valueByDepartment = <String, double>{};
     final valueByCategory = <String, double>{};
-    
+
     // Daily activity for trends
     final dailyActivity = <String, int>{};
     final dailyCheckIns = <String, int>{};
     final dailyCheckOuts = <String, int>{};
-    
+
     // Monthly trends
     final monthlyActivity = <String, int>{};
-    
+
     // Staff activity
     final staffActivity = <String, int>{};
-    
+
     // Process items
     for (final item in items) {
       // Category counts
-      final categoryKey = item.categoryId.isEmpty ? 'Uncategorized' : item.categoryId;
-      categoryCounts.update(categoryKey, (value) => value + 1, ifAbsent: () => 1);
-      
+      final categoryKey =
+          item.categoryId.isEmpty ? 'Uncategorized' : item.categoryId;
+      categoryCounts.update(categoryKey, (value) => value + 1,
+          ifAbsent: () => 1);
+
       // Department counts
-      final deptKey = item.departmentId.isEmpty ? 'Unassigned' : item.departmentId;
+      final deptKey =
+          item.departmentId.isEmpty ? 'Unassigned' : item.departmentId;
       departmentCounts.update(deptKey, (value) => value + 1, ifAbsent: () => 1);
-      
+
       // Status counts
       final statusKey = item.status ?? 'unknown';
       statusCounts.update(statusKey, (value) => value + 1, ifAbsent: () => 1);
-      
+
       // Staff counts
       if (item.assignedTo != null && item.assignedTo!.isNotEmpty) {
-        staffCounts.update(item.assignedTo!, (value) => value + 1, ifAbsent: () => 1);
+        staffCounts.update(item.assignedTo!, (value) => value + 1,
+            ifAbsent: () => 1);
       }
-      
+
       // Location counts
       if (item.locationId != null && item.locationId!.isNotEmpty) {
-        locationCounts.update(item.locationId!, (value) => value + 1, ifAbsent: () => 1);
+        locationCounts.update(item.locationId!, (value) => value + 1,
+            ifAbsent: () => 1);
       }
-      
+
       // Value calculations
       final value = item.purchasePrice ?? 0.0;
       if (value > 0) {
-        valueByDepartment.update(deptKey, (v) => v + value, ifAbsent: () => value);
-        valueByCategory.update(categoryKey, (v) => v + value, ifAbsent: () => value);
+        valueByDepartment.update(deptKey, (v) => v + value,
+            ifAbsent: () => value);
+        valueByCategory.update(categoryKey, (v) => v + value,
+            ifAbsent: () => value);
       }
     }
-    
+
     // Process history for trends
     for (final entry in filteredHistory) {
       if (entry.timestamp == null) continue;
-      
+
       final date = entry.timestamp!.toLocal();
-      final dateKey = '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
+      final dateKey =
+          '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
       final monthKey = '${date.year}-${date.month.toString().padLeft(2, '0')}';
-      
+
       // Daily activity
       dailyActivity.update(dateKey, (v) => v + 1, ifAbsent: () => 1);
-      
+
       // Monthly activity
       monthlyActivity.update(monthKey, (v) => v + 1, ifAbsent: () => 1);
-      
+
       // Check-in/Check-out
       if (entry.action == 'check_in') {
         dailyCheckIns.update(dateKey, (v) => v + 1, ifAbsent: () => 1);
       } else if (entry.action == 'check_out') {
         dailyCheckOuts.update(dateKey, (v) => v + 1, ifAbsent: () => 1);
       }
-      
+
       // Staff activity
       staffActivity.update(entry.actorId, (v) => v + 1, ifAbsent: () => 1);
     }
@@ -150,7 +164,8 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
     );
   }
 
-  List<HistoryEntry> _filterHistoryByTimeRange(List<HistoryEntry> history, DateTime now) {
+  List<HistoryEntry> _filterHistoryByTimeRange(
+      List<HistoryEntry> history, DateTime now) {
     Duration? range;
     switch (_selectedTimeRange) {
       case '7d':
@@ -169,7 +184,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
       default:
         return history;
     }
-    
+
     final cutoff = now.subtract(range);
     return history.where((entry) {
       return entry.timestamp != null && entry.timestamp!.isAfter(cutoff);
@@ -245,44 +260,65 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                         children: [
                           Text(
                             'Time Range',
-                            style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                            style: Theme.of(context)
+                                .textTheme
+                                .titleMedium
+                                ?.copyWith(
                                   fontWeight: FontWeight.bold,
                                 ),
                           ),
-                          SizedBox(height: ResponsiveHelper.responsiveSpacing(context)),
+                          SizedBox(
+                              height:
+                                  ResponsiveHelper.responsiveSpacing(context)),
                           LayoutBuilder(
                             builder: (context, constraints) {
                               final isSmall = constraints.maxWidth < 400;
-                              return SegmentedButton<String>(
-                                segments: [
-                                  ButtonSegment(
-                                    value: '7d',
-                                    label: Text(isSmall ? '7D' : '7 Days'),
+                              // Wrapped in a horizontal scroll view so the
+                              // segmented button always gets its natural
+                              // width — otherwise, when a segment is
+                              // selected, Flutter squeezes its label to make
+                              // room for the checkmark and wraps the text
+                              // one character per line.
+                              return NotificationListener<ScrollNotification>(
+                                onNotification: (notification) => true,
+                                child: SingleChildScrollView(
+                                  scrollDirection: Axis.horizontal,
+                                  child: SegmentedButton<String>(
+                                    segments: [
+                                      ButtonSegment(
+                                        value: '7d',
+                                        label: Text(isSmall ? '7D' : '7 Days'),
+                                      ),
+                                      ButtonSegment(
+                                        value: '30d',
+                                        label:
+                                            Text(isSmall ? '30D' : '30 Days'),
+                                      ),
+                                      ButtonSegment(
+                                        value: '90d',
+                                        label:
+                                            Text(isSmall ? '90D' : '90 Days'),
+                                      ),
+                                      ButtonSegment(
+                                        value: '1y',
+                                        label: Text(isSmall ? '1Y' : '1 Year'),
+                                      ),
+                                      ButtonSegment(
+                                        value: 'all',
+                                        label:
+                                            Text(isSmall ? 'All' : 'All Time'),
+                                      ),
+                                    ],
+                                    selected: {_selectedTimeRange},
+                                    onSelectionChanged:
+                                        (Set<String> newSelection) {
+                                      setState(() {
+                                        _selectedTimeRange = newSelection.first;
+                                        _analyticsFuture = _loadAnalyticsData();
+                                      });
+                                    },
                                   ),
-                                  ButtonSegment(
-                                    value: '30d',
-                                    label: Text(isSmall ? '30D' : '30 Days'),
-                                  ),
-                                  ButtonSegment(
-                                    value: '90d',
-                                    label: Text(isSmall ? '90D' : '90 Days'),
-                                  ),
-                                  ButtonSegment(
-                                    value: '1y',
-                                    label: Text(isSmall ? '1Y' : '1 Year'),
-                                  ),
-                                  ButtonSegment(
-                                    value: 'all',
-                                    label: Text(isSmall ? 'All' : 'All Time'),
-                                  ),
-                                ],
-                                selected: {_selectedTimeRange},
-                                onSelectionChanged: (Set<String> newSelection) {
-                                  setState(() {
-                                    _selectedTimeRange = newSelection.first;
-                                    _analyticsFuture = _loadAnalyticsData();
-                                  });
-                                },
+                                ),
                               );
                             },
                           ),
@@ -290,102 +326,121 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                       ),
                     ),
                   ),
-                SizedBox(height: ResponsiveHelper.responsiveSpacing(context) * 2),
-                
-                // Key Metrics
-                Text(
-                  'Key Metrics',
-                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                        fontWeight: FontWeight.bold,
-                      ),
-                ),
-                SizedBox(height: ResponsiveHelper.responsiveSpacing(context)),
-                _KeyMetricsGrid(data: data),
-                SizedBox(height: ResponsiveHelper.responsiveSpacing(context) * 2),
-                
-                // Enhanced Charts
-                Text(
-                  'Visual Analytics',
-                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                        fontWeight: FontWeight.bold,
-                      ),
-                ),
-                SizedBox(height: ResponsiveHelper.responsiveSpacing(context)),
-                EnhancedDashboardCharts(
-                  items: data.items,
-                  departments: data.departments,
-                  categories: data.categories,
-                  history: data.history,
-                ),
-                SizedBox(height: ResponsiveHelper.responsiveSpacing(context) * 2),
-                
-                // Activity Trends
-                Text(
-                  'Activity Trends',
-                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                        fontWeight: FontWeight.bold,
-                      ),
-                ),
-                SizedBox(height: ResponsiveHelper.responsiveSpacing(context)),
-                _ActivityTrendsChart(
-                  dailyActivity: data.dailyActivity,
-                  dailyCheckIns: data.dailyCheckIns,
-                  dailyCheckOuts: data.dailyCheckOuts,
-                ),
-                SizedBox(height: ResponsiveHelper.responsiveSpacing(context) * 2),
-                
-                // Monthly Trends
-                _MonthlyTrendsChart(monthlyActivity: data.monthlyActivity),
-                SizedBox(height: ResponsiveHelper.responsiveSpacing(context) * 2),
-                
-                // Asset Value Analytics
-                if (data.valueByDepartment.isNotEmpty || data.valueByCategory.isNotEmpty) ...[
+                  SizedBox(
+                      height: ResponsiveHelper.responsiveSpacing(context) * 2),
+
+                  // Key Metrics
                   Text(
-                    'Asset Value Analytics',
+                    'Key Metrics',
                     style: Theme.of(context).textTheme.titleLarge?.copyWith(
                           fontWeight: FontWeight.bold,
                         ),
                   ),
                   SizedBox(height: ResponsiveHelper.responsiveSpacing(context)),
-                  _ValueByDepartmentChart(valueByDepartment: data.valueByDepartment),
-                  SizedBox(height: ResponsiveHelper.responsiveSpacing(context)),
-                  _ValueByCategoryChart(valueByCategory: data.valueByCategory),
-                  SizedBox(height: ResponsiveHelper.responsiveSpacing(context) * 2),
-                ],
-                
-                // Staff Activity
-                if (data.staffActivity.isNotEmpty) ...[
+                  _KeyMetricsGrid(data: data),
+                  SizedBox(
+                      height: ResponsiveHelper.responsiveSpacing(context) * 2),
+
+                  // Enhanced Charts
                   Text(
-                    'Staff Activity',
+                    'Visual Analytics',
                     style: Theme.of(context).textTheme.titleLarge?.copyWith(
                           fontWeight: FontWeight.bold,
                         ),
                   ),
                   SizedBox(height: ResponsiveHelper.responsiveSpacing(context)),
-                  _StaffActivityChart(
-                    staffActivity: data.staffActivity,
-                    staff: data.staff,
+                  EnhancedDashboardCharts(
+                    items: data.items,
+                    departments: data.departments,
+                    categories: data.categories,
+                    history: data.history,
                   ),
-                  SizedBox(height: ResponsiveHelper.responsiveSpacing(context) * 2),
-                ],
-                
-                // Location Distribution
-                if (data.locationCounts.isNotEmpty) ...[
+                  SizedBox(
+                      height: ResponsiveHelper.responsiveSpacing(context) * 2),
+
+                  // Activity Trends
                   Text(
-                    'Location Distribution',
+                    'Activity Trends',
                     style: Theme.of(context).textTheme.titleLarge?.copyWith(
                           fontWeight: FontWeight.bold,
                         ),
                   ),
                   SizedBox(height: ResponsiveHelper.responsiveSpacing(context)),
-                  _LocationDistributionChart(locationCounts: data.locationCounts),
-                  SizedBox(height: ResponsiveHelper.responsiveSpacing(context) * 2),
+                  _ActivityTrendsChart(dailyActivity: data.dailyActivity),
+                  SizedBox(
+                      height: ResponsiveHelper.responsiveSpacing(context) * 2),
+
+                  // Monthly Trends
+                  _MonthlyTrendsChart(monthlyActivity: data.monthlyActivity),
+                  SizedBox(
+                      height: ResponsiveHelper.responsiveSpacing(context) * 2),
+
+                  // Asset Value Analytics
+                  if (data.valueByDepartment.isNotEmpty ||
+                      data.valueByCategory.isNotEmpty) ...[
+                    Text(
+                      'Asset Value Analytics',
+                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                            fontWeight: FontWeight.bold,
+                          ),
+                    ),
+                    SizedBox(
+                        height: ResponsiveHelper.responsiveSpacing(context)),
+                    _ValueByDepartmentChart(
+                      valueByDepartment: data.valueByDepartment,
+                      departments: data.departments,
+                    ),
+                    SizedBox(
+                        height: ResponsiveHelper.responsiveSpacing(context)),
+                    _ValueByCategoryChart(
+                      valueByCategory: data.valueByCategory,
+                      categories: data.categories,
+                    ),
+                    SizedBox(
+                        height:
+                            ResponsiveHelper.responsiveSpacing(context) * 2),
+                  ],
+
+                  // Staff Activity
+                  if (data.staffActivity.isNotEmpty) ...[
+                    Text(
+                      'Staff Activity',
+                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                            fontWeight: FontWeight.bold,
+                          ),
+                    ),
+                    SizedBox(
+                        height: ResponsiveHelper.responsiveSpacing(context)),
+                    _StaffActivityChart(
+                      staffActivity: data.staffActivity,
+                      staff: data.staff,
+                    ),
+                    SizedBox(
+                        height:
+                            ResponsiveHelper.responsiveSpacing(context) * 2),
+                  ],
+
+                  // Location Distribution
+                  if (data.locationCounts.isNotEmpty) ...[
+                    Text(
+                      'Location Distribution',
+                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                            fontWeight: FontWeight.bold,
+                          ),
+                    ),
+                    SizedBox(
+                        height: ResponsiveHelper.responsiveSpacing(context)),
+                    _LocationDistributionChart(
+                        locationCounts: data.locationCounts),
+                    SizedBox(
+                        height:
+                            ResponsiveHelper.responsiveSpacing(context) * 2),
+                  ],
                 ],
-              ],
+              ),
             ),
-          ),
-        );
-      },
+          );
+        },
       ),
     );
   }
@@ -398,13 +453,18 @@ class _KeyMetricsGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final totalValue = data.valueByDepartment.values.fold<double>(0.0, (sum, val) => sum + val);
-    final avgValuePerItem = data.items.isNotEmpty ? totalValue / data.items.length : 0.0;
-    final activityCount = data.dailyActivity.values.fold<int>(0, (sum, val) => sum + val);
-    final checkInCount = data.dailyCheckIns.values.fold<int>(0, (sum, val) => sum + val);
-    final checkOutCount = data.dailyCheckOuts.values.fold<int>(0, (sum, val) => sum + val);
-    
-    final colors = AppTheme.chartColors;
+    final totalValue = data.valueByDepartment.values
+        .fold<double>(0.0, (sum, val) => sum + val);
+    final avgValuePerItem =
+        data.items.isNotEmpty ? totalValue / data.items.length : 0.0;
+    final activityCount =
+        data.dailyActivity.values.fold<int>(0, (sum, val) => sum + val);
+    final checkInCount =
+        data.dailyCheckIns.values.fold<int>(0, (sum, val) => sum + val);
+    final checkOutCount =
+        data.dailyCheckOuts.values.fold<int>(0, (sum, val) => sum + val);
+
+    const colors = AppTheme.chartColors;
     final metrics = [
       _MetricTile(
         label: 'Total Assets',
@@ -506,15 +566,9 @@ class _KeyMetricsGrid extends StatelessWidget {
 }
 
 class _ActivityTrendsChart extends StatelessWidget {
-  const _ActivityTrendsChart({
-    required this.dailyActivity,
-    required this.dailyCheckIns,
-    required this.dailyCheckOuts,
-  });
+  const _ActivityTrendsChart({required this.dailyActivity});
 
   final Map<String, int> dailyActivity;
-  final Map<String, int> dailyCheckIns;
-  final Map<String, int> dailyCheckOuts;
 
   @override
   Widget build(BuildContext context) {
@@ -528,52 +582,105 @@ class _ActivityTrendsChart extends StatelessWidget {
     }
 
     final sortedDates = dailyActivity.keys.toList()..sort();
-    final last30Days = sortedDates.length > 30 ? sortedDates.sublist(sortedDates.length - 30) : sortedDates;
+    final last30Days = sortedDates.length > 30
+        ? sortedDates.sublist(sortedDates.length - 30)
+        : sortedDates;
 
-    return Card(
-      child: Padding(
-        padding: ResponsiveHelper.cardPadding(context),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Daily Activity Trends (Last 30 Days)',
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.bold,
-                  ),
-            ),
-            const SizedBox(height: 16),
-            RepaintBoundary(
-              child: SizedBox(
-                height: ResponsiveHelper.chartHeight(context),
+    final values = <double>[];
+    final spots = <FlSpot>[];
+    for (int i = 0; i < last30Days.length; i++) {
+      final value = (dailyActivity[last30Days[i]] ?? 0).toDouble();
+      values.add(value);
+      spots.add(FlSpot(i.toDouble(), value));
+    }
+
+    final maxVal = values.reduce(math.max);
+    final chartMaxY = math.max(4.0, (maxVal * 1.2).ceilToDouble());
+    final tickInterval =
+        chartMaxY <= 5 ? 1.0 : math.max(1.0, (chartMaxY / 4).roundToDouble());
+
+    const lineColor = Color(0xFF9CA3AF);
+    final gridColor = Theme.of(context).colorScheme.outlineVariant;
+
+    return RepaintBoundary(
+      child: Card(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Daily Activity Trends (Last 30 Days)',
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              const SizedBox(height: 16),
+              SizedBox(
+                height: 200,
                 child: LineChart(
                   LineChartData(
-                    gridData: const FlGridData(show: true),
+                    minY: 0,
+                    maxY: chartMaxY,
+                    gridData: FlGridData(
+                      show: true,
+                      drawVerticalLine: false,
+                      horizontalInterval: tickInterval,
+                      getDrawingHorizontalLine: (value) => FlLine(
+                        color: gridColor.withValues(alpha: 0.4),
+                        strokeWidth: 1,
+                      ),
+                    ),
                     titlesData: FlTitlesData(
                       show: true,
                       bottomTitles: AxisTitles(
                         sideTitles: SideTitles(
                           showTitles: true,
+                          reservedSize: 28,
                           getTitlesWidget: (value, meta) {
                             final index = value.toInt();
-                            if (index >= 0 && index < last30Days.length && index % 5 == 0) {
+                            if (index >= 0 &&
+                                index < last30Days.length &&
+                                index % 5 == 0) {
                               final date = last30Days[index];
                               return Padding(
                                 padding: const EdgeInsets.only(top: 8),
                                 child: Text(
                                   date.substring(5), // MM-DD
-                                  style: const TextStyle(fontSize: 10),
+                                  style: TextStyle(
+                                    fontSize: 10,
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .onSurfaceVariant,
+                                  ),
                                 ),
                               );
                             }
-                            return const Text('');
+                            return const SizedBox.shrink();
                           },
                         ),
                       ),
-                      leftTitles: const AxisTitles(
+                      leftTitles: AxisTitles(
                         sideTitles: SideTitles(
                           showTitles: true,
-                          reservedSize: 40,
+                          reservedSize: 32,
+                          interval: tickInterval,
+                          getTitlesWidget: (value, meta) {
+                            final v = value.round();
+                            if ((value - v).abs() > 0.001) {
+                              return const SizedBox.shrink();
+                            }
+                            if (v < 0 || v > chartMaxY + 0.01) {
+                              return const SizedBox.shrink();
+                            }
+                            return Text(
+                              '$v',
+                              style: TextStyle(
+                                fontSize: 10,
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .onSurfaceVariant,
+                              ),
+                            );
+                          },
                         ),
                       ),
                       topTitles: const AxisTitles(
@@ -583,90 +690,59 @@ class _ActivityTrendsChart extends StatelessWidget {
                         sideTitles: SideTitles(showTitles: false),
                       ),
                     ),
-                    borderData: FlBorderData(show: true),
+                    borderData: FlBorderData(show: false),
+                    lineTouchData: LineTouchData(
+                      touchTooltipData: LineTouchTooltipData(
+                        tooltipBgColor: Colors.grey[800]!,
+                        getTooltipItems: (touchedSpots) => touchedSpots
+                            .map(
+                              (spot) => LineTooltipItem(
+                                spot.y.toStringAsFixed(0),
+                                const TextStyle(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            )
+                            .toList(),
+                      ),
+                    ),
                     lineBarsData: [
-                      // Total Activity
                       LineChartBarData(
-                        spots: last30Days.asMap().entries.map((entry) {
-                          final date = entry.value;
-                          final value = dailyActivity[date] ?? 0;
-                          return FlSpot(entry.key.toDouble(), value.toDouble());
-                        }).toList(),
+                        spots: spots,
                         isCurved: true,
-                        color: Theme.of(context).colorScheme.primary,
-                        barWidth: 3,
-                        dotData: const FlDotData(show: false),
-                        belowBarData: BarAreaData(show: true, color: Theme.of(context).colorScheme.primary.withOpacity(0.2)),
-                      ),
-                      // Check-ins
-                      LineChartBarData(
-                        spots: last30Days.asMap().entries.map((entry) {
-                          final date = entry.value;
-                          final value = dailyCheckIns[date] ?? 0;
-                          return FlSpot(entry.key.toDouble(), value.toDouble());
-                        }).toList(),
-                        isCurved: true,
-                        color: Theme.of(context).colorScheme.secondary,
-                        barWidth: 2,
-                        dotData: const FlDotData(show: false),
-                      ),
-                      // Check-outs
-                      LineChartBarData(
-                        spots: last30Days.asMap().entries.map((entry) {
-                          final date = entry.value;
-                          final value = dailyCheckOuts[date] ?? 0;
-                          return FlSpot(entry.key.toDouble(), value.toDouble());
-                        }).toList(),
-                        isCurved: true,
-                        color: Theme.of(context).colorScheme.tertiary,
-                        barWidth: 2,
-                        dotData: const FlDotData(show: false),
+                        color: lineColor,
+                        barWidth: 2.5,
+                        dotData: FlDotData(
+                          show: true,
+                          getDotPainter: (spot, percent, bar, index) =>
+                              FlDotCirclePainter(
+                            radius: 3,
+                            color: lineColor,
+                            strokeWidth: 2,
+                            strokeColor: Theme.of(context).colorScheme.surface,
+                          ),
+                        ),
+                        belowBarData: BarAreaData(
+                          show: true,
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: [
+                              lineColor.withValues(alpha: 0.18),
+                              lineColor.withValues(alpha: 0.0),
+                            ],
+                          ),
+                        ),
                       ),
                     ],
                   ),
                 ),
               ),
-            ),
-            const SizedBox(height: 16),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                _LegendItem(color: Theme.of(context).colorScheme.primary, label: 'Total Activity'),
-                const SizedBox(width: 16),
-                _LegendItem(color: Theme.of(context).colorScheme.secondary, label: 'Check-ins'),
-                const SizedBox(width: 16),
-                _LegendItem(color: Theme.of(context).colorScheme.tertiary, label: 'Check-outs'),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _LegendItem extends StatelessWidget {
-  const _LegendItem({required this.color, required this.label});
-
-  final Color color;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Container(
-          width: 16,
-          height: 16,
-          decoration: BoxDecoration(
-            color: color,
-            shape: BoxShape.circle,
+            ],
           ),
         ),
-        const SizedBox(width: 8),
-        Text(label, style: const TextStyle(fontSize: 12)),
-      ],
+      ),
     );
   }
 }
@@ -683,7 +759,9 @@ class _MonthlyTrendsChart extends StatelessWidget {
     }
 
     final sortedMonths = monthlyActivity.keys.toList()..sort();
-    final values = sortedMonths.map((month) => monthlyActivity[month]!.toDouble()).toList();
+    final values = sortedMonths
+        .map((month) => monthlyActivity[month]!.toDouble())
+        .toList();
 
     return Card(
       child: Padding(
@@ -704,11 +782,26 @@ class _MonthlyTrendsChart extends StatelessWidget {
                 child: BarChart(
                   BarChartData(
                     alignment: BarChartAlignment.spaceAround,
-                    maxY: values.isNotEmpty ? values.reduce((a, b) => a > b ? a : b) * 1.2 : 100,
+                    maxY: values.isNotEmpty
+                        ? values.reduce((a, b) => a > b ? a : b) * 1.2
+                        : 100,
                     barTouchData: BarTouchData(
                       enabled: true,
                       touchTooltipData: BarTouchTooltipData(
                         tooltipBgColor: Colors.grey[800]!,
+                        getTooltipItem: (group, groupIndex, rod, rodIndex) {
+                          if (groupIndex < 0 ||
+                              groupIndex >= sortedMonths.length) {
+                            return null;
+                          }
+                          return BarTooltipItem(
+                            rod.toY.toStringAsFixed(0),
+                            const TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          );
+                        },
                       ),
                     ),
                     titlesData: FlTitlesData(
@@ -773,10 +866,22 @@ class _MonthlyTrendsChart extends StatelessWidget {
   }
 }
 
+/// Short "$1.2K" / "$3.4M" style formatting for chart axis labels and
+/// tooltips, where full dollar amounts would be too wide to fit.
+String _compactCurrency(double value) {
+  if (value >= 1000000) return '\$${(value / 1000000).toStringAsFixed(1)}M';
+  if (value >= 1000) return '\$${(value / 1000).toStringAsFixed(1)}K';
+  return '\$${value.toStringAsFixed(0)}';
+}
+
 class _ValueByDepartmentChart extends StatelessWidget {
-  const _ValueByDepartmentChart({required this.valueByDepartment});
+  const _ValueByDepartmentChart({
+    required this.valueByDepartment,
+    required this.departments,
+  });
 
   final Map<String, double> valueByDepartment;
+  final List<Department> departments;
 
   @override
   Widget build(BuildContext context) {
@@ -784,99 +889,215 @@ class _ValueByDepartmentChart extends StatelessWidget {
       return const SizedBox.shrink();
     }
 
+    final deptMap = {for (var d in departments) d.id: d.name};
     final sorted = valueByDepartment.entries.toList()
       ..sort((a, b) => b.value.compareTo(a.value));
     final top10 = sorted.length > 10 ? sorted.sublist(0, 10) : sorted;
 
-    return Card(
-      child: Padding(
-        padding: ResponsiveHelper.cardPadding(context),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Asset Value by Department (Top 10)',
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.bold,
-                  ),
-            ),
-            const SizedBox(height: 16),
-            RepaintBoundary(
-              child: SizedBox(
-                height: ResponsiveHelper.chartHeight(context),
-                child: BarChart(
-                  BarChartData(
-                    alignment: BarChartAlignment.spaceAround,
-                    maxY: top10.isNotEmpty ? top10.first.value * 1.2 : 1000,
-                    barTouchData: BarTouchData(
-                      enabled: true,
-                      touchTooltipData: BarTouchTooltipData(
-                        tooltipBgColor: Colors.grey[800]!,
-                        getTooltipItem: (group, groupIndex, rod, rodIndex) {
-                          return BarTooltipItem(
-                            '\$${rod.toY.toStringAsFixed(0)}',
-                            const TextStyle(color: Colors.white),
-                          );
-                        },
-                      ),
-                    ),
-                    titlesData: FlTitlesData(
-                      show: true,
-                      bottomTitles: AxisTitles(
-                        sideTitles: SideTitles(
-                          showTitles: true,
-                          getTitlesWidget: (value, meta) {
-                            final index = value.toInt();
-                            if (index >= 0 && index < top10.length) {
-                              return Padding(
-                                padding: const EdgeInsets.only(top: 8),
-                                child: Text(
-                                  top10[index].key.length > 8
-                                      ? '${top10[index].key.substring(0, 8)}...'
-                                      : top10[index].key,
-                                  style: const TextStyle(fontSize: 10),
-                                ),
-                              );
-                            }
-                            return const Text('');
-                          },
-                        ),
-                      ),
-                      leftTitles: const AxisTitles(
-                        sideTitles: SideTitles(
-                          showTitles: true,
-                          reservedSize: 50,
-                        ),
-                      ),
-                      topTitles: const AxisTitles(
-                        sideTitles: SideTitles(showTitles: false),
-                      ),
-                      rightTitles: const AxisTitles(
-                        sideTitles: SideTitles(showTitles: false),
-                      ),
-                    ),
-                    gridData: const FlGridData(show: true),
-                    borderData: FlBorderData(show: false),
-                    barGroups: top10.asMap().entries.map((entry) {
-                      return BarChartGroupData(
-                        x: entry.key,
-                        barRods: [
-                          BarChartRodData(
-                            toY: entry.value.value,
-                            color: Theme.of(context).colorScheme.primary,
-                            width: 20,
-                            borderRadius: const BorderRadius.vertical(
-                              top: Radius.circular(4),
-                            ),
-                          ),
-                        ],
-                      );
-                    }).toList(),
-                  ),
-                ),
+    final maxVal = top10.first.value;
+    final chartMaxY = math.max(4.0, maxVal * 1.08);
+    final tickInterval = math.max(1.0, chartMaxY / 4);
+
+    final barGroups = <BarChartGroupData>[];
+    for (int i = 0; i < top10.length; i++) {
+      barGroups.add(
+        BarChartGroupData(
+          x: i,
+          barRods: [
+            BarChartRodData(
+              toY: top10[i].value,
+              color: Theme.of(context).colorScheme.primary,
+              width: 18,
+              borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(4),
               ),
             ),
           ],
+        ),
+      );
+    }
+
+    return RepaintBoundary(
+      child: Card(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Asset Value by Department (Top 10)',
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              if (top10.length > 6)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Text(
+                    'Swipe sideways to see all departments',
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
+                  ),
+                ),
+              const SizedBox(height: 12),
+              SizedBox(
+                height: 248,
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    final minChartWidth = math.max(
+                      constraints.maxWidth,
+                      top10.length * 52.0,
+                    );
+                    return NotificationListener<ScrollNotification>(
+                        onNotification: (notification) => true,
+                        child: SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
+                          primary: false,
+                          child: SizedBox(
+                            width: minChartWidth,
+                            height: 248,
+                            child: BarChart(
+                              BarChartData(
+                                minY: 0,
+                                maxY: chartMaxY,
+                                alignment: BarChartAlignment.spaceAround,
+                                groupsSpace: 8,
+                                barTouchData: BarTouchData(
+                                  enabled: true,
+                                  touchTooltipData: BarTouchTooltipData(
+                                    tooltipBgColor: Colors.grey[800]!,
+                                    fitInsideVertically: true,
+                                    fitInsideHorizontally: true,
+                                    getTooltipItem:
+                                        (group, groupIndex, rod, rodIndex) {
+                                      if (groupIndex < 0 ||
+                                          groupIndex >= top10.length) {
+                                        return null;
+                                      }
+                                      final e = top10[groupIndex];
+                                      final label = deptMap[e.key] ?? e.key;
+                                      return BarTooltipItem(
+                                        '$label\n${_compactCurrency(e.value)}',
+                                        const TextStyle(
+                                          color: Colors.white,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      );
+                                    },
+                                  ),
+                                ),
+                                titlesData: FlTitlesData(
+                                  show: true,
+                                  bottomTitles: AxisTitles(
+                                    sideTitles: SideTitles(
+                                      showTitles: true,
+                                      reservedSize: 52,
+                                      getTitlesWidget: (value, meta) {
+                                        final index = value.toInt();
+                                        if (index < 0 ||
+                                            index >= top10.length) {
+                                          return const SizedBox.shrink();
+                                        }
+                                        final label =
+                                            deptMap[top10[index].key] ??
+                                                top10[index].key;
+                                        final cs =
+                                            Theme.of(context).colorScheme;
+                                        return Padding(
+                                          padding:
+                                              const EdgeInsets.only(top: 6),
+                                          child: SizedBox(
+                                            width: 48,
+                                            child: Text(
+                                              label,
+                                              style: TextStyle(
+                                                fontSize: 10,
+                                                height: 1.15,
+                                                color: cs.onSurfaceVariant,
+                                              ),
+                                              textAlign: TextAlign.center,
+                                              maxLines: 2,
+                                              overflow: TextOverflow.ellipsis,
+                                            ),
+                                          ),
+                                        );
+                                      },
+                                    ),
+                                  ),
+                                  leftTitles: AxisTitles(
+                                    sideTitles: SideTitles(
+                                      showTitles: true,
+                                      reservedSize: 44,
+                                      interval: tickInterval,
+                                      getTitlesWidget: (value, meta) {
+                                        if (value < 0 ||
+                                            value > chartMaxY + 0.01) {
+                                          return const SizedBox.shrink();
+                                        }
+                                        final cs =
+                                            Theme.of(context).colorScheme;
+                                        return Padding(
+                                          padding:
+                                              const EdgeInsets.only(right: 6),
+                                          child: Text(
+                                            _compactCurrency(value),
+                                            style: TextStyle(
+                                              fontSize: 10,
+                                              color: cs.onSurfaceVariant,
+                                            ),
+                                            textAlign: TextAlign.right,
+                                          ),
+                                        );
+                                      },
+                                    ),
+                                  ),
+                                  topTitles: const AxisTitles(
+                                    sideTitles: SideTitles(showTitles: false),
+                                  ),
+                                  rightTitles: const AxisTitles(
+                                    sideTitles: SideTitles(showTitles: false),
+                                  ),
+                                ),
+                                gridData: FlGridData(
+                                  show: true,
+                                  drawVerticalLine: false,
+                                  horizontalInterval: tickInterval,
+                                  getDrawingHorizontalLine: (value) {
+                                    return FlLine(
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .outline
+                                          .withOpacity(0.2),
+                                      strokeWidth: 1,
+                                    );
+                                  },
+                                ),
+                                borderData: FlBorderData(
+                                  show: true,
+                                  border: Border(
+                                    bottom: BorderSide(
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .outline
+                                          .withOpacity(0.35),
+                                    ),
+                                    left: BorderSide(
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .outline
+                                          .withOpacity(0.35),
+                                    ),
+                                  ),
+                                ),
+                                barGroups: barGroups,
+                              ),
+                            ),
+                          ),
+                        ));
+                  },
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -884,9 +1105,13 @@ class _ValueByDepartmentChart extends StatelessWidget {
 }
 
 class _ValueByCategoryChart extends StatelessWidget {
-  const _ValueByCategoryChart({required this.valueByCategory});
+  const _ValueByCategoryChart({
+    required this.valueByCategory,
+    required this.categories,
+  });
 
   final Map<String, double> valueByCategory;
+  final List<Category> categories;
 
   @override
   Widget build(BuildContext context) {
@@ -894,99 +1119,215 @@ class _ValueByCategoryChart extends StatelessWidget {
       return const SizedBox.shrink();
     }
 
+    final catMap = {for (var c in categories) c.id: c.name};
     final sorted = valueByCategory.entries.toList()
       ..sort((a, b) => b.value.compareTo(a.value));
     final top10 = sorted.length > 10 ? sorted.sublist(0, 10) : sorted;
 
-    return Card(
-      child: Padding(
-        padding: ResponsiveHelper.cardPadding(context),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Asset Value by Category (Top 10)',
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.bold,
-                  ),
-            ),
-            const SizedBox(height: 16),
-            RepaintBoundary(
-              child: SizedBox(
-                height: ResponsiveHelper.chartHeight(context),
-                child: BarChart(
-                  BarChartData(
-                    alignment: BarChartAlignment.spaceAround,
-                    maxY: top10.isNotEmpty ? top10.first.value * 1.2 : 1000,
-                    barTouchData: BarTouchData(
-                      enabled: true,
-                      touchTooltipData: BarTouchTooltipData(
-                        tooltipBgColor: Colors.grey[800]!,
-                        getTooltipItem: (group, groupIndex, rod, rodIndex) {
-                          return BarTooltipItem(
-                            '\$${rod.toY.toStringAsFixed(0)}',
-                            const TextStyle(color: Colors.white),
-                          );
-                        },
-                      ),
-                    ),
-                    titlesData: FlTitlesData(
-                      show: true,
-                      bottomTitles: AxisTitles(
-                        sideTitles: SideTitles(
-                          showTitles: true,
-                          getTitlesWidget: (value, meta) {
-                            final index = value.toInt();
-                            if (index >= 0 && index < top10.length) {
-                              return Padding(
-                                padding: const EdgeInsets.only(top: 8),
-                                child: Text(
-                                  top10[index].key.length > 10
-                                      ? '${top10[index].key.substring(0, 10)}...'
-                                      : top10[index].key,
-                                  style: const TextStyle(fontSize: 10),
-                                ),
-                              );
-                            }
-                            return const Text('');
-                          },
-                        ),
-                      ),
-                      leftTitles: const AxisTitles(
-                        sideTitles: SideTitles(
-                          showTitles: true,
-                          reservedSize: 50,
-                        ),
-                      ),
-                      topTitles: const AxisTitles(
-                        sideTitles: SideTitles(showTitles: false),
-                      ),
-                      rightTitles: const AxisTitles(
-                        sideTitles: SideTitles(showTitles: false),
-                      ),
-                    ),
-                    gridData: const FlGridData(show: true),
-                    borderData: FlBorderData(show: false),
-                    barGroups: top10.asMap().entries.map((entry) {
-                      return BarChartGroupData(
-                        x: entry.key,
-                        barRods: [
-                          BarChartRodData(
-                            toY: entry.value.value,
-                            color: Theme.of(context).colorScheme.secondary,
-                            width: 20,
-                            borderRadius: const BorderRadius.vertical(
-                              top: Radius.circular(4),
-                            ),
-                          ),
-                        ],
-                      );
-                    }).toList(),
-                  ),
-                ),
+    final maxVal = top10.first.value;
+    final chartMaxY = math.max(4.0, maxVal * 1.08);
+    final tickInterval = math.max(1.0, chartMaxY / 4);
+
+    final barGroups = <BarChartGroupData>[];
+    for (int i = 0; i < top10.length; i++) {
+      barGroups.add(
+        BarChartGroupData(
+          x: i,
+          barRods: [
+            BarChartRodData(
+              toY: top10[i].value,
+              color: Theme.of(context).colorScheme.secondary,
+              width: 18,
+              borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(4),
               ),
             ),
           ],
+        ),
+      );
+    }
+
+    return RepaintBoundary(
+      child: Card(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Asset Value by Category (Top 10)',
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              if (top10.length > 6)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Text(
+                    'Swipe sideways to see all categories',
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
+                  ),
+                ),
+              const SizedBox(height: 12),
+              SizedBox(
+                height: 248,
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    final minChartWidth = math.max(
+                      constraints.maxWidth,
+                      top10.length * 52.0,
+                    );
+                    return NotificationListener<ScrollNotification>(
+                        onNotification: (notification) => true,
+                        child: SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
+                          primary: false,
+                          child: SizedBox(
+                            width: minChartWidth,
+                            height: 248,
+                            child: BarChart(
+                              BarChartData(
+                                minY: 0,
+                                maxY: chartMaxY,
+                                alignment: BarChartAlignment.spaceAround,
+                                groupsSpace: 8,
+                                barTouchData: BarTouchData(
+                                  enabled: true,
+                                  touchTooltipData: BarTouchTooltipData(
+                                    tooltipBgColor: Colors.grey[800]!,
+                                    fitInsideVertically: true,
+                                    fitInsideHorizontally: true,
+                                    getTooltipItem:
+                                        (group, groupIndex, rod, rodIndex) {
+                                      if (groupIndex < 0 ||
+                                          groupIndex >= top10.length) {
+                                        return null;
+                                      }
+                                      final e = top10[groupIndex];
+                                      final label = catMap[e.key] ?? e.key;
+                                      return BarTooltipItem(
+                                        '$label\n${_compactCurrency(e.value)}',
+                                        const TextStyle(
+                                          color: Colors.white,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      );
+                                    },
+                                  ),
+                                ),
+                                titlesData: FlTitlesData(
+                                  show: true,
+                                  bottomTitles: AxisTitles(
+                                    sideTitles: SideTitles(
+                                      showTitles: true,
+                                      reservedSize: 52,
+                                      getTitlesWidget: (value, meta) {
+                                        final index = value.toInt();
+                                        if (index < 0 ||
+                                            index >= top10.length) {
+                                          return const SizedBox.shrink();
+                                        }
+                                        final label =
+                                            catMap[top10[index].key] ??
+                                                top10[index].key;
+                                        final cs =
+                                            Theme.of(context).colorScheme;
+                                        return Padding(
+                                          padding:
+                                              const EdgeInsets.only(top: 6),
+                                          child: SizedBox(
+                                            width: 48,
+                                            child: Text(
+                                              label,
+                                              style: TextStyle(
+                                                fontSize: 10,
+                                                height: 1.15,
+                                                color: cs.onSurfaceVariant,
+                                              ),
+                                              textAlign: TextAlign.center,
+                                              maxLines: 2,
+                                              overflow: TextOverflow.ellipsis,
+                                            ),
+                                          ),
+                                        );
+                                      },
+                                    ),
+                                  ),
+                                  leftTitles: AxisTitles(
+                                    sideTitles: SideTitles(
+                                      showTitles: true,
+                                      reservedSize: 44,
+                                      interval: tickInterval,
+                                      getTitlesWidget: (value, meta) {
+                                        if (value < 0 ||
+                                            value > chartMaxY + 0.01) {
+                                          return const SizedBox.shrink();
+                                        }
+                                        final cs =
+                                            Theme.of(context).colorScheme;
+                                        return Padding(
+                                          padding:
+                                              const EdgeInsets.only(right: 6),
+                                          child: Text(
+                                            _compactCurrency(value),
+                                            style: TextStyle(
+                                              fontSize: 10,
+                                              color: cs.onSurfaceVariant,
+                                            ),
+                                            textAlign: TextAlign.right,
+                                          ),
+                                        );
+                                      },
+                                    ),
+                                  ),
+                                  topTitles: const AxisTitles(
+                                    sideTitles: SideTitles(showTitles: false),
+                                  ),
+                                  rightTitles: const AxisTitles(
+                                    sideTitles: SideTitles(showTitles: false),
+                                  ),
+                                ),
+                                gridData: FlGridData(
+                                  show: true,
+                                  drawVerticalLine: false,
+                                  horizontalInterval: tickInterval,
+                                  getDrawingHorizontalLine: (value) {
+                                    return FlLine(
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .outline
+                                          .withOpacity(0.2),
+                                      strokeWidth: 1,
+                                    );
+                                  },
+                                ),
+                                borderData: FlBorderData(
+                                  show: true,
+                                  border: Border(
+                                    bottom: BorderSide(
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .outline
+                                          .withOpacity(0.35),
+                                    ),
+                                    left: BorderSide(
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .outline
+                                          .withOpacity(0.35),
+                                    ),
+                                  ),
+                                ),
+                                barGroups: barGroups,
+                              ),
+                            ),
+                          ),
+                        ));
+                  },
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -1010,7 +1351,7 @@ class _StaffActivityChart extends StatelessWidget {
 
     // Create staff lookup map
     final staffMap = {for (var s in staff) s.id: s.displayName};
-    
+
     final sorted = staffActivity.entries.toList()
       ..sort((a, b) => b.value.compareTo(a.value));
     final top10 = sorted.length > 10 ? sorted.sublist(0, 10) : sorted;
@@ -1034,11 +1375,27 @@ class _StaffActivityChart extends StatelessWidget {
                 child: BarChart(
                   BarChartData(
                     alignment: BarChartAlignment.spaceAround,
-                    maxY: top10.isNotEmpty ? top10.first.value.toDouble() * 1.2 : 100,
+                    maxY: top10.isNotEmpty
+                        ? top10.first.value.toDouble() * 1.2
+                        : 100,
                     barTouchData: BarTouchData(
                       enabled: true,
                       touchTooltipData: BarTouchTooltipData(
                         tooltipBgColor: Colors.grey[800]!,
+                        getTooltipItem: (group, groupIndex, rod, rodIndex) {
+                          if (groupIndex < 0 || groupIndex >= top10.length) {
+                            return null;
+                          }
+                          final staffName = staffMap[top10[groupIndex].key] ??
+                              top10[groupIndex].key;
+                          return BarTooltipItem(
+                            '$staffName\n${rod.toY.toStringAsFixed(0)}',
+                            const TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          );
+                        },
                       ),
                     ),
                     titlesData: FlTitlesData(
@@ -1049,7 +1406,8 @@ class _StaffActivityChart extends StatelessWidget {
                           getTitlesWidget: (value, meta) {
                             final index = value.toInt();
                             if (index >= 0 && index < top10.length) {
-                              final staffName = staffMap[top10[index].key] ?? top10[index].key;
+                              final staffName = staffMap[top10[index].key] ??
+                                  top10[index].key;
                               return Padding(
                                 padding: const EdgeInsets.only(top: 8),
                                 child: Text(
@@ -1142,17 +1500,21 @@ class _LocationDistributionChart extends StatelessWidget {
                       ),
                       Text(
                         entry.value.toString(),
-                        style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                              fontWeight: FontWeight.bold,
-                            ),
+                        style:
+                            Theme.of(context).textTheme.titleMedium?.copyWith(
+                                  fontWeight: FontWeight.bold,
+                                ),
                       ),
                       const SizedBox(width: 8),
                       SizedBox(
                         width: 100,
                         child: LinearProgressIndicator(
                           value: entry.value / sorted.first.value,
-                          backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest,
-                          valueColor: AlwaysStoppedAnimation<Color>(Theme.of(context).colorScheme.primary),
+                          backgroundColor: Theme.of(context)
+                              .colorScheme
+                              .surfaceContainerHighest,
+                          valueColor: AlwaysStoppedAnimation<Color>(
+                              Theme.of(context).colorScheme.primary),
                         ),
                       ),
                     ],
@@ -1220,4 +1582,3 @@ class _AnalyticsData {
   final Map<String, int> monthlyActivity;
   final Map<String, int> staffActivity;
 }
-

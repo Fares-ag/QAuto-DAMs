@@ -34,7 +34,8 @@ class ProfileScreen extends ConsumerWidget {
           AppSpacing.lg,
           AppSpacing.lg,
           AppSpacing.lg,
-          compact ? AppSpacing.lg : AppSpacing.xl2,
+          (compact ? AppSpacing.lg : AppSpacing.xl2) +
+              MediaQuery.of(context).padding.bottom,
         ),
         children: [
           _ProfileHeader(
@@ -77,9 +78,7 @@ class ProfileScreen extends ConsumerWidget {
                 permissionService: ref.read(permissionServiceProvider),
               );
               if (context.mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Signed out')),
-                );
+                Navigator.of(context).popUntil((route) => route.isFirst);
               }
             },
             icon: const Icon(Icons.logout_rounded),
@@ -119,99 +118,117 @@ class _ProfileHeader extends StatelessWidget {
     final initials = name.isNotEmpty ? name[0].toUpperCase() : '?';
     final cs = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final border = isDark ? AppTheme.darkBorder : AppTheme.lightBorder;
 
-    return Container(
-      padding: EdgeInsets.all(compact ? AppSpacing.md : AppSpacing.lg),
-      decoration: BoxDecoration(
-        color: cs.surface,
-        borderRadius: AppSpacing.roundedLg,
-        border: Border.all(
-          color: isDark ? AppTheme.darkBorder : AppTheme.lightBorder,
-          width: 1,
-        ),
-        boxShadow: isDark ? null : AppTheme.shadowSm,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // ── Card 1: avatar, name, email, role — centered, no edit action ──
+        Container(
+          padding: EdgeInsets.all(compact ? AppSpacing.lg : AppSpacing.xl2),
+          decoration: BoxDecoration(
+            color: cs.surface,
+            borderRadius: AppSpacing.roundedXl,
+            border: Border.all(color: border, width: 1),
+            boxShadow: isDark ? null : AppTheme.shadowSm,
+          ),
+          child: Column(
             children: [
-              CircleAvatar(
-                radius: compact ? 26 : 32,
-                backgroundColor: cs.primaryContainer,
-                child: Text(
-                  initials,
+              Container(
+                padding: const EdgeInsets.all(3),
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(color: border, width: 1),
+                ),
+                child: CircleAvatar(
+                  radius: compact ? 32 : 40,
+                  backgroundColor: cs.primaryContainer,
+                  child: Text(
+                    initials,
                     style: TextStyle(
-                      fontSize: compact ? 20 : 24,
+                      fontSize: compact ? 24 : 28,
                       fontWeight: FontWeight.w700,
                       color: cs.primary,
                     ),
+                  ),
                 ),
               ),
-              AppSpacing.hGapLg,
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      name,
-                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                            color: cs.onSurface,
-                            fontWeight: FontWeight.w700,
-                          ),
+              AppSpacing.gapLg,
+              Text(
+                name,
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                      color: cs.onSurface,
+                      fontWeight: FontWeight.w700,
                     ),
-                    AppSpacing.gapXs,
-                    Text(
-                      email,
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                            color: cs.onSurfaceVariant,
-                          ),
+              ),
+              AppSpacing.gapXs,
+              Text(
+                email,
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      color: cs.onSurfaceVariant,
                     ),
-                    AppSpacing.gapXs,
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: AppSpacing.sm, vertical: AppSpacing.xs),
-                      decoration: BoxDecoration(
-                        color: cs.surfaceContainerHighest,
-                        borderRadius: AppSpacing.roundedSm,
+              ),
+              AppSpacing.gapSm,
+              Container(
+                padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.sm, vertical: AppSpacing.xs),
+                decoration: BoxDecoration(
+                  color: cs.surfaceContainerHighest,
+                  borderRadius: AppSpacing.roundedSm,
+                ),
+                child: Text(
+                  role,
+                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                        color: cs.onSurface,
+                        fontWeight: FontWeight.w600,
                       ),
-                      child: Text(
-                        role,
-                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                              color: cs.onSurface,
-                              fontWeight: FontWeight.w600,
-                            ),
-                      ),
-                    ),
-                  ],
                 ),
               ),
             ],
           ),
-          if (created != null) ...[
-            SizedBox(height: compact ? AppSpacing.md : AppSpacing.lg),
-            Divider(color: cs.outlineVariant, height: 1),
-            SizedBox(height: compact ? AppSpacing.sm : AppSpacing.md),
-            Row(
+        ),
+        if (created != null) ...[
+          SizedBox(height: compact ? AppSpacing.md : AppSpacing.lg),
+          // ── Card 2: account details — stacked label/value groups ──
+          Container(
+            padding: EdgeInsets.all(compact ? AppSpacing.lg : AppSpacing.xl2),
+            decoration: BoxDecoration(
+              color: cs.surface,
+              borderRadius: AppSpacing.roundedXl,
+              border: Border.all(color: border, width: 1),
+              boxShadow: isDark ? null : AppTheme.shadowSm,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Expanded(
-                  child: _InfoRow(
-                    label: 'Member since',
-                    value: DateFormatter.formatDate(created),
-                  ),
+                Text(
+                  'Account Details',
+                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                        color: cs.onSurface,
+                        fontWeight: FontWeight.w600,
+                      ),
                 ),
-                if (lastSignIn != null)
-                  Expanded(
-                    child: _InfoRow(
-                      label: 'Last sign in',
-                      value: DateFormatter.formatRelative(lastSignIn),
-                    ),
+                AppSpacing.gapLg,
+                _InfoRow(label: 'User ID', value: userId),
+                AppSpacing.gapMd,
+                _InfoRow(
+                  label: 'Member since',
+                  value: DateFormatter.formatDate(created),
+                ),
+                if (lastSignIn != null) ...[
+                  AppSpacing.gapMd,
+                  _InfoRow(
+                    label: 'Last sign in',
+                    value: DateFormatter.formatRelative(lastSignIn),
                   ),
+                ],
               ],
             ),
-          ],
+          ),
         ],
-      ),
+      ],
     );
   }
 }
@@ -228,12 +245,12 @@ class _InfoRow extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(label,
-              style: Theme.of(context).textTheme.labelSmall?.copyWith(
+              style: Theme.of(context).textTheme.labelMedium?.copyWith(
                     color: cs.onSurfaceVariant,
                   )),
           AppSpacing.gapXs,
           Text(value,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                     color: cs.onSurface,
                     fontWeight: FontWeight.w500,
                   )),
@@ -285,7 +302,7 @@ class _MenuTile extends StatelessWidget {
                         fontWeight: FontWeight.w500,
                       )),
             ),
-            Icon(Icons.chevron_right_rounded,
+            const Icon(Icons.chevron_right_rounded,
                 color: AppTheme.lightTextTertiary, size: 20),
           ],
         ),

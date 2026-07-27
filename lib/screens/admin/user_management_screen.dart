@@ -7,6 +7,7 @@ import '../../services/user_provisioning_service.dart';
 import '../../widgets/permission_guard.dart';
 import '../../widgets/provisioned_user_result_dialog.dart';
 import '../../widgets/skeleton_list.dart';
+import '../../widgets/styled_action_dialog.dart';
 
 class UserManagementScreen extends StatefulWidget {
   const UserManagementScreen({super.key});
@@ -53,101 +54,101 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
         await departmentService.listDepartments(includeInactive: false);
     final permissionList = await staffService.listPermissionSets();
 
-    if (!context.mounted) return;
+    if (!mounted) return;
 
-    final confirmed = await showDialog<bool>(
+    final confirmed = await StyledActionDialog.show<bool>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Add User'),
-        content: SingleChildScrollView(
-          child: Form(
-            key: formKey,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextFormField(
-                  controller: nameCtrl,
-                  decoration: const InputDecoration(labelText: 'Name *'),
-                  textInputAction: TextInputAction.next,
-                  validator: (value) {
-                    if (value == null || value.trim().isEmpty) {
-                      return 'Name is required';
-                    }
-                    return null;
-                  },
-                ),
-                TextFormField(
-                  controller: emailCtrl,
-                  decoration: const InputDecoration(labelText: 'Email *'),
-                  keyboardType: TextInputType.emailAddress,
-                  textInputAction: TextInputAction.next,
-                  validator: (value) {
-                    if (value == null || value.trim().isEmpty) {
-                      return 'Email is required';
-                    }
-                    if (!value.contains('@')) {
-                      return 'Enter a valid email';
-                    }
-                    return null;
-                  },
-                ),
-                TextFormField(
-                  controller: passwordCtrl,
-                  decoration: const InputDecoration(
-                    labelText: 'Password (optional)',
-                    helperText:
-                        'Leave blank to auto-generate a temporary password',
-                  ),
-                  obscureText: true,
-                  textInputAction: TextInputAction.done,
-                  validator: (value) {
-                    if (value != null &&
-                        value.isNotEmpty &&
-                        value.length < 8) {
-                      return 'Password must be at least 8 characters';
-                    }
-                    return null;
-                  },
-                ),
-                const SizedBox(height: 12),
-                DropdownButtonFormField<String>(
-                  decoration: const InputDecoration(labelText: 'Department'),
-                  items: departmentsList
-                      .map((d) =>
-                          DropdownMenuItem(value: d.id, child: Text(d.name)))
-                      .toList(),
-                  onChanged: (value) => deptId = value,
-                ),
-                const SizedBox(height: 12),
-                DropdownButtonFormField<String>(
-                  decoration: const InputDecoration(labelText: 'Role *'),
-                  items: permissionList
-                      .map((p) =>
-                          DropdownMenuItem(value: p.id, child: Text(p.name)))
-                      .toList(),
-                  validator: (value) =>
-                      value == null || value.isEmpty ? 'Select a role' : null,
-                  onChanged: (value) => roleId = value,
-                ),
-              ],
+      title: 'Add User',
+      content: Form(
+        key: formKey,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextFormField(
+              controller: nameCtrl,
+              decoration:
+                  StyledActionDialog.fieldDecoration(labelText: 'Name *'),
+              textInputAction: TextInputAction.next,
+              validator: (value) {
+                if (value == null || value.trim().isEmpty) {
+                  return 'Name is required';
+                }
+                return null;
+              },
             ),
-          ),
+            const SizedBox(height: 12),
+            TextFormField(
+              controller: emailCtrl,
+              decoration:
+                  StyledActionDialog.fieldDecoration(labelText: 'Email *'),
+              keyboardType: TextInputType.emailAddress,
+              textInputAction: TextInputAction.next,
+              validator: (value) {
+                if (value == null || value.trim().isEmpty) {
+                  return 'Email is required';
+                }
+                if (!value.contains('@')) {
+                  return 'Enter a valid email';
+                }
+                return null;
+              },
+            ),
+            const SizedBox(height: 12),
+            TextFormField(
+              controller: passwordCtrl,
+              decoration: StyledActionDialog.fieldDecoration(
+                labelText: 'Password (optional)',
+                helperText:
+                    'Leave blank to auto-generate a temporary password',
+              ),
+              obscureText: true,
+              textInputAction: TextInputAction.done,
+              validator: (value) {
+                if (value != null && value.isNotEmpty && value.length < 8) {
+                  return 'Password must be at least 8 characters';
+                }
+                return null;
+              },
+            ),
+            const SizedBox(height: 12),
+            DropdownButtonFormField<String>(
+              decoration:
+                  StyledActionDialog.fieldDecoration(labelText: 'Department'),
+              items: departmentsList
+                  .map((d) =>
+                      DropdownMenuItem(value: d.id, child: Text(d.name)))
+                  .toList(),
+              onChanged: (value) => deptId = value,
+            ),
+            const SizedBox(height: 12),
+            DropdownButtonFormField<String>(
+              decoration:
+                  StyledActionDialog.fieldDecoration(labelText: 'Role *'),
+              items: permissionList
+                  .map((p) =>
+                      DropdownMenuItem(value: p.id, child: Text(p.name)))
+                  .toList(),
+              validator: (value) =>
+                  value == null || value.isEmpty ? 'Select a role' : null,
+              onChanged: (value) => roleId = value,
+            ),
+          ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Cancel'),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              if (formKey.currentState?.validate() ?? false) {
-                Navigator.pop(dialogContext, true);
-              }
-            },
-            child: const Text('Create account'),
-          ),
-        ],
       ),
+      actions: [
+        OutlinedButton(
+          onPressed: () => Navigator.pop(context, false),
+          child: const Text('Cancel'),
+        ),
+        ElevatedButton(
+          onPressed: () {
+            if (formKey.currentState?.validate() ?? false) {
+              Navigator.pop(context, true);
+            }
+          },
+          child: const Text('Create account'),
+        ),
+      ],
     );
 
     if (confirmed == true) {
@@ -165,7 +166,7 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
           password: password.isEmpty ? null : password,
         );
         await _refresh();
-        if (context.mounted) {
+        if (mounted) {
           await showProvisionedUserResultDialog(
             context,
             result,
@@ -173,19 +174,19 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
           );
         }
       } on UserProvisioningException catch (e) {
-        if (context.mounted) {
+        if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(content: Text(e.message)),
           );
         }
       } catch (e) {
-        if (context.mounted) {
+        if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(content: Text('Failed to add user: $e')),
           );
         }
       } finally {
-        if (context.mounted) setState(() => _adding = false);
+        if (mounted) setState(() => _adding = false);
         nameCtrl.dispose();
         emailCtrl.dispose();
         passwordCtrl.dispose();
@@ -209,6 +210,8 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
     final departmentsList =
         await departmentService.listDepartments(includeInactive: false);
     final permissionList = await staffService.listPermissionSets();
+
+    if (!mounted) return;
 
     // Validate roleId - it might be a name instead of an ID
     // Try to find matching permission set by ID first, then by name
@@ -272,7 +275,7 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
               ),
               const SizedBox(height: 12),
               DropdownButtonFormField<String>(
-                value: validDeptId,
+                initialValue: validDeptId,
                 decoration: const InputDecoration(labelText: 'Department'),
                 items: departmentsList
                     .map((d) =>
@@ -282,7 +285,7 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
               ),
               const SizedBox(height: 12),
               DropdownButtonFormField<String?>(
-                value: validRoleId != null &&
+                initialValue: validRoleId != null &&
                         permissionList.any((p) => p.id == validRoleId)
                     ? validRoleId
                     : null,
@@ -292,12 +295,10 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
                     value: null,
                     child: Text('Select Role'),
                   ),
-                  ...permissionList
-                      .map((p) => DropdownMenuItem<String?>(
-                            value: p.id,
-                            child: Text(p.name),
-                          ))
-                      .toList(),
+                  ...permissionList.map((p) => DropdownMenuItem<String?>(
+                        value: p.id,
+                        child: Text(p.name),
+                      )),
                   // If the current roleId isn't in permissionList, show it so user can see/edit
                   if (validRoleId == null && roleId != null) ...[
                     if (roleId!.isNotEmpty &&
@@ -337,13 +338,13 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
           role: roleId,
         );
         await _refresh();
-        if (context.mounted) {
+        if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(content: Text('User updated')),
           );
         }
       } catch (e) {
-        if (context.mounted) {
+        if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(content: Text('Failed to update user: $e')),
           );

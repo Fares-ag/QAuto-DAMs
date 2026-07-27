@@ -1,4 +1,5 @@
-import 'package:firebase_auth/firebase_auth.dart';
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -15,7 +16,6 @@ import '../../utils/responsive_helper.dart';
 import '../../widgets/charts/enhanced_dashboard_charts.dart';
 import '../../widgets/permission_guard.dart';
 import '../../widgets/skeleton_list.dart';
-import '../auth/login_screen.dart';
 import '../items/item_detail_screen.dart';
 
 class SuperAdminDashboardScreen extends StatefulWidget {
@@ -159,7 +159,9 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
     // Tier 2: full server load runs in background and replaces the data.
     final serverFuture = _loadDashboardData();
     if (mounted) {
-      setState(() => _dashboardFuture = serverFuture);
+      setState(() {
+        _dashboardFuture = serverFuture;
+      });
     }
   }
 
@@ -177,7 +179,12 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
       staffService.listStaff(activeOnly: false),
       issueService.listOpenIssues(limit: 30),
       historyService.recentHistory(limit: 20),
-    ]);
+    ]).timeout(
+      const Duration(seconds: 30),
+      onTimeout: () => throw TimeoutException(
+        'Dashboard data load timed out after 30s',
+      ),
+    );
 
     final items = results[0] as List<InventoryItem>;
     final departments = results[1] as List<Department>;
@@ -310,15 +317,14 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
               tooltip: 'Logout',
               icon: const Icon(Icons.logout),
               onPressed: () async {
+                // No manual navigation here: the top-level AuthWrapper's
+                // StreamBuilder already reacts to auth state changes and
+                // swaps back to LoginScreen on its own — pushing a second
+                // LoginScreen route on top left it stranded once the app
+                // stopped auto-navigating after a successful sign-in.
                 await signOutAndClearSession(
                   permissionService: context.read<PermissionService>(),
                 );
-                if (context.mounted) {
-                  Navigator.of(context).pushAndRemoveUntil(
-                    MaterialPageRoute(builder: (_) => const LoginScreen()),
-                    (route) => false,
-                  );
-                }
               },
             ),
             IconButton(
@@ -408,15 +414,21 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
                       children: shortcuts.map((action) {
                         final btn = SizedBox(
                           width: ResponsiveHelper.shortcutButtonWidth(context),
+                          height: ResponsiveHelper.isMobile(context) ? 72 : 80,
                           child: OutlinedButton.icon(
                             onPressed: () => _openRoute(action.route),
                             icon: Icon(action.icon),
-                            label: Text(action.label),
+                            label: Text(
+                              action.label,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              textAlign: TextAlign.center,
+                            ),
                             style: OutlinedButton.styleFrom(
                               padding: EdgeInsets.symmetric(
                                 vertical: ResponsiveHelper.isMobile(context)
-                                    ? 16
-                                    : 20,
+                                    ? 8
+                                    : 12,
                                 horizontal:
                                     ResponsiveHelper.isMobile(context) ? 8 : 12,
                               ),

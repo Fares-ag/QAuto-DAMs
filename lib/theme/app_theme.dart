@@ -58,7 +58,7 @@ class AppTheme {
   // ── Light neutrals (grouped / iOS-style) ─────────────────────────────────
   // Page is a soft gray so pure-white cards read clearly. All-white page +
   // white cards made surfaces disappear.
-  static const Color lightBg = Color(0xFFF2F2F7);            // grouped table bg
+  static const Color lightBg = Color(0xFFF9FAFB);            // grouped table bg
   static const Color lightSurface = Color(0xFFFFFFFF);       // cards — white
   static const Color lightSurfaceVariant = Color(0xFFF7F7F8); // inputs
   static const Color lightSurfaceDim = Color(0xFFE8E8ED);     // snackbars / chips
@@ -129,7 +129,7 @@ class AppTheme {
     // Premium B&W typography: dramatic weight contrast (W400 body / W800
     // display) with negative tracking on display sizes — that's what
     // separates editorial-grade type from default Material.
-    return GoogleFonts.interTextTheme(TextTheme(
+    return GoogleFonts.montserratTextTheme(TextTheme(
       displayLarge: TextStyle(
           fontSize: 56, fontWeight: FontWeight.w800, height: 1.05, color: bodyColor, letterSpacing: -1.6),
       displayMedium: TextStyle(
@@ -225,7 +225,7 @@ class AppTheme {
         surfaceTintColor: Colors.transparent,
         foregroundColor: lightText,
         centerTitle: false,
-        titleTextStyle: GoogleFonts.inter(
+        titleTextStyle: GoogleFonts.montserrat(
           fontSize: 17,
           fontWeight: FontWeight.w600,
           color: lightText,
@@ -254,7 +254,7 @@ class AppTheme {
           return const IconThemeData(color: lightTextTertiary, size: 22);
         }),
         labelTextStyle: WidgetStateProperty.resolveWith((states) {
-          final base = GoogleFonts.inter(
+          final base = GoogleFonts.montserrat(
               fontSize: 11, fontWeight: FontWeight.w600, letterSpacing: 0.2);
           if (states.contains(WidgetState.selected)) {
             return base.copyWith(color: primary);
@@ -285,7 +285,7 @@ class AppTheme {
           padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 14),
           shape:
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-          textStyle: GoogleFonts.inter(
+          textStyle: GoogleFonts.montserrat(
               fontSize: 14, fontWeight: FontWeight.w600, letterSpacing: 0.1),
         ),
       ),
@@ -298,7 +298,7 @@ class AppTheme {
           padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 14),
           shape:
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-          textStyle: GoogleFonts.inter(
+          textStyle: GoogleFonts.montserrat(
               fontSize: 14, fontWeight: FontWeight.w600, letterSpacing: 0.1),
         ),
       ),
@@ -313,7 +313,7 @@ class AppTheme {
           shape:
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
           backgroundColor: lightSurface,
-          textStyle: GoogleFonts.inter(
+          textStyle: GoogleFonts.montserrat(
               fontSize: 14, fontWeight: FontWeight.w600, letterSpacing: 0.1),
         ),
       ),
@@ -325,7 +325,7 @@ class AppTheme {
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
           textStyle:
-              GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w600),
+              GoogleFonts.montserrat(fontSize: 14, fontWeight: FontWeight.w600),
         ),
       ),
 
@@ -358,11 +358,11 @@ class AppTheme {
           borderRadius: BorderRadius.circular(12),
           borderSide: const BorderSide(color: error, width: 1.5),
         ),
-        labelStyle: GoogleFonts.inter(color: lightTextSecondary, fontSize: 14),
-        hintStyle: GoogleFonts.inter(color: lightTextTertiary, fontSize: 14),
+        labelStyle: GoogleFonts.montserrat(color: lightTextSecondary, fontSize: 14),
+        hintStyle: GoogleFonts.montserrat(color: lightTextTertiary, fontSize: 14),
         helperStyle:
-            GoogleFonts.inter(fontSize: 12, color: lightTextSecondary),
-        errorStyle: GoogleFonts.inter(fontSize: 12, color: error),
+            GoogleFonts.montserrat(fontSize: 12, color: lightTextSecondary),
+        errorStyle: GoogleFonts.montserrat(fontSize: 12, color: error),
         prefixIconColor: lightTextSecondary,
         suffixIconColor: lightTextSecondary,
       ),
@@ -371,9 +371,9 @@ class AppTheme {
       chipTheme: ChipThemeData(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(50)),
         selectedColor: primary,
-        labelStyle: GoogleFonts.inter(
+        labelStyle: GoogleFonts.montserrat(
             fontSize: 13, fontWeight: FontWeight.w600, letterSpacing: -0.1),
-        secondaryLabelStyle: GoogleFonts.inter(
+        secondaryLabelStyle: GoogleFonts.montserrat(
             fontSize: 13, fontWeight: FontWeight.w600, color: Colors.white),
         side: BorderSide.none,
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
@@ -389,8 +389,8 @@ class AppTheme {
         ),
         indicatorSize: TabBarIndicatorSize.tab,
         labelStyle:
-            GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 14),
-        unselectedLabelStyle: GoogleFonts.inter(fontSize: 14),
+            GoogleFonts.montserrat(fontWeight: FontWeight.w600, fontSize: 14),
+        unselectedLabelStyle: GoogleFonts.montserrat(fontSize: 14),
         dividerColor: lightBorder,
       ),
 
@@ -427,7 +427,7 @@ class AppTheme {
       snackBarTheme: SnackBarThemeData(
         backgroundColor: lightSurfaceDim,
         contentTextStyle:
-            GoogleFonts.inter(color: lightText, fontSize: 14, fontWeight: FontWeight.w500),
+            GoogleFonts.montserrat(color: lightText, fontSize: 14, fontWeight: FontWeight.w500),
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(12),
@@ -437,20 +437,22 @@ class AppTheme {
         width: 400,
       ),
 
-      // iOS alert: tall corner radius, very soft shadow.
+      // Matches the app's card style: 16px radius, hairline border.
       dialogTheme: DialogThemeData(
         backgroundColor: lightSurface,
         surfaceTintColor: Colors.transparent,
-        shape:
-            RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: const BorderSide(color: Color(0xFFE5E5E5), width: 1),
+        ),
         elevation: 0,
         shadowColor: const Color(0x14000000),
-        titleTextStyle: GoogleFonts.inter(
+        titleTextStyle: GoogleFonts.montserrat(
             fontSize: 18,
             fontWeight: FontWeight.w700,
             color: lightText,
             letterSpacing: -0.2),
-        contentTextStyle: GoogleFonts.inter(
+        contentTextStyle: GoogleFonts.montserrat(
             fontSize: 14, color: lightTextSecondary, height: 1.5),
       ),
 
@@ -582,7 +584,7 @@ class AppTheme {
         surfaceTintColor: Colors.transparent,
         foregroundColor: darkText,
         centerTitle: false,
-        titleTextStyle: GoogleFonts.inter(
+        titleTextStyle: GoogleFonts.montserrat(
           fontSize: 18,
           fontWeight: FontWeight.w600,
           color: darkText,
@@ -608,7 +610,7 @@ class AppTheme {
         }),
         labelTextStyle: WidgetStateProperty.resolveWith((states) {
           final base =
-              GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.w600);
+              GoogleFonts.montserrat(fontSize: 11, fontWeight: FontWeight.w600);
           if (states.contains(WidgetState.selected)) {
             return base.copyWith(color: const Color(0xFFF5F5F5));
           }
@@ -627,7 +629,7 @@ class AppTheme {
           shape:
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
           textStyle:
-              GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w600),
+              GoogleFonts.montserrat(fontSize: 14, fontWeight: FontWeight.w600),
         ),
       ),
 
@@ -640,7 +642,7 @@ class AppTheme {
           shape:
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
           textStyle:
-              GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w600),
+              GoogleFonts.montserrat(fontSize: 14, fontWeight: FontWeight.w600),
         ),
       ),
 
@@ -654,7 +656,7 @@ class AppTheme {
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
           backgroundColor: Colors.transparent,
           textStyle:
-              GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w600),
+              GoogleFonts.montserrat(fontSize: 14, fontWeight: FontWeight.w600),
         ),
       ),
 
@@ -665,7 +667,7 @@ class AppTheme {
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
           textStyle:
-              GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w600),
+              GoogleFonts.montserrat(fontSize: 14, fontWeight: FontWeight.w600),
         ),
       ),
 
@@ -698,11 +700,11 @@ class AppTheme {
           borderSide:
               const BorderSide(color: Color(0xFFFCA5A5), width: 2),
         ),
-        labelStyle: GoogleFonts.inter(color: darkTextSecondary, fontSize: 14),
-        hintStyle: GoogleFonts.inter(color: darkTextTertiary, fontSize: 14),
+        labelStyle: GoogleFonts.montserrat(color: darkTextSecondary, fontSize: 14),
+        hintStyle: GoogleFonts.montserrat(color: darkTextTertiary, fontSize: 14),
         helperStyle:
-            GoogleFonts.inter(fontSize: 12, color: darkTextSecondary),
-        errorStyle: GoogleFonts.inter(
+            GoogleFonts.montserrat(fontSize: 12, color: darkTextSecondary),
+        errorStyle: GoogleFonts.montserrat(
             fontSize: 12, color: const Color(0xFFFCA5A5)),
         prefixIconColor: darkTextSecondary,
         suffixIconColor: darkTextSecondary,
@@ -713,7 +715,7 @@ class AppTheme {
             RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
         selectedColor: const Color(0xFF2E2E2E),
         labelStyle:
-            GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600),
+            GoogleFonts.montserrat(fontSize: 12, fontWeight: FontWeight.w600),
         side: const BorderSide(color: darkBorder, width: 1),
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
         backgroundColor: darkCard,
@@ -727,8 +729,8 @@ class AppTheme {
         ),
         indicatorSize: TabBarIndicatorSize.tab,
         labelStyle:
-            GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 14),
-        unselectedLabelStyle: GoogleFonts.inter(fontSize: 14),
+            GoogleFonts.montserrat(fontWeight: FontWeight.w600, fontSize: 14),
+        unselectedLabelStyle: GoogleFonts.montserrat(fontSize: 14),
         dividerColor: darkBorder,
       ),
 
@@ -760,7 +762,7 @@ class AppTheme {
 
       snackBarTheme: SnackBarThemeData(
         backgroundColor: darkText,
-        contentTextStyle: GoogleFonts.inter(color: darkBg, fontSize: 14),
+        contentTextStyle: GoogleFonts.montserrat(color: darkBg, fontSize: 14),
         behavior: SnackBarBehavior.floating,
         shape:
             RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
@@ -773,9 +775,9 @@ class AppTheme {
         shape:
             RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         elevation: 16,
-        titleTextStyle: GoogleFonts.inter(
+        titleTextStyle: GoogleFonts.montserrat(
             fontSize: 18, fontWeight: FontWeight.w600, color: darkText),
-        contentTextStyle: GoogleFonts.inter(
+        contentTextStyle: GoogleFonts.montserrat(
             fontSize: 14, color: darkTextSecondary, height: 1.6),
       ),
 

@@ -46,11 +46,11 @@ class _SignUpScreenState extends State<SignUpScreen> {
         await credential.user?.reload();
       }
 
-      if (context.mounted) {
+      if (mounted) {
         Navigator.of(context).pushReplacementNamed(AppRouter.initialRoute);
       }
     } on FirebaseAuthException catch (e) {
-      if (context.mounted) {
+      if (mounted) {
         String message = 'Sign up failed';
         switch (e.code) {
           case 'weak-password':
@@ -70,13 +70,13 @@ class _SignUpScreenState extends State<SignUpScreen> {
         );
       }
     } catch (e) {
-      if (context.mounted) {
+      if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Error: $e')),
         );
       }
     } finally {
-      if (context.mounted) {
+      if (mounted) {
         setState(() => _isLoading = false);
       }
     }

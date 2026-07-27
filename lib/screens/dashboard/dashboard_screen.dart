@@ -117,7 +117,7 @@ class DashboardScreen extends ConsumerWidget {
                 ),
               ),
               SliverToBoxAdapter(child: AppSpacing.gapMd),
-              const _ActivitySection(),
+              const SliverToBoxAdapter(child: _ActivitySection()),
               SliverToBoxAdapter(
                 child: SizedBox(
                   height: rootShellTabScrollBottomInset(context,
@@ -522,46 +522,79 @@ class _ActivitySection extends ConsumerWidget {
     final historyAsync = ref.watch(dashboardHistoryProvider);
     final items = ref.watch(dashboardItemsProvider).valueOrNull ?? const [];
 
-    return historyAsync.when(
-      loading: () => const SliverPadding(
-        padding: EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-        sliver: SliverToBoxAdapter(
-          child: SkeletonList(itemCount: 4, itemHeight: 56),
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+      child: historyAsync.when(
+        loading: () => const SkeletonList(itemCount: 4, itemHeight: 56),
+        error: (e, _) => _SectionError(
+          message: 'Failed to load recent activity',
+          onRetry: () => ref.invalidate(dashboardHistoryProvider),
         ),
-      ),
-      error: (e, _) => SliverToBoxAdapter(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-          child: _SectionError(
-            message: 'Failed to load recent activity',
-            onRetry: () => ref.invalidate(dashboardHistoryProvider),
-          ),
-        ),
-      ),
-      data: (history) {
-        final rows = mergeDashboardActivity(history, items, limit: 12);
-        if (rows.isEmpty) {
-          return const SliverToBoxAdapter(
-            child: EmptyState(
+        data: (history) {
+          final rows = mergeDashboardActivity(history, items, limit: 30);
+          if (rows.isEmpty) {
+            return const EmptyState(
               icon: Icons.history_rounded,
               title: 'No recent activity',
               message: 'Actions you take will appear here.',
               compact: true,
-            ),
-          );
-        }
-        return SliverList.separated(
-          itemCount: rows.length,
-          separatorBuilder: (_, __) => const SizedBox(height: 8),
-          itemBuilder: (ctx, i) => Padding(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-            child: _ActivityTile(
-              entry: rows[i],
-              resolvedSubtitle: _dashboardActivitySubtitle(rows[i], items),
+            );
+          }
+          return _ActivityScrollCard(rows: rows, items: items);
+        },
+      ),
+    );
+  }
+}
+
+const _kActivityListHeight = 320.0;
+
+/// Bordered card holding recent activity in a fixed-height, independently
+/// scrollable window instead of dumping every entry straight onto the page
+/// (matches the finance dashboard's department-value list card).
+class _ActivityScrollCard extends StatefulWidget {
+  const _ActivityScrollCard({required this.rows, required this.items});
+
+  final List<HistoryEntry> rows;
+  final List<InventoryItem> items;
+
+  @override
+  State<_ActivityScrollCard> createState() => _ActivityScrollCardState();
+}
+
+class _ActivityScrollCardState extends State<_ActivityScrollCard> {
+  final _scrollController = ScrollController();
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(8),
+        child: SizedBox(
+          height: _kActivityListHeight,
+          child: Scrollbar(
+            controller: _scrollController,
+            thumbVisibility: true,
+            child: ListView.separated(
+              controller: _scrollController,
+              padding: const EdgeInsets.all(AppSpacing.sm),
+              itemCount: widget.rows.length,
+              separatorBuilder: (_, __) => const SizedBox(height: 8),
+              itemBuilder: (ctx, i) => _ActivityTile(
+                entry: widget.rows[i],
+                resolvedSubtitle:
+                    _dashboardActivitySubtitle(widget.rows[i], widget.items),
+              ),
             ),
           ),
-        );
-      },
+        ),
+      ),
     );
   }
 }
@@ -642,28 +675,43 @@ class _SectionError extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    const errorRed = Color(0xFFF04438);
     return Container(
       padding: AppSpacing.cardPadding,
       decoration: BoxDecoration(
         color: AppTheme.errorContainer,
         borderRadius: AppSpacing.roundedLg,
+        border: Border.all(color: errorRed, width: 1),
       ),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(Icons.error_outline_rounded,
-              color: AppTheme.error, size: 20),
-          AppSpacing.hGapSm,
+          const Icon(Icons.error_outline_rounded, color: errorRed, size: 24),
+          AppSpacing.hGapMd,
           Expanded(
-            child: Text(
-              message,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: AppTheme.error,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  message,
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        fontWeight: FontWeight.w600,
+                        color: AppTheme.lightText,
+                      ),
+                ),
+                AppSpacing.gapXs,
+                GestureDetector(
+                  onTap: onRetry,
+                  child: Text(
+                    'Retry',
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: AppTheme.lightTextSecondary,
+                          decoration: TextDecoration.underline,
+                        ),
                   ),
+                ),
+              ],
             ),
-          ),
-          TextButton(
-            onPressed: onRetry,
-            child: const Text('Retry'),
           ),
         ],
       ),

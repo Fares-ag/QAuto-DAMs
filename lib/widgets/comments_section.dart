@@ -37,19 +37,19 @@ class _CommentsSectionState extends State<CommentsSection> {
       );
       await commentService.addComment(comment);
       _commentController.clear();
-      if (context.mounted) {
+      if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Comment added')),
         );
       }
     } catch (e) {
-      if (context.mounted) {
+      if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Error adding comment: $e')),
         );
       }
     } finally {
-      if (context.mounted) {
+      if (mounted) {
         setState(() => _isAdding = false);
       }
     }
@@ -105,7 +105,7 @@ class _CommentsSectionState extends State<CommentsSection> {
                                 DateFormatter.formatTime(comment.createdAt),
                                 style: Theme.of(context).textTheme.bodySmall?.copyWith(
                                       fontSize: 10,
-                                      color: Theme.of(context).colorScheme.onSurface.withOpacity(0.7),
+                                      color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7),
                                     ),
                               ),
                           ],

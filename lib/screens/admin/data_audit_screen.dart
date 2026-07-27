@@ -60,13 +60,13 @@ class _DataAuditScreenState extends State<DataAuditScreen> {
           results[name] = snap.size; // indicates at least this many
         }
       }
-      if (!context.mounted) return;
+      if (!mounted) return;
       setState(() {
         _counts = results;
         _loading = false;
       });
     } catch (e) {
-      if (!context.mounted) return;
+      if (!mounted) return;
       setState(() {
         _error = e.toString();
         _loading = false;
@@ -77,7 +77,7 @@ class _DataAuditScreenState extends State<DataAuditScreen> {
   Future<void> _showPreview(String name) async {
     try {
       final snapshot = await _firestore.collection(name).limit(5).get();
-      if (!context.mounted) return;
+      if (!mounted) return;
       if (snapshot.docs.isEmpty) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('No documents found in $name')),
@@ -115,7 +115,7 @@ class _DataAuditScreenState extends State<DataAuditScreen> {
         ),
       );
     } catch (e) {
-      if (!context.mounted) return;
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Failed to load $name: $e')),
       );

@@ -150,13 +150,11 @@ final dashboardItemsProvider =
   }
 });
 
-/// Stats - derived from the items stream so we don't double-fetch. Emits
-/// fresh stats on every items emission (in-memory cache, disk cache, server).
+/// Stats - derived from the items provider so we don't double-fetch. Recomputes
+/// on every items emission (in-memory cache, disk cache, server).
 final dashboardStatsProvider =
-    StreamProvider.autoDispose<DashboardStats>((ref) {
-  return ref
-      .watch(dashboardItemsProvider.stream)
-      .map(_statsFromItems);
+    Provider.autoDispose<AsyncValue<DashboardStats>>((ref) {
+  return ref.watch(dashboardItemsProvider).whenData(_statsFromItems);
 });
 
 /// Recent activity - cache-first stream.

@@ -12,7 +12,9 @@ import 'package:q_auto_inventory/navigation/permission_guard_wrapper.dart';
 import 'package:q_auto_inventory/screens/auth/login_screen.dart';
 import 'package:q_auto_inventory/screens/finance/finance_portal_shell.dart';
 import 'package:q_auto_inventory/screens/items/items_screen.dart';
+import 'package:q_auto_inventory/screens/items/add_item_screen.dart';
 import 'package:q_auto_inventory/screens/items/finance_edit_item_screen.dart';
+import 'package:q_auto_inventory/screens/qr/bulk_qr_print_screen.dart';
 import 'package:q_auto_inventory/screens/reports/reports_hub_screen.dart';
 import 'package:q_auto_inventory/screens/settings/settings_screen.dart';
 import 'package:q_auto_inventory/widgets/asset_preloader_widget.dart';
@@ -105,6 +107,11 @@ class _FinanceRouter {
         return MaterialPageRoute(builder: (_) => const FinancePortalShell());
       case '/items':
         return MaterialPageRoute(builder: (_) => const ItemsScreen());
+      case '/items/add':
+        return _guarded(
+          builder: (_) => const AddItemScreen(),
+          permission: 'finance',
+        );
       case '/items/details':
         final args = settings.arguments;
         if (args is ItemDetailArgs) {
@@ -113,6 +120,8 @@ class _FinanceRouter {
           );
         }
         return _error('Missing item for details');
+      case BulkQrPrintScreen.routeName:
+        return MaterialPageRoute(builder: (_) => const BulkQrPrintScreen());
       case '/reports':
         return _guarded(
           builder: (_) => const ReportsHubScreen(),

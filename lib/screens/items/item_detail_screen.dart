@@ -60,6 +60,7 @@ class _ItemDetailScreenState extends ConsumerState<ItemDetailScreen> {
     final isFinance = await permissionService.isFinance(user.uid);
     final isAdmin = await permissionService.isAdmin(user.uid);
 
+    if (!context.mounted) return;
     if (isFinance && !isAdmin) {
       final result = await Navigator.of(context).push(
         MaterialPageRoute(
@@ -496,8 +497,8 @@ class _SectionCard extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: AppSpacing.lg),
       decoration: BoxDecoration(
         color: cs.surface,
-        borderRadius: AppSpacing.roundedLg,
-        border: Border.all(color: AppTheme.lightBorder, width: 1),
+        borderRadius: AppSpacing.roundedXl,
+        border: Border.all(color: const Color(0xFFE5E5E5), width: 1),
         boxShadow: AppTheme.shadowSm,
       ),
       child: Padding(
@@ -629,20 +630,20 @@ class _QrCodeSectionState extends State<_QrCodeSection> {
         'qrCodeUrl': qrCodeUrl,
       });
 
-      if (context.mounted) {
+      if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('QR Code generated successfully')),
         );
         Navigator.of(context).pop(true); // Refresh item detail
       }
     } catch (e) {
-      if (context.mounted) {
+      if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Error generating QR code: $e')),
         );
       }
     } finally {
-      if (context.mounted) {
+      if (mounted) {
         setState(() => _isGenerating = false);
       }
     }
@@ -652,13 +653,13 @@ class _QrCodeSectionState extends State<_QrCodeSection> {
     try {
       final qrData = QrGenerationService.generateQrCodeData(widget.qrItem);
       await QrDownloadService.downloadQrCode(qrData, widget.qrItem.assetId);
-      if (context.mounted) {
+      if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('QR Code shared successfully')),
         );
       }
     } catch (e) {
-      if (context.mounted) {
+      if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Error downloading QR code: $e')),
         );

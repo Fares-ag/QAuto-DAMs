@@ -1,7 +1,8 @@
 // lib/services/universal_pdf_download.dart
 
+import 'dart:js_interop';
 import 'package:flutter/foundation.dart';
-import 'dart:html' as html show Blob, Url, AnchorElement;
+import 'package:web/web.dart' as web;
 import 'package:share_plus/share_plus.dart' as share_plus;
 
 class UniversalPdfDownload {
@@ -15,14 +16,18 @@ class UniversalPdfDownload {
 
   static Future<void> _downloadForWeb(Uint8List bytes, String filename) async {
     // Web implementation
-    final blob = html.Blob([bytes], 'application/pdf');
-    final url = html.Url.createObjectUrlFromBlob(blob);
-    
-    html.AnchorElement(href: url)
-      ..setAttribute('download', filename)
+    final blob = web.Blob(
+      [bytes.toJS].toJS,
+      web.BlobPropertyBag(type: 'application/pdf'),
+    );
+    final url = web.URL.createObjectURL(blob);
+
+    web.HTMLAnchorElement()
+      ..href = url
+      ..download = filename
       ..click();
-    
-    html.Url.revokeObjectUrl(url);
+
+    web.URL.revokeObjectURL(url);
   }
 
   static Future<void> _downloadForMobile(Uint8List bytes, String filename) async {

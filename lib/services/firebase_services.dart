@@ -453,8 +453,18 @@ class CatalogService {
     String? cursorId;
     int consecutiveEmptyPages = 0;
     const maxConsecutiveEmpty = 3; // Safety limit
-    
+    int pageCount = 0;
+    const maxPages = 200; // Safety cap against a stalled/non-advancing cursor
+
     while (true) {
+      pageCount++;
+      if (pageCount > maxPages) {
+        debugPrint(
+          'listAllItems: hit maxPages=$maxPages safety cap, '
+          'returning ${all.length} items so far',
+        );
+        break;
+      }
       final page = await listItemsPage(
         limit: pageSize,
         departmentId: departmentId,

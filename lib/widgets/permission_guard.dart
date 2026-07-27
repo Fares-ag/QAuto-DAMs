@@ -27,7 +27,35 @@ class PermissionGuard extends ConsumerWidget {
 
     return userData.when(
       loading: () => const SizedBox.shrink(),
-      error: (_, __) => fallback ?? const SizedBox.shrink(),
+      error: (_, __) {
+        if (!showError) return fallback ?? const SizedBox.shrink();
+        return Padding(
+          padding: const EdgeInsets.all(16),
+          child: Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.error_outline_rounded,
+                  size: 48,
+                  color: Theme.of(context).colorScheme.error,
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  'Failed to load permissions',
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
+                const SizedBox(height: 8),
+                TextButton.icon(
+                  onPressed: () => ref.invalidate(currentUserDataProvider),
+                  icon: const Icon(Icons.refresh_rounded),
+                  label: const Text('Retry'),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
       data: (user) {
         if (user == null) return fallback ?? const SizedBox.shrink();
 

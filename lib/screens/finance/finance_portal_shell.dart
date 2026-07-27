@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import '../../widgets/offline_indicator.dart';
 import '../../widgets/swipeable_tab_view.dart';
 import '../items/items_screen.dart';
-import '../profile/profile_screen.dart';
 import '../qr/qr_scanner_screen.dart';
 import 'finance_dashboard_screen.dart';
 
@@ -16,7 +15,7 @@ class FinancePortalShell extends StatefulWidget {
 }
 
 class _FinancePortalShellState extends State<FinancePortalShell> {
-  static const int _tabCount = 3;
+  static const int _tabCount = 2;
 
   int _selectedIndex = 0;
   final PageController _pageController = PageController();
@@ -42,8 +41,6 @@ class _FinancePortalShellState extends State<FinancePortalShell> {
           return const FinanceDashboardScreen();
         case 1:
           return const ItemsScreen();
-        case 2:
-          return const ProfileScreen();
         default:
           return const FinanceDashboardScreen();
       }
@@ -131,44 +128,35 @@ class _FinancePortalShellState extends State<FinancePortalShell> {
           ),
         ),
         child: BottomAppBar(
-        shape: const CircularNotchedRectangle(),
-        notchMargin: 8,
-        child: SizedBox(
-          height: 72,
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              _NavigationButton(
-                index: 0,
-                selectedIndex: _selectedIndex,
-                onTap: _onItemTapped,
-                icon: Icons.account_balance,
-                activeIcon: Icons.account_balance,
-                label: 'Finance',
-                activeColor: colorScheme.primary,
-              ),
-              _NavigationButton(
-                index: 1,
-                selectedIndex: _selectedIndex,
-                onTap: _onItemTapped,
-                icon: Icons.inventory_2_outlined,
-                activeIcon: Icons.inventory_2,
-                label: 'Items',
-                activeColor: colorScheme.primary,
-              ),
-              const SizedBox(width: 56),
-              _NavigationButton(
-                index: 2,
-                selectedIndex: _selectedIndex,
-                onTap: _onItemTapped,
-                icon: Icons.menu,
-                activeIcon: Icons.menu_open,
-                label: 'Menu',
-                activeColor: colorScheme.primary,
-              ),
-            ],
+          shape: const CircularNotchedRectangle(),
+          notchMargin: 8,
+          child: SizedBox(
+            height: 72,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                _NavigationButton(
+                  index: 0,
+                  selectedIndex: _selectedIndex,
+                  onTap: _onItemTapped,
+                  icon: Icons.account_balance,
+                  activeIcon: Icons.account_balance,
+                  label: 'Finance',
+                  activeColor: colorScheme.primary,
+                ),
+                const SizedBox(width: 56),
+                _NavigationButton(
+                  index: 1,
+                  selectedIndex: _selectedIndex,
+                  onTap: _onItemTapped,
+                  icon: Icons.inventory_2_outlined,
+                  activeIcon: Icons.inventory_2,
+                  label: 'Items',
+                  activeColor: colorScheme.primary,
+                ),
+              ],
+            ),
           ),
-        ),
         ),
       ),
     );
@@ -210,10 +198,9 @@ class _NavigationButton extends StatelessWidget {
             const SizedBox(height: 4),
             Text(
               label,
-              style: Theme.of(context)
-                  .textTheme
-                  .labelSmall
-                  ?.copyWith(color: color, fontWeight: isSelected ? FontWeight.bold : FontWeight.w500),
+              style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                  color: color,
+                  fontWeight: isSelected ? FontWeight.bold : FontWeight.w500),
             ),
           ],
         ),
@@ -221,4 +208,3 @@ class _NavigationButton extends StatelessWidget {
     );
   }
 }
-

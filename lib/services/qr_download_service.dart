@@ -11,13 +11,17 @@ class QrDownloadService {
       final qrCode = QrPainter(
         data: data,
         version: QrVersions.auto,
-        color: Colors.black,
-        emptyColor: Colors.white,
+        eyeStyle: const QrEyeStyle(color: Colors.black),
+        dataModuleStyle: const QrDataModuleStyle(color: Colors.black),
       );
 
       const size = 512.0;
       final picRecorder = ui.PictureRecorder();
       final canvas = Canvas(picRecorder);
+      canvas.drawRect(
+        const Rect.fromLTWH(0, 0, size, size),
+        Paint()..color = Colors.white,
+      );
       qrCode.paint(canvas, const Size(size, size));
       final picture = picRecorder.endRecording();
       final image = await picture.toImage(size.toInt(), size.toInt());

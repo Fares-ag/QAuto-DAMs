@@ -134,6 +134,7 @@ class _ReportsHubScreenState extends State<ReportsHubScreen> {
       final filtered = items
           .where((item) => item.departmentId == _selectedDepartmentId)
           .toList();
+      if (!context.mounted) return;
       if (filtered.isEmpty) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Department has no items')),
@@ -227,6 +228,7 @@ class _ReportsHubScreenState extends State<ReportsHubScreen> {
             (item) => (item.status ?? '').toLowerCase() == _customStatus);
       }
       final list = filtered.toList();
+      if (!context.mounted) return;
       if (list.isEmpty) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('No items match the selected filters')),

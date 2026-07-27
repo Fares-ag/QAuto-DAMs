@@ -75,7 +75,7 @@ class _BulkQrPrintScreenState extends State<BulkQrPrintScreen> {
     }
     final selectedDept = departments.firstWhere(
       (d) => d.id == _selectedDepartmentId,
-      orElse: () => Department(id: '', name: ''),
+      orElse: () => const Department(id: '', name: ''),
     );
     if (selectedDept.id.isEmpty) {
       return source;
@@ -164,9 +164,7 @@ class _BulkQrPrintScreenState extends State<BulkQrPrintScreen> {
       debugPrint('Error loading items: $e');
       if (mounted) {
         setState(() {
-          if (_items == null) {
-            _items = const <InventoryItem>[];
-          }
+          _items ??= const <InventoryItem>[];
           _isLoadingItems = false;
           _loadingError = e.toString();
         });
@@ -273,7 +271,7 @@ class _BulkQrPrintScreenState extends State<BulkQrPrintScreen> {
                     ),
                     const SizedBox(height: 12),
                     DropdownButtonFormField<String>(
-                      value: _selectedDepartmentId,
+                      initialValue: _selectedDepartmentId,
                       decoration: const InputDecoration(
                         labelText: 'Department',
                         border: OutlineInputBorder(),

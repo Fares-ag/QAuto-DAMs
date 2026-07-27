@@ -70,7 +70,7 @@ class AssetReportService {
     return pw.Column(
       children: [
         for (int i = 0; i < data.length; i += chunkSize)
-          pw.Table.fromTextArray(
+          pw.TableHelper.fromTextArray(
             headers: const [
               'Asset ID',
               'Name',

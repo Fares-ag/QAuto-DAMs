@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../models/firestore_models.dart';
 import '../services/firebase_services.dart';
+import 'styled_action_dialog.dart';
 
 class ItemActionDialogs {
   static Future<void> showEditShelfLifeDialog(
@@ -17,62 +18,60 @@ class ItemActionDialogs {
     );
     DateTime? expiryDate;
 
-    final result = await showDialog<bool>(
+    final result = await StyledActionDialog.show<bool>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Edit Shelf Life'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: shelfLifeController,
-              decoration: const InputDecoration(
-                labelText: 'Shelf Life (e.g., 2 years, 6 months)',
-                border: OutlineInputBorder(),
-              ),
+      title: 'Edit Shelf Life',
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          TextField(
+            controller: shelfLifeController,
+            decoration: StyledActionDialog.fieldDecoration(
+              labelText: 'Shelf Life (e.g., 2 years, 6 months)',
             ),
-            const SizedBox(height: 16),
-            TextField(
-              controller: expiryDateController,
-              decoration: const InputDecoration(
-                labelText: 'Expiry Date',
-                border: OutlineInputBorder(),
-                suffixIcon: Icon(Icons.calendar_today),
-              ),
-              readOnly: true,
-              onTap: () async {
-                final picked = await showDatePicker(
-                  context: context,
-                  initialDate: DateTime.now(),
-                  firstDate: DateTime.now(),
-                  lastDate: DateTime.now().add(const Duration(days: 365 * 10)),
-                );
-                if (picked != null) {
-                  expiryDate = picked;
-                  expiryDateController.text =
-                      '${picked.day}/${picked.month}/${picked.year}';
-                }
-              },
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
           ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Save'),
+          const SizedBox(height: 16),
+          TextField(
+            controller: expiryDateController,
+            decoration: StyledActionDialog.fieldDecoration(
+              labelText: 'Expiry Date',
+              suffixIcon: const Icon(Icons.calendar_today),
+            ),
+            readOnly: true,
+            onTap: () async {
+              final picked = await showDatePicker(
+                context: context,
+                initialDate: DateTime.now(),
+                firstDate: DateTime.now(),
+                lastDate: DateTime.now().add(const Duration(days: 365 * 10)),
+              );
+              if (picked != null) {
+                expiryDate = picked;
+                expiryDateController.text =
+                    '${picked.day}/${picked.month}/${picked.year}';
+              }
+            },
           ),
         ],
       ),
+      actions: [
+        OutlinedButton(
+          onPressed: () => Navigator.pop(context, false),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(context, true),
+          child: const Text('Save'),
+        ),
+      ],
     );
 
     if (result == true) {
+      if (!context.mounted) return;
       try {
         final catalog = context.read<CatalogService>();
-        final currentCustomFields = Map<String, dynamic>.from(item.customFields ?? {});
+        final currentCustomFields =
+            Map<String, dynamic>.from(item.customFields ?? {});
         currentCustomFields['shelfLife'] = shelfLifeController.text.trim();
         if (expiryDate != null) {
           currentCustomFields['expiryDate'] = expiryDate!.toIso8601String();
@@ -113,41 +112,42 @@ class ItemActionDialogs {
       text: item.customFields?['sapFinanceCode']?.toString() ?? '',
     );
 
-    final result = await showDialog<bool>(
+    final result = await StyledActionDialog.show<bool>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Edit SAP Finance Code'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: controller,
-              autofocus: true,
-              decoration: const InputDecoration(
-                labelText: 'SAP Finance Code',
-                hintText: 'e.g., 100200, FIN-2026-001',
-                helperText: 'SAP-specific finance/ledger code for this asset',
-                border: OutlineInputBorder(),
-                prefixIcon: Icon(Icons.account_balance_wallet_outlined),
-              ),
-              textCapitalization: TextCapitalization.characters,
+      title: 'Edit SAP Finance Code',
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          TextField(
+            controller: controller,
+            autofocus: true,
+            decoration: StyledActionDialog.fieldDecoration(
+              labelText: 'SAP Finance Code',
+              hintText: 'e.g., 100200, FIN-2026-001',
+              helperText: 'SAP-specific finance/ledger code for this asset',
+              prefixIcon: const Icon(Icons.account_balance_wallet_outlined),
             ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Save'),
+            textCapitalization: TextCapitalization.characters,
           ),
         ],
       ),
+      actions: [
+        OutlinedButton(
+          onPressed: () => Navigator.pop(context, false),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(context, true),
+          child: const Text('Save'),
+        ),
+      ],
     );
 
     if (result == true) {
+      if (!context.mounted) {
+        controller.dispose();
+        return false;
+      }
       try {
         final catalog = context.read<CatalogService>();
         final updatedFields =
@@ -192,57 +192,56 @@ class ItemActionDialogs {
     );
     String? selectedCondition = item.customFields?['condition']?.toString();
 
-    final result = await showDialog<bool>(
+    final result = await StyledActionDialog.show<bool>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Edit Condition'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            DropdownButtonFormField<String>(
-              initialValue: selectedCondition,
-              decoration: const InputDecoration(
-                labelText: 'Condition',
-                border: OutlineInputBorder(),
-              ),
-              items: const [
-                DropdownMenuItem(value: 'excellent', child: Text('Excellent')),
-                DropdownMenuItem(value: 'good', child: Text('Good')),
-                DropdownMenuItem(value: 'fair', child: Text('Fair')),
-                DropdownMenuItem(value: 'poor', child: Text('Poor')),
-                DropdownMenuItem(value: 'damaged', child: Text('Damaged')),
-              ],
-              onChanged: (value) => selectedCondition = value,
+      title: 'Edit Condition',
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          DropdownButtonFormField<String>(
+            initialValue: selectedCondition,
+            decoration: StyledActionDialog.fieldDecoration(
+              labelText: 'Condition',
             ),
-            const SizedBox(height: 16),
-            TextField(
-              controller: conditionController,
-              decoration: const InputDecoration(
-                labelText: 'Notes',
-                border: OutlineInputBorder(),
-              ),
-              maxLines: 3,
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
+            items: const [
+              DropdownMenuItem(value: 'excellent', child: Text('Excellent')),
+              DropdownMenuItem(value: 'good', child: Text('Good')),
+              DropdownMenuItem(value: 'fair', child: Text('Fair')),
+              DropdownMenuItem(value: 'poor', child: Text('Poor')),
+              DropdownMenuItem(value: 'damaged', child: Text('Damaged')),
+            ],
+            onChanged: (value) => selectedCondition = value,
           ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Save'),
+          const SizedBox(height: 16),
+          TextField(
+            controller: conditionController,
+            decoration: StyledActionDialog.fieldDecoration(
+              labelText: 'Notes',
+            ),
+            maxLines: 3,
           ),
         ],
       ),
+      actions: [
+        OutlinedButton(
+          onPressed: () => Navigator.pop(context, false),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(context, true),
+          child: const Text('Save'),
+        ),
+      ],
     );
 
     if (result == true) {
+      if (!context.mounted) return;
       try {
         final catalog = context.read<CatalogService>();
-        final currentCustomFields = Map<String, dynamic>.from(item.customFields ?? {});
-        currentCustomFields['condition'] = selectedCondition ?? conditionController.text.trim();
+        final currentCustomFields =
+            Map<String, dynamic>.from(item.customFields ?? {});
+        currentCustomFields['condition'] =
+            selectedCondition ?? conditionController.text.trim();
         currentCustomFields['conditionNotes'] = conditionController.text.trim();
         await catalog.updateItem(item.id, {
           'customFields': currentCustomFields,
@@ -275,73 +274,76 @@ class ItemActionDialogs {
     );
     DateTime? warrantyExpiry = item.warrantyExpiry;
 
-    final result = await showDialog<bool>(
+    final result = await StyledActionDialog.show<bool>(
       context: context,
-      builder: (context) => StatefulBuilder(
-        builder: (context, setState) => AlertDialog(
-          title: const Text('Set/Update Warranty'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: providerController,
-                decoration: const InputDecoration(
-                  labelText: 'Warranty Provider',
-                  border: OutlineInputBorder(),
-                ),
+      title: 'Set/Update Warranty',
+      content: StatefulBuilder(
+        builder: (context, setState) => Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: providerController,
+              decoration: StyledActionDialog.fieldDecoration(
+                labelText: 'Warranty Provider',
               ),
-              const SizedBox(height: 16),
-              ListTile(
-                title: const Text('Warranty Expiry'),
-                subtitle: Text(warrantyExpiry == null
-                    ? 'Not set'
-                    : '${warrantyExpiry!.day}/${warrantyExpiry!.month}/${warrantyExpiry!.year}'),
-                trailing: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (warrantyExpiry != null)
-                      IconButton(
-                        icon: const Icon(Icons.clear),
-                        onPressed: () => setState(() => warrantyExpiry = null),
-                      ),
+            ),
+            const SizedBox(height: 16),
+            ListTile(
+              title: const Text('Warranty Expiry'),
+              subtitle: Text(warrantyExpiry == null
+                  ? 'Not set'
+                  : '${warrantyExpiry!.day}/${warrantyExpiry!.month}/${warrantyExpiry!.year}'),
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (warrantyExpiry != null)
                     IconButton(
-                      icon: const Icon(Icons.calendar_today),
-                      onPressed: () async {
-                        final picked = await showDatePicker(
-                          context: context,
-                          initialDate: warrantyExpiry ?? DateTime.now(),
-                          firstDate: DateTime.now(),
-                          lastDate: DateTime.now().add(const Duration(days: 365 * 10)),
-                        );
-                        if (picked != null) {
-                          setState(() => warrantyExpiry = picked);
-                        }
-                      },
+                      icon: const Icon(Icons.clear),
+                      onPressed: () => setState(() => warrantyExpiry = null),
                     ),
-                  ],
-                ),
+                  IconButton(
+                    icon: const Icon(Icons.calendar_today),
+                    onPressed: () async {
+                      final picked = await showDatePicker(
+                        context: context,
+                        initialDate: warrantyExpiry ?? DateTime.now(),
+                        firstDate: DateTime.now(),
+                        lastDate:
+                            DateTime.now().add(const Duration(days: 365 * 10)),
+                      );
+                      if (picked != null) {
+                        setState(() => warrantyExpiry = picked);
+                      }
+                    },
+                  ),
+                ],
               ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: const Text('Cancel'),
             ),
-            FilledButton(
-              onPressed: () => Navigator.pop(context, true),
-              child: const Text('Save'),
-            ),
+            const SizedBox(height: 24),
+            StyledActionDialog.actionsRow([
+              OutlinedButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: const Text('Cancel'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(context, true),
+                child: const Text('Save'),
+              ),
+            ]),
           ],
         ),
       ),
+      actions: const [],
     );
 
     if (result == true) {
+      if (!context.mounted) return;
       try {
         final catalog = context.read<CatalogService>();
-        final currentCustomFields = Map<String, dynamic>.from(item.customFields ?? {});
-        currentCustomFields['warrantyProvider'] = providerController.text.trim();
+        final currentCustomFields =
+            Map<String, dynamic>.from(item.customFields ?? {});
+        currentCustomFields['warrantyProvider'] =
+            providerController.text.trim();
         final updates = <String, dynamic>{
           'customFields': currentCustomFields,
         };
@@ -375,77 +377,81 @@ class ItemActionDialogs {
     final notesController = TextEditingController();
     DateTime? nextMaintenance;
 
-    final result = await showDialog<bool>(
+    final result = await StyledActionDialog.show<bool>(
       context: context,
-      builder: (context) => StatefulBuilder(
-        builder: (context, setState) => AlertDialog(
-          title: const Text('Schedule Maintenance'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              ListTile(
-                title: const Text('Next Maintenance Date'),
-                subtitle: Text(nextMaintenance == null
-                    ? 'Not set'
-                    : '${nextMaintenance!.day}/${nextMaintenance!.month}/${nextMaintenance!.year}'),
-                trailing: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (nextMaintenance != null)
-                      IconButton(
-                        icon: const Icon(Icons.clear),
-                        onPressed: () => setState(() => nextMaintenance = null),
-                      ),
+      title: 'Schedule Maintenance',
+      content: StatefulBuilder(
+        builder: (context, setState) => Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              title: const Text('Next Maintenance Date'),
+              subtitle: Text(nextMaintenance == null
+                  ? 'Not set'
+                  : '${nextMaintenance!.day}/${nextMaintenance!.month}/${nextMaintenance!.year}'),
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (nextMaintenance != null)
                     IconButton(
-                      icon: const Icon(Icons.calendar_today),
-                      onPressed: () async {
-                        final picked = await showDatePicker(
-                          context: context,
-                          initialDate: nextMaintenance ?? DateTime.now(),
-                          firstDate: DateTime.now(),
-                          lastDate: DateTime.now().add(const Duration(days: 365 * 5)),
-                        );
-                        if (picked != null) {
-                          setState(() => nextMaintenance = picked);
-                        }
-                      },
+                      icon: const Icon(Icons.clear),
+                      onPressed: () => setState(() => nextMaintenance = null),
                     ),
-                  ],
-                ),
+                  IconButton(
+                    icon: const Icon(Icons.calendar_today),
+                    onPressed: () async {
+                      final picked = await showDatePicker(
+                        context: context,
+                        initialDate: nextMaintenance ?? DateTime.now(),
+                        firstDate: DateTime.now(),
+                        lastDate:
+                            DateTime.now().add(const Duration(days: 365 * 5)),
+                      );
+                      if (picked != null) {
+                        setState(() => nextMaintenance = picked);
+                      }
+                    },
+                  ),
+                ],
               ),
-              const SizedBox(height: 16),
-              TextField(
-                controller: notesController,
-                decoration: const InputDecoration(
-                  labelText: 'Maintenance Notes',
-                  border: OutlineInputBorder(),
-                ),
-                maxLines: 3,
+            ),
+            const SizedBox(height: 16),
+            TextField(
+              controller: notesController,
+              decoration: StyledActionDialog.fieldDecoration(
+                labelText: 'Maintenance Notes',
               ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: const Text('Cancel'),
+              maxLines: 3,
             ),
-            FilledButton(
-              onPressed: () => Navigator.pop(context, true),
-              child: const Text('Schedule'),
-            ),
+            const SizedBox(height: 24),
+            StyledActionDialog.actionsRow([
+              OutlinedButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: const Text('Cancel'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(context, true),
+                child: const Text('Schedule'),
+              ),
+            ]),
           ],
         ),
       ),
+      actions: const [],
     );
 
     if (result == true) {
+      if (!context.mounted) return;
       try {
         final catalog = context.read<CatalogService>();
-        final currentCustomFields = Map<String, dynamic>.from(item.customFields ?? {});
-        currentCustomFields['lastMaintenance'] = DateTime.now().toIso8601String();
+        final currentCustomFields =
+            Map<String, dynamic>.from(item.customFields ?? {});
+        currentCustomFields['lastMaintenance'] =
+            DateTime.now().toIso8601String();
         currentCustomFields['maintenanceNotes'] = notesController.text.trim();
         if (nextMaintenance != null) {
-          currentCustomFields['nextMaintenance'] = nextMaintenance!.toIso8601String();
+          currentCustomFields['nextMaintenance'] =
+              nextMaintenance!.toIso8601String();
         }
         final updates = <String, dynamic>{
           'customFields': currentCustomFields,
@@ -481,73 +487,73 @@ class ItemActionDialogs {
     final notesController = TextEditingController();
     DateTime? reminderDate;
 
-    final result = await showDialog<bool>(
+    final result = await StyledActionDialog.show<bool>(
       context: context,
-      builder: (context) => StatefulBuilder(
-        builder: (context, setState) => AlertDialog(
-          title: const Text('Add Reminder'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: titleController,
-                decoration: const InputDecoration(
-                  labelText: 'Reminder Title *',
-                  border: OutlineInputBorder(),
-                ),
+      title: 'Add Reminder',
+      content: StatefulBuilder(
+        builder: (context, setState) => Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: titleController,
+              decoration: StyledActionDialog.fieldDecoration(
+                labelText: 'Reminder Title *',
               ),
-              const SizedBox(height: 16),
-              ListTile(
-                title: const Text('Reminder Date'),
-                subtitle: Text(reminderDate == null
-                    ? 'Not set'
-                    : '${reminderDate!.day}/${reminderDate!.month}/${reminderDate!.year}'),
-                trailing: IconButton(
-                  icon: const Icon(Icons.calendar_today),
-                  onPressed: () async {
-                    final picked = await showDatePicker(
-                      context: context,
-                      initialDate: reminderDate ?? DateTime.now(),
-                      firstDate: DateTime.now(),
-                      lastDate: DateTime.now().add(const Duration(days: 365 * 2)),
-                    );
-                    if (picked != null) {
-                      setState(() => reminderDate = picked);
-                    }
-                  },
-                ),
-              ),
-              const SizedBox(height: 16),
-              TextField(
-                controller: notesController,
-                decoration: const InputDecoration(
-                  labelText: 'Notes',
-                  border: OutlineInputBorder(),
-                ),
-                maxLines: 2,
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: const Text('Cancel'),
             ),
-            FilledButton(
-              onPressed: titleController.text.trim().isEmpty
-                  ? null
-                  : () => Navigator.pop(context, true),
-              child: const Text('Add'),
+            const SizedBox(height: 16),
+            ListTile(
+              title: const Text('Reminder Date'),
+              subtitle: Text(reminderDate == null
+                  ? 'Not set'
+                  : '${reminderDate!.day}/${reminderDate!.month}/${reminderDate!.year}'),
+              trailing: IconButton(
+                icon: const Icon(Icons.calendar_today),
+                onPressed: () async {
+                  final picked = await showDatePicker(
+                    context: context,
+                    initialDate: reminderDate ?? DateTime.now(),
+                    firstDate: DateTime.now(),
+                    lastDate: DateTime.now().add(const Duration(days: 365 * 2)),
+                  );
+                  if (picked != null) {
+                    setState(() => reminderDate = picked);
+                  }
+                },
+              ),
             ),
+            const SizedBox(height: 16),
+            TextField(
+              controller: notesController,
+              decoration: StyledActionDialog.fieldDecoration(
+                labelText: 'Notes',
+              ),
+              maxLines: 2,
+            ),
+            const SizedBox(height: 24),
+            StyledActionDialog.actionsRow([
+              OutlinedButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: const Text('Cancel'),
+              ),
+              FilledButton(
+                onPressed: titleController.text.trim().isEmpty
+                    ? null
+                    : () => Navigator.pop(context, true),
+                child: const Text('Add'),
+              ),
+            ]),
           ],
         ),
       ),
+      actions: const [],
     );
 
     if (result == true && titleController.text.trim().isNotEmpty) {
+      if (!context.mounted) return;
       try {
         final catalog = context.read<CatalogService>();
-        final currentCustomFields = Map<String, dynamic>.from(item.customFields ?? {});
+        final currentCustomFields =
+            Map<String, dynamic>.from(item.customFields ?? {});
         final reminders = (currentCustomFields['reminders'] as List?) ?? [];
         reminders.add({
           'title': titleController.text.trim(),
@@ -580,4 +586,3 @@ class ItemActionDialogs {
     }
   }
 }
-

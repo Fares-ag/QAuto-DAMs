@@ -102,7 +102,7 @@ class ApprovalQueueScreen extends ConsumerWidget {
           ),
           data: (items) {
             if (items.isEmpty) {
-              return EmptyState(
+              return const EmptyState(
                 icon: Icons.check_circle_outline_rounded,
                 title: 'All caught up!',
                 message: 'No items are awaiting approval.',

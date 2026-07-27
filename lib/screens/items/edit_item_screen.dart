@@ -150,20 +150,20 @@ class _EditItemScreenState extends State<EditItemScreen> {
 
       await catalog.updateItem(widget.item.id, updates);
 
-      if (context.mounted) {
+      if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Item updated successfully')),
         );
         Navigator.of(context).pop(true);
       }
     } catch (e) {
-      if (context.mounted) {
+      if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Error updating item: $e')),
         );
       }
     } finally {
-      if (context.mounted) {
+      if (mounted) {
         setState(() => _isLoading = false);
       }
     }

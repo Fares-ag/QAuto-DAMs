@@ -32,15 +32,21 @@ class QrGenerationService {
       const size = 512.0;
       final painter = QrPainter.withQr(
         qr: qrValidationResult.qrCode!,
-        color: const ui.Color(0xFF000000),
-        emptyColor: const ui.Color(0xFFFFFFFF),
+        eyeStyle: const QrEyeStyle(color: ui.Color(0xFF000000)),
+        dataModuleStyle: const QrDataModuleStyle(color: ui.Color(0xFF000000)),
         gapless: true,
       );
 
-      final picData = await painter.toImageData(
-        size,
-        format: ui.ImageByteFormat.png,
+      final picRecorder = ui.PictureRecorder();
+      final canvas = ui.Canvas(picRecorder);
+      canvas.drawRect(
+        const ui.Rect.fromLTWH(0, 0, size, size),
+        ui.Paint()..color = const ui.Color(0xFFFFFFFF),
       );
+      painter.paint(canvas, const ui.Size(size, size));
+      final picture = picRecorder.endRecording();
+      final image = await picture.toImage(size.toInt(), size.toInt());
+      final picData = await image.toByteData(format: ui.ImageByteFormat.png);
 
       if (picData == null) {
         throw Exception('Failed to generate QR code image');

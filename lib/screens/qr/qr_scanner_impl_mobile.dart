@@ -6,7 +6,7 @@ import 'package:qr_code_scanner/qr_code_scanner.dart';
 class QrScannerBody extends StatefulWidget {
   const QrScannerBody({super.key, required this.onCodeScanned});
 
-  final ValueChanged<String> onCodeScanned;
+  final Future<void> Function(String code) onCodeScanned;
 
   @override
   State<QrScannerBody> createState() => _QrScannerBodyState();
@@ -35,11 +35,24 @@ class _QrScannerBodyState extends State<QrScannerBody> {
 
   void _onQRViewCreated(QRViewController controller) {
     this.controller = controller;
-    controller.scannedDataStream.listen((scanData) {
+    controller.scannedDataStream.listen((scanData) async {
       final code = scanData.code;
       if (code == null || code == _lastScannedCode) return;
       _lastScannedCode = code;
-      widget.onCodeScanned(code);
+      // Pause the live camera session as soon as a code is captured, before
+      // handing off to the caller (which usually navigates away). Otherwise
+      // the camera keeps actively capturing/decoding frames throughout the
+      // route transition, and only stops when this widget is disposed —
+      // tearing down a still-live native capture session synchronously,
+      // which is what was freezing the UI for several seconds after the scan.
+      controller.pauseCamera();
+      await widget.onCodeScanned(code);
+      // Still here means the caller didn't navigate away (e.g. the code
+      // didn't match an item) — resume scanning so the user can retry.
+      if (mounted) {
+        _lastScannedCode = null;
+        controller.resumeCamera();
+      }
     });
   }
 

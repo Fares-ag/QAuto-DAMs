@@ -110,8 +110,8 @@ class _PaginatedListViewState<T> extends State<PaginatedListView<T>> {
     return RefreshIndicator(
       onRefresh: _refresh,
       child: ListView.builder(
-        itemCount: _items.length + (_hasMore ? 1 : 0),
-        cacheExtent: 500, // Cache more items for smoother scrolling
+        cacheExtent: 500,
+        itemCount: _items.length + (_hasMore ? 1 : 0), // Cache more items for smoother scrolling
         itemBuilder: (context, index) {
           if (index >= _items.length) {
             // Load more trigger

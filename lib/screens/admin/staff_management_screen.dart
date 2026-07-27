@@ -7,6 +7,7 @@ import '../../services/user_provisioning_service.dart';
 import '../../widgets/permission_guard.dart';
 import '../../widgets/provisioned_user_result_dialog.dart';
 import '../../widgets/skeleton_list.dart';
+import '../../widgets/styled_action_dialog.dart';
 
 class StaffManagementScreen extends StatefulWidget {
   const StaffManagementScreen({super.key});
@@ -49,61 +50,71 @@ class _StaffManagementScreenState extends State<StaffManagementScreen> {
         await departmentService.listDepartments(includeInactive: false);
     final permissionList = await permissionService.listPermissionSets();
 
-    final confirmed = await showDialog<bool>(
+    if (!mounted) return;
+
+    final confirmed = await StyledActionDialog.show<bool>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Add Staff Member'),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: nameCtrl,
-                decoration: const InputDecoration(labelText: 'Full Name'),
+      title: 'Add Staff Member',
+      content: StatefulBuilder(
+        builder: (context, setDialogState) => Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: nameCtrl,
+              decoration:
+                  StyledActionDialog.fieldDecoration(labelText: 'Full Name'),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: emailCtrl,
+              decoration:
+                  StyledActionDialog.fieldDecoration(labelText: 'Email'),
+            ),
+            const SizedBox(height: 12),
+            DropdownButtonFormField<String>(
+              initialValue: deptId,
+              decoration:
+                  StyledActionDialog.fieldDecoration(labelText: 'Department'),
+              items: departmentsList
+                  .map((d) =>
+                      DropdownMenuItem(value: d.id, child: Text(d.name)))
+                  .toList(),
+              onChanged: (value) => deptId = value,
+            ),
+            const SizedBox(height: 12),
+            DropdownButtonFormField<String>(
+              initialValue: roleId,
+              decoration:
+                  StyledActionDialog.fieldDecoration(labelText: 'Role'),
+              items: permissionList
+                  .map((p) =>
+                      DropdownMenuItem(value: p.id, child: Text(p.name)))
+                  .toList(),
+              onChanged: (value) => roleId = value,
+            ),
+            const SizedBox(height: 12),
+            CheckboxListTile(
+              value: createLogin,
+              onChanged: (value) =>
+                  setDialogState(() => createLogin = value ?? true),
+              title: const Text('Create login in Users collection'),
+              contentPadding: EdgeInsets.zero,
+            ),
+            const SizedBox(height: 24),
+            StyledActionDialog.actionsRow([
+              OutlinedButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: const Text('Cancel'),
               ),
-              TextField(
-                controller: emailCtrl,
-                decoration: const InputDecoration(labelText: 'Email'),
+              ElevatedButton(
+                onPressed: () => Navigator.pop(context, true),
+                child: const Text('Add'),
               ),
-              const SizedBox(height: 12),
-              DropdownButtonFormField<String>(
-                initialValue: deptId,
-                decoration: const InputDecoration(labelText: 'Department'),
-                items: departmentsList
-                    .map((d) =>
-                        DropdownMenuItem(value: d.id, child: Text(d.name)))
-                    .toList(),
-                onChanged: (value) => deptId = value,
-              ),
-              const SizedBox(height: 12),
-              DropdownButtonFormField<String>(
-                initialValue: roleId,
-                decoration: const InputDecoration(labelText: 'Role'),
-                items: permissionList
-                    .map((p) =>
-                        DropdownMenuItem(value: p.id, child: Text(p.name)))
-                    .toList(),
-                onChanged: (value) => roleId = value,
-              ),
-              const SizedBox(height: 12),
-              CheckboxListTile(
-                value: createLogin,
-                onChanged: (value) =>
-                    setState(() => createLogin = value ?? true),
-                title: const Text('Create login in Users collection'),
-              ),
-            ],
-          ),
+            ]),
+          ],
         ),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: const Text('Cancel')),
-          ElevatedButton(
-              onPressed: () => Navigator.pop(context, true),
-              child: const Text('Add')),
-        ],
       ),
+      actions: const [],
     );
 
     if (confirmed == true) {
@@ -129,7 +140,7 @@ class _StaffManagementScreenState extends State<StaffManagementScreen> {
             authUid: result.uid,
           );
           await _refresh();
-          if (context.mounted) {
+          if (mounted) {
             await showProvisionedUserResultDialog(
               context,
               result,
@@ -144,26 +155,26 @@ class _StaffManagementScreenState extends State<StaffManagementScreen> {
             role: selectedRoleId,
           );
           await _refresh();
-          if (context.mounted) {
+          if (mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
               const SnackBar(content: Text('Staff member added')),
             );
           }
         }
       } on UserProvisioningException catch (e) {
-        if (context.mounted) {
+        if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(content: Text(e.message)),
           );
         }
       } catch (e) {
-        if (context.mounted) {
+        if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(content: Text('Failed to add staff: $e')),
           );
         }
       } finally {
-        if (context.mounted) setState(() => _adding = false);
+        if (mounted) setState(() => _adding = false);
         // Dispose controllers after use
         nameCtrl.dispose();
         emailCtrl.dispose();

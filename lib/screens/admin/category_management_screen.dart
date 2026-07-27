@@ -5,6 +5,7 @@ import '../../models/firestore_models.dart';
 import '../../services/firebase_services.dart';
 import '../../widgets/permission_guard.dart';
 import '../../widgets/skeleton_list.dart';
+import '../../widgets/styled_action_dialog.dart';
 
 class CategoryManagementScreen extends StatefulWidget {
   const CategoryManagementScreen({super.key});
@@ -34,49 +35,50 @@ class _CategoryManagementScreenState extends State<CategoryManagementScreen> {
     final isActive = ValueNotifier<bool>(category?.isActive ?? true);
     final service = context.read<CatalogService>();
 
-    final result = await showDialog<bool>(
+    final result = await StyledActionDialog.show<bool>(
       context: context,
-      builder: (context) {
-        return AlertDialog(
-          title: Text(category == null ? 'Add Category' : 'Edit Category'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: nameController,
-                decoration: const InputDecoration(labelText: 'Category Name'),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: descController,
-                maxLines: 2,
-                decoration: const InputDecoration(labelText: 'Description'),
-              ),
-              const SizedBox(height: 12),
-              ValueListenableBuilder<bool>(
-                valueListenable: isActive,
-                builder: (context, value, _) {
-                  return SwitchListTile(
-                    value: value,
-                    onChanged: (newValue) => isActive.value = newValue,
-                    title: const Text('Active'),
-                  );
-                },
-              ),
-            ],
+      title: category == null ? 'Add Category' : 'Edit Category',
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          TextField(
+            controller: nameController,
+            decoration:
+                StyledActionDialog.fieldDecoration(labelText: 'Category Name'),
           ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
-            ElevatedButton(
-              onPressed: () {
-                if (nameController.text.trim().isEmpty) return;
-                Navigator.pop(context, true);
-              },
-              child: const Text('Save'),
-            ),
-          ],
-        );
-      },
+          const SizedBox(height: 12),
+          TextField(
+            controller: descController,
+            maxLines: 2,
+            decoration:
+                StyledActionDialog.fieldDecoration(labelText: 'Description'),
+          ),
+          const SizedBox(height: 12),
+          ValueListenableBuilder<bool>(
+            valueListenable: isActive,
+            builder: (context, value, _) {
+              return SwitchListTile(
+                value: value,
+                onChanged: (newValue) => isActive.value = newValue,
+                title: const Text('Active'),
+              );
+            },
+          ),
+        ],
+      ),
+      actions: [
+        OutlinedButton(
+          onPressed: () => Navigator.pop(context, false),
+          child: const Text('Cancel'),
+        ),
+        ElevatedButton(
+          onPressed: () {
+            if (nameController.text.trim().isEmpty) return;
+            Navigator.pop(context, true);
+          },
+          child: const Text('Save'),
+        ),
+      ],
     );
 
     if (result == true) {
@@ -159,9 +161,17 @@ class _CategoryManagementScreenState extends State<CategoryManagementScreen> {
                   children: _SortField.values.map((field) {
                     final selected = field == _sortField;
                     return ChoiceChip(
-                      label: Text(field == _SortField.name ? 'Name' : 'Status'),
+                      label: Text(
+                        field == _SortField.name ? 'Name' : 'Status',
+                        style: TextStyle(
+                            color: selected ? Colors.white : Colors.black),
+                      ),
                       selected: selected,
                       onSelected: (_) => setState(() => _sortField = field),
+                      backgroundColor: Colors.white,
+                      selectedColor: Colors.black,
+                      side: BorderSide(
+                          color: selected ? Colors.black : Colors.black45),
                     );
                   }).toList(),
                 ),

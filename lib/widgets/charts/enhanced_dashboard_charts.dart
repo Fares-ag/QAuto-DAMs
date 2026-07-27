@@ -47,14 +47,21 @@ class EnhancedDashboardCharts extends StatelessWidget {
   }
 }
 
-class _StatusChart extends StatelessWidget {
+class _StatusChart extends StatefulWidget {
   const _StatusChart({required this.items});
 
   final List<InventoryItem> items;
 
+  @override
+  State<_StatusChart> createState() => _StatusChartState();
+}
+
+class _StatusChartState extends State<_StatusChart> {
+  int? _touchedIndex;
+
   Map<String, int> _getStatusCounts() {
     final counts = <String, int>{};
-    for (final item in items) {
+    for (final item in widget.items) {
       final status = item.status ?? 'unknown';
       counts[status] = (counts[status] ?? 0) + 1;
     }
@@ -77,12 +84,17 @@ class _StatusChart extends StatelessWidget {
     }
 
     final colors = AppTheme.chartColors;
-    final totalItems = items.length;
+    final totalItems = widget.items.length;
     final cs = Theme.of(context).colorScheme;
     final theme = Theme.of(context);
 
     final entries = statusCounts.entries.toList()
       ..sort((a, b) => b.value.compareTo(a.value));
+
+    final touchedIndex =
+        (_touchedIndex != null && _touchedIndex! < entries.length)
+            ? _touchedIndex
+            : null;
 
     final sections = <PieChartSectionData>[];
     for (int i = 0; i < entries.length; i++) {
@@ -93,8 +105,7 @@ class _StatusChart extends StatelessWidget {
           showTitle: false,
           title: '',
           color: colors[i % colors.length],
-          radius: 56,
-          borderSide: BorderSide(color: cs.surface, width: 2),
+          radius: touchedIndex == i ? 60 : 56,
         ),
       );
     }
@@ -122,8 +133,19 @@ class _StatusChart extends StatelessWidget {
                       PieChart(
                         PieChartData(
                           sections: sections,
-                          sectionsSpace: 1.5,
+                          sectionsSpace: 0,
                           centerSpaceRadius: 46,
+                          pieTouchData: PieTouchData(
+                            touchCallback: (event, response) {
+                              if (event is! FlTapUpEvent) return;
+                              final idx =
+                                  response?.touchedSection?.touchedSectionIndex;
+                              setState(() {
+                                _touchedIndex =
+                                    (idx != null && idx >= 0) ? idx : null;
+                              });
+                            },
+                          ),
                         ),
                       ),
                       Column(
@@ -144,6 +166,11 @@ class _StatusChart extends StatelessWidget {
                           ),
                         ],
                       ),
+                      if (touchedIndex != null)
+                        _PieTooltip(
+                          label: _formatStatusLabel(entries[touchedIndex].key),
+                          count: entries[touchedIndex].value,
+                        ),
                     ],
                   ),
                 ),
@@ -172,6 +199,41 @@ class _StatusChart extends StatelessWidget {
                 ],
               ),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Floating value bubble for the pie chart, shown when a slice is tapped.
+/// fl_chart has no built-in tooltip for [PieChart] the way it does for bar/line
+/// charts, so this recreates the same dark-bubble/white-text look manually.
+/// Anchored to the top of the chart's [Stack] (rather than tracking the exact
+/// tap angle) so it always stays within the chart's bounds.
+class _PieTooltip extends StatelessWidget {
+  const _PieTooltip({required this.label, required this.count});
+
+  final String label;
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    return Align(
+      alignment: Alignment.topCenter,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        decoration: BoxDecoration(
+          color: Colors.grey[800],
+          borderRadius: BorderRadius.circular(6),
+        ),
+        child: Text(
+          '$label\n$count',
+          textAlign: TextAlign.center,
+          style: const TextStyle(
+            color: Colors.white,
+            fontWeight: FontWeight.w600,
+            fontSize: 12,
           ),
         ),
       ),
@@ -265,13 +327,11 @@ class _DepartmentChart extends StatelessWidget {
     // Pre-compute sorted entries to reduce allocations
     final sortedEntries = deptCounts.entries.toList()
       ..sort((a, b) => b.value.compareTo(a.value));
-    
+
     final maxCount = sortedEntries.first.value;
-    final chartMaxY =
-        math.max(4.0, (maxCount * 1.08).ceilToDouble());
-    final tickInterval = chartMaxY <= 5
-        ? 1.0
-        : math.max(1.0, (chartMaxY / 4).roundToDouble());
+    final chartMaxY = math.max(4.0, (maxCount * 1.08).ceilToDouble());
+    final tickInterval =
+        chartMaxY <= 5 ? 1.0 : math.max(1.0, (chartMaxY / 4).roundToDouble());
 
     // Pre-compute bar groups to reduce allocations
     final barGroups = <BarChartGroupData>[];
@@ -311,8 +371,7 @@ class _DepartmentChart extends StatelessWidget {
                   child: Text(
                     'Swipe sideways to see all departments',
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color:
-                              Theme.of(context).colorScheme.onSurfaceVariant,
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
                         ),
                   ),
                 ),
@@ -325,143 +384,152 @@ class _DepartmentChart extends StatelessWidget {
                       constraints.maxWidth,
                       sortedEntries.length * 52.0,
                     );
-                    return SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      primary: false,
-                      child: SizedBox(
-                        width: minChartWidth,
-                        height: 248,
-                        child: BarChart(
-                          BarChartData(
-                            minY: 0,
-                            maxY: chartMaxY,
-                            alignment: BarChartAlignment.spaceAround,
-                            groupsSpace: 8,
-                            barTouchData: BarTouchData(
-                              enabled: true,
-                              touchTooltipData: BarTouchTooltipData(
-                                tooltipBgColor: Colors.grey[800]!,
-                                getTooltipItem:
-                                    (group, groupIndex, rod, rodIndex) {
-                                  if (groupIndex < 0 ||
-                                      groupIndex >= sortedEntries.length) {
-                                    return null;
-                                  }
-                                  final e = sortedEntries[groupIndex];
-                                  return BarTooltipItem(
-                                    '${e.key}\n${e.value}',
-                                    const TextStyle(
-                                      color: Colors.white,
-                                      fontWeight: FontWeight.w600,
-                                    ),
+                    // Swallow this scroll view's own notifications so they
+                    // don't bubble up into the ancestor vertical ListView —
+                    // without this, dragging over the chart while the outer
+                    // list is scrolling can hand control to this horizontal
+                    // scrollable mid-gesture and snap the vertical scroll
+                    // position back to the top once it releases control.
+                    return NotificationListener<ScrollNotification>(
+                      onNotification: (notification) => true,
+                      child: SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        primary: false,
+                        child: SizedBox(
+                          width: minChartWidth,
+                          height: 248,
+                          child: BarChart(
+                            BarChartData(
+                              minY: 0,
+                              maxY: chartMaxY,
+                              alignment: BarChartAlignment.spaceAround,
+                              groupsSpace: 8,
+                              barTouchData: BarTouchData(
+                                enabled: true,
+                                touchTooltipData: BarTouchTooltipData(
+                                  tooltipBgColor: Colors.grey[800]!,
+                                  fitInsideVertically: true,
+                                  fitInsideHorizontally: true,
+                                  getTooltipItem:
+                                      (group, groupIndex, rod, rodIndex) {
+                                    if (groupIndex < 0 ||
+                                        groupIndex >= sortedEntries.length) {
+                                      return null;
+                                    }
+                                    final e = sortedEntries[groupIndex];
+                                    return BarTooltipItem(
+                                      '${e.key}\n${e.value}',
+                                      const TextStyle(
+                                        color: Colors.white,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    );
+                                  },
+                                ),
+                              ),
+                              titlesData: FlTitlesData(
+                                show: true,
+                                bottomTitles: AxisTitles(
+                                  sideTitles: SideTitles(
+                                    showTitles: true,
+                                    reservedSize: 52,
+                                    getTitlesWidget: (value, meta) {
+                                      final index = value.toInt();
+                                      if (index < 0 ||
+                                          index >= sortedEntries.length) {
+                                        return const SizedBox.shrink();
+                                      }
+                                      final label = sortedEntries[index].key;
+                                      final cs = Theme.of(context).colorScheme;
+                                      return Padding(
+                                        padding: const EdgeInsets.only(top: 6),
+                                        child: SizedBox(
+                                          width: 48,
+                                          child: Text(
+                                            label,
+                                            style: TextStyle(
+                                              fontSize: 10,
+                                              height: 1.15,
+                                              color: cs.onSurfaceVariant,
+                                            ),
+                                            textAlign: TextAlign.center,
+                                            maxLines: 2,
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
+                                        ),
+                                      );
+                                    },
+                                  ),
+                                ),
+                                leftTitles: AxisTitles(
+                                  sideTitles: SideTitles(
+                                    showTitles: true,
+                                    reservedSize: 34,
+                                    interval: tickInterval,
+                                    getTitlesWidget: (value, meta) {
+                                      final v = value.round();
+                                      if ((value - v).abs() > 0.001) {
+                                        return const SizedBox.shrink();
+                                      }
+                                      if (v < 0 || v > chartMaxY + 0.01) {
+                                        return const SizedBox.shrink();
+                                      }
+                                      final cs = Theme.of(context).colorScheme;
+                                      return Padding(
+                                        padding:
+                                            const EdgeInsets.only(right: 6),
+                                        child: Text(
+                                          '$v',
+                                          style: TextStyle(
+                                            fontSize: 10,
+                                            color: cs.onSurfaceVariant,
+                                          ),
+                                          textAlign: TextAlign.right,
+                                        ),
+                                      );
+                                    },
+                                  ),
+                                ),
+                                topTitles: const AxisTitles(
+                                  sideTitles: SideTitles(showTitles: false),
+                                ),
+                                rightTitles: const AxisTitles(
+                                  sideTitles: SideTitles(showTitles: false),
+                                ),
+                              ),
+                              gridData: FlGridData(
+                                show: true,
+                                drawVerticalLine: false,
+                                horizontalInterval: tickInterval,
+                                getDrawingHorizontalLine: (value) {
+                                  return FlLine(
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .outline
+                                        .withOpacity(0.2),
+                                    strokeWidth: 1,
                                   );
                                 },
                               ),
-                            ),
-                            titlesData: FlTitlesData(
-                              show: true,
-                              bottomTitles: AxisTitles(
-                                sideTitles: SideTitles(
-                                  showTitles: true,
-                                  reservedSize: 52,
-                                  getTitlesWidget: (value, meta) {
-                                    final index = value.toInt();
-                                    if (index < 0 ||
-                                        index >= sortedEntries.length) {
-                                      return const SizedBox.shrink();
-                                    }
-                                    final label = sortedEntries[index].key;
-                                    final cs =
-                                        Theme.of(context).colorScheme;
-                                    return Padding(
-                                      padding: const EdgeInsets.only(top: 6),
-                                      child: SizedBox(
-                                        width: 48,
-                                        child: Text(
-                                          label,
-                                          style: TextStyle(
-                                            fontSize: 10,
-                                            height: 1.15,
-                                            color: cs.onSurfaceVariant,
-                                          ),
-                                          textAlign: TextAlign.center,
-                                          maxLines: 2,
-                                          overflow: TextOverflow.ellipsis,
-                                        ),
-                                      ),
-                                    );
-                                  },
+                              borderData: FlBorderData(
+                                show: true,
+                                border: Border(
+                                  bottom: BorderSide(
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .outline
+                                        .withOpacity(0.35),
+                                  ),
+                                  left: BorderSide(
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .outline
+                                        .withOpacity(0.35),
+                                  ),
                                 ),
                               ),
-                              leftTitles: AxisTitles(
-                                sideTitles: SideTitles(
-                                  showTitles: true,
-                                  reservedSize: 34,
-                                  interval: tickInterval,
-                                  getTitlesWidget: (value, meta) {
-                                    final v = value.round();
-                                    if ((value - v).abs() > 0.001) {
-                                      return const SizedBox.shrink();
-                                    }
-                                    if (v < 0 || v > chartMaxY + 0.01) {
-                                      return const SizedBox.shrink();
-                                    }
-                                    final cs =
-                                        Theme.of(context).colorScheme;
-                                    return Padding(
-                                      padding:
-                                          const EdgeInsets.only(right: 6),
-                                      child: Text(
-                                        '$v',
-                                        style: TextStyle(
-                                          fontSize: 10,
-                                          color: cs.onSurfaceVariant,
-                                        ),
-                                        textAlign: TextAlign.right,
-                                      ),
-                                    );
-                                  },
-                                ),
-                              ),
-                              topTitles: const AxisTitles(
-                                sideTitles: SideTitles(showTitles: false),
-                              ),
-                              rightTitles: const AxisTitles(
-                                sideTitles: SideTitles(showTitles: false),
-                              ),
+                              barGroups: barGroups,
                             ),
-                            gridData: FlGridData(
-                              show: true,
-                              drawVerticalLine: false,
-                              horizontalInterval: tickInterval,
-                              getDrawingHorizontalLine: (value) {
-                                return FlLine(
-                                  color: Theme.of(context)
-                                      .colorScheme
-                                      .outline
-                                      .withOpacity(0.2),
-                                  strokeWidth: 1,
-                                );
-                              },
-                            ),
-                            borderData: FlBorderData(
-                              show: true,
-                              border: Border(
-                                bottom: BorderSide(
-                                  color: Theme.of(context)
-                                      .colorScheme
-                                      .outline
-                                      .withOpacity(0.35),
-                                ),
-                                left: BorderSide(
-                                  color: Theme.of(context)
-                                      .colorScheme
-                                      .outline
-                                      .withOpacity(0.35),
-                                ),
-                              ),
-                            ),
-                            barGroups: barGroups,
                           ),
                         ),
                       ),
@@ -491,8 +559,7 @@ class _CategoryChart extends StatelessWidget {
     final counts = <String, int>{};
     for (final item in items) {
       final id = item.categoryId;
-      final label =
-          id.isEmpty ? 'Uncategorized' : (catMap[id] ?? id);
+      final label = id.isEmpty ? 'Uncategorized' : (catMap[id] ?? id);
       counts[label] = (counts[label] ?? 0) + 1;
     }
     return counts;
@@ -511,12 +578,10 @@ class _CategoryChart extends StatelessWidget {
         allEntries.length > 5 ? allEntries.sublist(0, 5) : allEntries;
 
     final maxVal = sortedEntries.first.value;
-    final chartMaxY =
-        math.max(4.0, (maxVal * 1.08).ceilToDouble());
-    final tickInterval = chartMaxY <= 5
-        ? 1.0
-        : math.max(1.0, (chartMaxY / 4).roundToDouble());
-    
+    final chartMaxY = math.max(4.0, (maxVal * 1.08).ceilToDouble());
+    final tickInterval =
+        chartMaxY <= 5 ? 1.0 : math.max(1.0, (chartMaxY / 4).roundToDouble());
+
     // Pre-compute bar groups to reduce allocations
     final barGroups = <BarChartGroupData>[];
     for (int i = 0; i < sortedEntries.length; i++) {
@@ -561,6 +626,22 @@ class _CategoryChart extends StatelessWidget {
                       enabled: true,
                       touchTooltipData: BarTouchTooltipData(
                         tooltipBgColor: Colors.grey[800]!,
+                        fitInsideVertically: true,
+                        fitInsideHorizontally: true,
+                        getTooltipItem: (group, groupIndex, rod, rodIndex) {
+                          if (groupIndex < 0 ||
+                              groupIndex >= sortedEntries.length) {
+                            return null;
+                          }
+                          final e = sortedEntries[groupIndex];
+                          return BarTooltipItem(
+                            '${e.key}\n${e.value}',
+                            const TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          );
+                        },
                       ),
                     ),
                     titlesData: FlTitlesData(
@@ -686,6 +767,14 @@ class _ActivityTrendChart extends StatelessWidget {
       spots.add(FlSpot(i.toDouble(), value));
     }
 
+    final maxVal = values.reduce(math.max);
+    final chartMaxY = math.max(4.0, (maxVal * 1.2).ceilToDouble());
+    final tickInterval =
+        chartMaxY <= 5 ? 1.0 : math.max(1.0, (chartMaxY / 4).roundToDouble());
+
+    const lineColor = Color(0xFF9CA3AF);
+    final gridColor = Theme.of(context).colorScheme.outlineVariant;
+
     return RepaintBoundary(
       child: Card(
         child: Padding(
@@ -702,12 +791,23 @@ class _ActivityTrendChart extends StatelessWidget {
                 height: 200,
                 child: LineChart(
                   LineChartData(
-                    gridData: const FlGridData(show: true),
+                    minY: 0,
+                    maxY: chartMaxY,
+                    gridData: FlGridData(
+                      show: true,
+                      drawVerticalLine: false,
+                      horizontalInterval: tickInterval,
+                      getDrawingHorizontalLine: (value) => FlLine(
+                        color: gridColor.withValues(alpha: 0.4),
+                        strokeWidth: 1,
+                      ),
+                    ),
                     titlesData: FlTitlesData(
                       show: true,
                       bottomTitles: AxisTitles(
                         sideTitles: SideTitles(
                           showTitles: true,
+                          reservedSize: 28,
                           getTitlesWidget: (value, meta) {
                             final index = value.toInt();
                             if (index >= 0 && index < sortedDates.length) {
@@ -716,18 +816,42 @@ class _ActivityTrendChart extends StatelessWidget {
                                 padding: const EdgeInsets.only(top: 8),
                                 child: Text(
                                   date.substring(5), // Show MM-DD
-                                  style: const TextStyle(fontSize: 10),
+                                  style: TextStyle(
+                                    fontSize: 10,
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .onSurfaceVariant,
+                                  ),
                                 ),
                               );
                             }
-                            return const Text('');
+                            return const SizedBox.shrink();
                           },
                         ),
                       ),
-                      leftTitles: const AxisTitles(
+                      leftTitles: AxisTitles(
                         sideTitles: SideTitles(
                           showTitles: true,
-                          reservedSize: 40,
+                          reservedSize: 32,
+                          interval: tickInterval,
+                          getTitlesWidget: (value, meta) {
+                            final v = value.round();
+                            if ((value - v).abs() > 0.001) {
+                              return const SizedBox.shrink();
+                            }
+                            if (v < 0 || v > chartMaxY + 0.01) {
+                              return const SizedBox.shrink();
+                            }
+                            return Text(
+                              '$v',
+                              style: TextStyle(
+                                fontSize: 10,
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .onSurfaceVariant,
+                              ),
+                            );
+                          },
                         ),
                       ),
                       topTitles: const AxisTitles(
@@ -737,15 +861,50 @@ class _ActivityTrendChart extends StatelessWidget {
                         sideTitles: SideTitles(showTitles: false),
                       ),
                     ),
-                    borderData: FlBorderData(show: true),
+                    borderData: FlBorderData(show: false),
+                    lineTouchData: LineTouchData(
+                      touchTooltipData: LineTouchTooltipData(
+                        tooltipBgColor: Colors.grey[800]!,
+                        getTooltipItems: (touchedSpots) => touchedSpots
+                            .map(
+                              (spot) => LineTooltipItem(
+                                spot.y.toStringAsFixed(0),
+                                const TextStyle(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            )
+                            .toList(),
+                      ),
+                    ),
                     lineBarsData: [
                       LineChartBarData(
                         spots: spots,
                         isCurved: true,
-                        color: Theme.of(context).colorScheme.primary,
-                        barWidth: 3,
-                        dotData: const FlDotData(show: true),
-                        belowBarData: BarAreaData(show: false),
+                        color: lineColor,
+                        barWidth: 2.5,
+                        dotData: FlDotData(
+                          show: true,
+                          getDotPainter: (spot, percent, bar, index) =>
+                              FlDotCirclePainter(
+                            radius: 3,
+                            color: lineColor,
+                            strokeWidth: 2,
+                            strokeColor: Theme.of(context).colorScheme.surface,
+                          ),
+                        ),
+                        belowBarData: BarAreaData(
+                          show: true,
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: [
+                              lineColor.withValues(alpha: 0.18),
+                              lineColor.withValues(alpha: 0.0),
+                            ],
+                          ),
+                        ),
                       ),
                     ],
                   ),

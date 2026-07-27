@@ -40,7 +40,7 @@ class _SignaturePadState extends State<SignaturePad> {
     final signature = await _controller.toPngBytes();
     if (signature != null) {
       widget.onSignatureSaved(signature);
-      if (context.mounted) {
+      if (mounted) {
         Navigator.of(context).pop();
       }
     }

@@ -7,6 +7,7 @@ import '../theme/app_theme.dart';
 import '../services/firebase_services.dart';
 import '../utils/date_formatter.dart';
 import 'empty_state.dart';
+import 'styled_action_dialog.dart';
 
 class IssuesSection extends StatefulWidget {
   const IssuesSection({super.key, required this.itemId});
@@ -21,50 +22,47 @@ class _IssuesSectionState extends State<IssuesSection> {
   Future<void> _showAddIssueDialog() async {
     final titleController = TextEditingController();
     final descriptionController = TextEditingController();
-    
-    final result = await showDialog<bool>(
+
+    final result = await StyledActionDialog.show<bool>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Report Issue'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: titleController,
-              decoration: const InputDecoration(
-                labelText: 'Title *',
-                border: OutlineInputBorder(),
-              ),
+      title: 'Report Issue',
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          TextField(
+            controller: titleController,
+            decoration: StyledActionDialog.fieldDecoration(
+              labelText: 'Title *',
             ),
-            const SizedBox(height: 16),
-            TextField(
-              controller: descriptionController,
-              decoration: const InputDecoration(
-                labelText: 'Description',
-                border: OutlineInputBorder(),
-              ),
-              maxLines: 3,
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
           ),
-          FilledButton(
-            onPressed: () {
-              if (titleController.text.trim().isNotEmpty) {
-                Navigator.pop(context, true);
-              }
-            },
-            child: const Text('Report'),
+          const SizedBox(height: 16),
+          TextField(
+            controller: descriptionController,
+            decoration: StyledActionDialog.fieldDecoration(
+              labelText: 'Description',
+            ),
+            maxLines: 3,
           ),
         ],
       ),
+      actions: [
+        OutlinedButton(
+          onPressed: () => Navigator.pop(context, false),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: () {
+            if (titleController.text.trim().isNotEmpty) {
+              Navigator.pop(context, true);
+            }
+          },
+          child: const Text('Report'),
+        ),
+      ],
     );
 
     if (result == true) {
+      if (!mounted) return;
       try {
         final user = FirebaseAuth.instance.currentUser;
         final issueService = context.read<IssueService>();
@@ -81,13 +79,13 @@ class _IssuesSectionState extends State<IssuesSection> {
           createdAt: DateTime.now(),
         );
         await issueService.createIssue(issue);
-        if (context.mounted) {
+        if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(content: Text('Issue reported')),
           );
         }
       } catch (e) {
-        if (context.mounted) {
+        if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(content: Text('Error reporting issue: $e')),
           );
@@ -100,13 +98,13 @@ class _IssuesSectionState extends State<IssuesSection> {
     try {
       final issueService = context.read<IssueService>();
       await issueService.resolveIssue(issueId);
-      if (context.mounted) {
+      if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Issue resolved')),
         );
       }
     } catch (e) {
-      if (context.mounted) {
+      if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Error resolving issue: $e')),
         );
@@ -117,7 +115,7 @@ class _IssuesSectionState extends State<IssuesSection> {
   @override
   Widget build(BuildContext context) {
     final issueService = context.read<IssueService>();
-    
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -139,13 +137,13 @@ class _IssuesSectionState extends State<IssuesSection> {
               children: issues.map((issue) {
                 final isOpen = issue.status == 'open';
                 final errorColor = Theme.of(context).colorScheme.error;
-                final successColor = AppTheme.success;
+                const successColor = AppTheme.success;
                 return RepaintBoundary(
                   child: Card(
                     margin: const EdgeInsets.only(bottom: 8),
-                    color: isOpen 
-                        ? errorColor.withOpacity(0.08) 
-                        : successColor.withOpacity(0.08),
+                    color: isOpen
+                        ? errorColor.withValues(alpha: 0.08)
+                        : successColor.withValues(alpha: 0.08),
                     child: ListTile(
                       leading: Icon(
                         isOpen ? Icons.warning : Icons.check_circle,
@@ -155,16 +153,17 @@ class _IssuesSectionState extends State<IssuesSection> {
                       subtitle: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          if (issue.description != null && issue.description!.isNotEmpty)
+                          if (issue.description != null &&
+                              issue.description!.isNotEmpty)
                             Text(issue.description!),
                           const SizedBox(height: 4),
                           Row(
                             children: [
                               Chip(
                                 label: Text(issue.status.toUpperCase()),
-                                backgroundColor: isOpen 
-                                    ? errorColor.withOpacity(0.15) 
-                                    : successColor.withOpacity(0.15),
+                                backgroundColor: isOpen
+                                    ? errorColor.withValues(alpha: 0.15)
+                                    : successColor.withValues(alpha: 0.15),
                                 labelStyle: TextStyle(
                                   fontSize: 10,
                                   fontWeight: FontWeight.w600,
@@ -184,7 +183,8 @@ class _IssuesSectionState extends State<IssuesSection> {
                       ),
                       trailing: isOpen
                           ? IconButton(
-                              icon: Icon(Icons.check_circle, color: successColor),
+                              icon: const Icon(Icons.check_circle,
+                                  color: successColor),
                               tooltip: 'Resolve Issue',
                               onPressed: () => _resolveIssue(issue.id),
                             )
@@ -206,4 +206,3 @@ class _IssuesSectionState extends State<IssuesSection> {
     );
   }
 }
-

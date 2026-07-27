@@ -40,7 +40,7 @@ class _ExcelImportScreenState extends State<ExcelImportScreen> {
         });
       }
     } catch (e) {
-      if (context.mounted) {
+      if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Error picking file: $e')),
         );
@@ -50,7 +50,7 @@ class _ExcelImportScreenState extends State<ExcelImportScreen> {
 
   Future<void> _importFile() async {
     if (_selectedFile == null) {
-      if (context.mounted) {
+      if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Please select a file first')),
         );
@@ -98,7 +98,7 @@ class _ExcelImportScreenState extends State<ExcelImportScreen> {
         }
       }
 
-      if (context.mounted) {
+      if (mounted) {
         setState(() {
           _isImporting = false;
           _status = 'Import complete!';
@@ -114,7 +114,7 @@ class _ExcelImportScreenState extends State<ExcelImportScreen> {
         );
       }
     } catch (e) {
-      if (context.mounted) {
+      if (mounted) {
         setState(() {
           _isImporting = false;
           _status = 'Import failed: $e';

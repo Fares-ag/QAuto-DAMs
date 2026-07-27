@@ -1,9 +1,9 @@
 // lib/services/web_pdf_download_service.dart
 
+import 'dart:js_interop';
 import 'package:flutter/foundation.dart';
 // Web-specific imports (only available on web)
-// ignore: avoid_web_libraries_in_flutter
-import 'dart:html' as html;
+import 'package:web/web.dart' as web;
 // Mobile-specific imports
 import 'package:share_plus/share_plus.dart' as share_plus;
 
@@ -17,12 +17,16 @@ class WebPdfDownloadService {
   }
 
   static Future<void> _downloadForWeb(Uint8List bytes, String filename) async {
-    final blob = html.Blob([bytes], 'application/pdf');
-    final url = html.Url.createObjectUrlFromBlob(blob);
-    html.AnchorElement(href: url)
-      ..setAttribute('download', filename)
+    final blob = web.Blob(
+      [bytes.toJS].toJS,
+      web.BlobPropertyBag(type: 'application/pdf'),
+    );
+    final url = web.URL.createObjectURL(blob);
+    web.HTMLAnchorElement()
+      ..href = url
+      ..download = filename
       ..click();
-    html.Url.revokeObjectUrl(url);
+    web.URL.revokeObjectURL(url);
   }
 
   static Future<void> _downloadForMobile(Uint8List bytes, String filename) async {

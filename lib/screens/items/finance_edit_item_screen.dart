@@ -57,6 +57,7 @@ class _FinanceEditItemScreenState extends State<FinanceEditItemScreen> {
       return;
     }
 
+    if (!mounted) return;
     setState(() => _isLoading = true);
 
     try {
@@ -133,7 +134,7 @@ class _FinanceEditItemScreenState extends State<FinanceEditItemScreen> {
         final signaturePath = 'signatures/${widget.item.id}/finance_edit_${DateTime.now().millisecondsSinceEpoch}.png';
         signatureUrl = await uploadService.uploadFile(signaturePath, file);
       } catch (e) {
-        if (context.mounted) {
+        if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(content: Text('Error uploading signature: $e')),
           );
@@ -142,6 +143,8 @@ class _FinanceEditItemScreenState extends State<FinanceEditItemScreen> {
       }
 
       await catalog.updateItem(widget.item.id, updates);
+
+      if (!mounted) return;
 
       // Record finance edit history with updated fields and signature
       final user = FirebaseAuth.instance.currentUser;
@@ -155,20 +158,20 @@ class _FinanceEditItemScreenState extends State<FinanceEditItemScreen> {
         );
       }
 
-      if (context.mounted) {
+      if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Financial information updated successfully')),
         );
         Navigator.of(context).pop(true);
       }
     } catch (e) {
-      if (context.mounted) {
+      if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Error updating item: $e')),
         );
       }
     } finally {
-      if (context.mounted) {
+      if (mounted) {
         setState(() => _isLoading = false);
       }
     }
@@ -229,7 +232,7 @@ class _FinanceEditItemScreenState extends State<FinanceEditItemScreen> {
           padding: const EdgeInsets.all(16),
           children: [
             Card(
-              color: theme.colorScheme.primaryContainer.withOpacity(0.3),
+              color: theme.colorScheme.primaryContainer.withValues(alpha: 0.3),
               child: Padding(
                 padding: const EdgeInsets.all(16),
                 child: Row(

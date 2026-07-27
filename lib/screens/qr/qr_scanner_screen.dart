@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -21,9 +23,26 @@ class _QrScannerScreenState extends State<QrScannerScreen> {
     _isHandling = true;
     try {
       final catalog = context.read<CatalogService>();
-      final item = await catalog.getItem(code);
 
-      if (item != null && context.mounted) {
+      // Item QR codes encode a JSON envelope
+      // ({"itemId":...,"assetId":...,"name":...}), not a bare ID — decode
+      // it first, falling back to treating the whole scanned string as a
+      // legacy raw ID/search term if it isn't JSON.
+      String? itemId;
+      String? assetId;
+      try {
+        final decoded = jsonDecode(code);
+        if (decoded is Map<String, dynamic>) {
+          itemId = decoded['itemId'] as String?;
+          assetId = decoded['assetId'] as String?;
+        }
+      } catch (_) {
+        // Not JSON — fall through to legacy raw-code handling below.
+      }
+
+      final item = await catalog.getItem(itemId ?? code);
+
+      if (item != null && mounted) {
         Navigator.of(context).pushReplacementNamed(
           AppRouter.itemDetailsRoute,
           arguments: ItemDetailArgs(item: item),
@@ -31,17 +50,18 @@ class _QrScannerScreenState extends State<QrScannerScreen> {
         return;
       }
 
-      final items = await catalog.listItems(searchQuery: code, limit: 10);
-      if (items.isNotEmpty && context.mounted) {
+      final items = await catalog.listItems(
+          searchQuery: assetId ?? code, limit: 10);
+      if (items.isNotEmpty && mounted) {
         Navigator.of(context).pushReplacementNamed(
           AppRouter.itemDetailsRoute,
           arguments: ItemDetailArgs(item: items.first),
         );
-      } else if (context.mounted) {
+      } else if (mounted) {
         _showErrorDialog('Item not found', 'No item found with code: $code');
       }
     } catch (e) {
-      if (context.mounted) {
+      if (mounted) {
         _showErrorDialog('Error', 'Failed to load item: $e');
       }
     } finally {

@@ -5,6 +5,7 @@ import '../../models/firestore_models.dart';
 import '../../services/firebase_services.dart';
 import '../../widgets/permission_guard.dart';
 import '../../widgets/skeleton_list.dart';
+import '../../widgets/styled_action_dialog.dart';
 
 class DepartmentManagementScreen extends StatefulWidget {
   const DepartmentManagementScreen({super.key});
@@ -19,38 +20,39 @@ class _DepartmentManagementScreenState extends State<DepartmentManagementScreen>
     final descriptionController = TextEditingController(text: department?.description ?? '');
     final service = context.read<DepartmentService>();
 
-    final result = await showDialog<bool>(
+    final result = await StyledActionDialog.show<bool>(
       context: context,
-      builder: (context) {
-        return AlertDialog(
-          title: Text(department == null ? 'Add Department' : 'Edit Department'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: nameController,
-                decoration: const InputDecoration(labelText: 'Department Name'),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: descriptionController,
-                maxLines: 2,
-                decoration: const InputDecoration(labelText: 'Description'),
-              ),
-            ],
+      title: department == null ? 'Add Department' : 'Edit Department',
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          TextField(
+            controller: nameController,
+            decoration: StyledActionDialog.fieldDecoration(
+                labelText: 'Department Name'),
           ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
-            ElevatedButton(
-              onPressed: () {
-                if (nameController.text.trim().isEmpty) return;
-                Navigator.pop(context, true);
-              },
-              child: const Text('Save'),
-            ),
-          ],
-        );
-      },
+          const SizedBox(height: 12),
+          TextField(
+            controller: descriptionController,
+            maxLines: 2,
+            decoration:
+                StyledActionDialog.fieldDecoration(labelText: 'Description'),
+          ),
+        ],
+      ),
+      actions: [
+        OutlinedButton(
+          onPressed: () => Navigator.pop(context, false),
+          child: const Text('Cancel'),
+        ),
+        ElevatedButton(
+          onPressed: () {
+            if (nameController.text.trim().isEmpty) return;
+            Navigator.pop(context, true);
+          },
+          child: const Text('Save'),
+        ),
+      ],
     );
 
     if (result == true) {

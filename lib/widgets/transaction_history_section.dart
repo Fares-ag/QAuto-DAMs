@@ -107,6 +107,7 @@ class _TransactionHistorySectionState extends State<TransactionHistorySection> {
           signatureUrl = await uploadService.uploadFile(signaturePath, file);
         }
 
+        if (!mounted) return;
         final historyService = context.read<HistoryService>();
         final queue = context.read<OfflineQueueService>();
         final online = await NetworkUtils.hasInternetConnection();
@@ -118,21 +119,21 @@ class _TransactionHistorySectionState extends State<TransactionHistorySection> {
             );
         if (online) {
           await job();
-          if (context.mounted) {
+          if (mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
               const SnackBar(content: Text('Item checked in')),
             );
           }
         } else {
           await queue.enqueue(job);
-          if (context.mounted) {
+          if (mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
               const SnackBar(content: Text('Offline: action queued to sync')),
             );
           }
         }
       } catch (e) {
-        if (context.mounted) {
+        if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(content: Text('Error: $e')),
           );
@@ -150,7 +151,7 @@ class _TransactionHistorySectionState extends State<TransactionHistorySection> {
   Future<void> _checkOut() async {
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) {
-      if (context.mounted) {
+      if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Please sign in to check out items')),
         );
@@ -230,6 +231,7 @@ class _TransactionHistorySectionState extends State<TransactionHistorySection> {
           signatureUrl = await uploadService.uploadFile(signaturePath, file);
         }
 
+        if (!mounted) return;
         final historyService = context.read<HistoryService>();
         final queue = context.read<OfflineQueueService>();
         final online = await NetworkUtils.hasInternetConnection();
@@ -241,21 +243,21 @@ class _TransactionHistorySectionState extends State<TransactionHistorySection> {
             );
         if (online) {
           await job();
-          if (context.mounted) {
+          if (mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
               const SnackBar(content: Text('Item checked out')),
             );
           }
         } else {
           await queue.enqueue(job);
-          if (context.mounted) {
+          if (mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
               const SnackBar(content: Text('Offline: action queued to sync')),
             );
           }
         }
       } catch (e) {
-        if (context.mounted) {
+        if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(content: Text('Error: $e')),
           );
@@ -368,7 +370,7 @@ class _TransactionHistorySectionState extends State<TransactionHistorySection> {
                           DateFormatter.formatTime(entry.timestamp),
                           style: Theme.of(context).textTheme.bodySmall?.copyWith(
                                 fontSize: 10,
-                                color: Theme.of(context).colorScheme.onSurface.withOpacity(0.7),
+                                color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7),
                               ),
                         ),
                       ],

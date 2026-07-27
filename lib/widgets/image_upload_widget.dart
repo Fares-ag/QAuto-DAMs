@@ -54,6 +54,7 @@ class _ImageUploadWidgetState extends State<ImageUploadWidget> {
       final uploadService = ImageUploadService();
       final downloadUrl = await uploadService.uploadItemImage(widget.itemId, imageFile);
 
+      if (!mounted) return;
       if (widget.itemId != 'temp') {
         final catalog = context.read<CatalogService>();
         await catalog.updateItem(widget.itemId, {
@@ -65,19 +66,19 @@ class _ImageUploadWidgetState extends State<ImageUploadWidget> {
         widget.onImageUploaded!(downloadUrl);
       }
 
-      if (context.mounted) {
+      if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Image uploaded successfully')),
         );
       }
     } catch (e) {
-      if (context.mounted) {
+      if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Error uploading image: $e')),
         );
       }
     } finally {
-      if (context.mounted) {
+      if (mounted) {
         setState(() => _isUploading = false);
       }
     }

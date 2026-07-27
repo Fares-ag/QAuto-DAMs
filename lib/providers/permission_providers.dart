@@ -1,9 +1,16 @@
 // Permission providers — replaces FutureBuilder(future: _checkPermission(...))
 // anti-pattern. Riverpod caches results for the session.
 
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'service_providers.dart';
+
+/// How long a permission/role lookup may take before we give up and let the
+/// caller show a retry UI instead of spinning forever on a stalled network
+/// call.
+const _permissionLookupTimeout = Duration(seconds: 15);
 
 // ── Current user permissions ──────────────────────────────────────────────────
 
@@ -125,7 +132,18 @@ final currentUserDataProvider = FutureProvider.autoDispose<CurrentUserData?>((re
   final user = ref.watch(authStateProvider).valueOrNull;
   if (user == null) return null;
   final perm = ref.watch(permissionServiceProvider);
-  final permissions = await perm.getUserPermissions(user.uid);
-  final role = await perm.getUserRole(user.uid);
-  return CurrentUserData(uid: user.uid, permissions: permissions, role: role);
+  final results = await Future.wait([
+    perm.getUserPermissions(user.uid),
+    perm.getUserRole(user.uid),
+  ]).timeout(
+    _permissionLookupTimeout,
+    onTimeout: () => throw TimeoutException(
+      'Permission check timed out after ${_permissionLookupTimeout.inSeconds}s',
+    ),
+  );
+  return CurrentUserData(
+    uid: user.uid,
+    permissions: results[0] as List<String>,
+    role: results[1] as String?,
+  );
 });

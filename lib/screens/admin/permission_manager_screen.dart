@@ -5,6 +5,7 @@ import '../../models/firestore_models.dart';
 import '../../services/firebase_services.dart';
 import '../../widgets/permission_guard.dart';
 import '../../widgets/skeleton_list.dart';
+import '../../widgets/styled_action_dialog.dart';
 
 class PermissionManagerScreen extends StatefulWidget {
   const PermissionManagerScreen({super.key});
@@ -36,6 +37,66 @@ class _PermissionManagerScreenState extends State<PermissionManagerScreen> {
     await _permissionFuture;
   }
 
+  Future<void> _showCreateRoleDialog(
+      BuildContext context, StaffService staffService) async {
+    final nameCtrl = TextEditingController();
+    final descCtrl = TextEditingController();
+    final result = await StyledActionDialog.show<bool>(
+      context: context,
+      title: 'Create Permission Set',
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          TextField(
+            controller: nameCtrl,
+            decoration: StyledActionDialog.fieldDecoration(
+                labelText: 'Role Name'),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: descCtrl,
+            decoration: StyledActionDialog.fieldDecoration(
+                labelText: 'Description (optional)'),
+            maxLines: 2,
+          ),
+        ],
+      ),
+      actions: [
+        OutlinedButton(
+          onPressed: () => Navigator.pop(context, false),
+          child: const Text('Cancel'),
+        ),
+        ElevatedButton(
+          onPressed: () => Navigator.pop(context, true),
+          child: const Text('Create'),
+        ),
+      ],
+    );
+    if (result == true && nameCtrl.text.trim().isNotEmpty) {
+      try {
+        await staffService.createPermissionSet(
+          name: nameCtrl.text.trim(),
+          description:
+              descCtrl.text.trim().isEmpty ? null : descCtrl.text.trim(),
+        );
+        await _refresh();
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Permission set created')),
+          );
+        }
+      } catch (e) {
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Failed to create permission set: $e')),
+          );
+        }
+      }
+    }
+    nameCtrl.dispose();
+    descCtrl.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -62,79 +123,7 @@ class _PermissionManagerScreenState extends State<PermissionManagerScreen> {
             child: ListView(
               padding: const EdgeInsets.all(16),
               children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text('Manage Role Permissions', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
-                    ElevatedButton.icon(
-                      onPressed: () async {
-                        final nameCtrl = TextEditingController();
-                        final descCtrl = TextEditingController();
-                        final result = await showDialog<bool>(
-                          context: context,
-                          builder: (context) => AlertDialog(
-                            title: const Text('Create Permission Set'),
-                            content: SingleChildScrollView(
-                              child: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  TextField(
-                                    controller: nameCtrl,
-                                    decoration: const InputDecoration(labelText: 'Role Name'),
-                                  ),
-                                  const SizedBox(height: 12),
-                                  TextField(
-                                    controller: descCtrl,
-                                    decoration: const InputDecoration(labelText: 'Description (optional)'),
-                                    maxLines: 2,
-                                  ),
-                                ],
-                              ),
-                            ),
-                            actions: [
-                              TextButton(
-                                onPressed: () => Navigator.pop(context, false),
-                                child: const Text('Cancel'),
-                              ),
-                              ElevatedButton(
-                                onPressed: () => Navigator.pop(context, true),
-                                child: const Text('Create'),
-                              ),
-                            ],
-                          ),
-                        );
-                        if (result == true && nameCtrl.text.trim().isNotEmpty) {
-                          try {
-                            await staffService.createPermissionSet(
-                              name: nameCtrl.text.trim(),
-                              description: descCtrl.text.trim().isEmpty ? null : descCtrl.text.trim(),
-                            );
-                            await _refresh();
-                            if (context.mounted) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(content: Text('Permission set created')),
-                              );
-                            }
-                          } catch (e) {
-                            if (context.mounted) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(content: Text('Failed to create permission set: $e')),
-                              );
-                            }
-                          } finally {
-                            nameCtrl.dispose();
-                            descCtrl.dispose();
-                          }
-                        } else {
-                          nameCtrl.dispose();
-                          descCtrl.dispose();
-                        }
-                      },
-                      icon: const Icon(Icons.add),
-                      label: const Text('Create Role'),
-                    ),
-                  ],
-                ),
+                Text('Manage Role Permissions', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
                 const SizedBox(height: 12),
                 ElevatedButton.icon(
                   onPressed: () async {
@@ -154,10 +143,11 @@ class _PermissionManagerScreenState extends State<PermissionManagerScreen> {
                       }
                     }
                   },
-                  icon: const Icon(Icons.auto_fix_high),
+                  icon: const Icon(Icons.auto_fix_high, color: Colors.white),
                   label: const Text('Create Default Roles (Finance, Operator, Admin)'),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest,
+                    backgroundColor: Colors.black,
+                    foregroundColor: Colors.white,
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -176,7 +166,12 @@ class _PermissionManagerScreenState extends State<PermissionManagerScreen> {
                               spacing: 8,
                               runSpacing: 8,
                               children: set.permissions
-                                  .map((permission) => Chip(label: Text(permission)))
+                                  .map((permission) => Chip(
+                                        label: Text(permission,
+                                            style: const TextStyle(
+                                                color: Colors.white)),
+                                        backgroundColor: Colors.black,
+                                      ))
                                   .toList(),
                             ),
                           TextButton.icon(
@@ -246,6 +241,13 @@ class _PermissionManagerScreenState extends State<PermissionManagerScreen> {
           );
         },
       ),
+      ),
+      floatingActionButton: AdminOnly(
+        child: FloatingActionButton(
+          onPressed: () =>
+              _showCreateRoleDialog(context, context.read<StaffService>()),
+          child: const Icon(Icons.add),
+        ),
       ),
     );
   }

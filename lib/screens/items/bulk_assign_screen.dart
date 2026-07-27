@@ -21,10 +21,31 @@ class _BulkAssignScreenState extends State<BulkAssignScreen> {
   bool _isLoading = false;
   bool _isAssigning = false;
 
+  final _searchController = TextEditingController();
+  String _searchQuery = '';
+
+  List<InventoryItem> get _filteredItems {
+    final query = _searchQuery.trim().toLowerCase();
+    if (query.isEmpty) return _items;
+    return _items.where((item) {
+      return item.name.toLowerCase().contains(query) ||
+          item.assetId.toLowerCase().contains(query);
+    }).toList();
+  }
+
   @override
   void initState() {
     super.initState();
     _loadData();
+    _searchController.addListener(() {
+      setState(() => _searchQuery = _searchController.text);
+    });
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
   }
 
   Future<void> _loadData() async {
@@ -44,13 +65,13 @@ class _BulkAssignScreenState extends State<BulkAssignScreen> {
         _staff = staff;
       });
     } catch (e) {
-      if (context.mounted) {
+      if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Error loading data: $e')),
         );
       }
     } finally {
-      if (context.mounted) {
+      if (mounted) {
         setState(() => _isLoading = false);
       }
     }
@@ -92,7 +113,7 @@ class _BulkAssignScreenState extends State<BulkAssignScreen> {
         }
       }
 
-      if (context.mounted) {
+      if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text('Successfully assigned $successCount item(s)'),
@@ -101,13 +122,13 @@ class _BulkAssignScreenState extends State<BulkAssignScreen> {
         Navigator.of(context).pop(true);
       }
     } catch (e) {
-      if (context.mounted) {
+      if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Error assigning items: $e')),
         );
       }
     } finally {
-      if (context.mounted) {
+      if (mounted) {
         setState(() => _isAssigning = false);
       }
     }
@@ -200,6 +221,26 @@ class _BulkAssignScreenState extends State<BulkAssignScreen> {
                     ),
                   ),
                 ),
+                // Search bar
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: TextField(
+                    controller: _searchController,
+                    decoration: InputDecoration(
+                      labelText: 'Search items',
+                      hintText: 'Search by name or asset ID',
+                      prefixIcon: const Icon(Icons.search),
+                      border: const OutlineInputBorder(),
+                      suffixIcon: _searchQuery.isEmpty
+                          ? null
+                          : IconButton(
+                              icon: const Icon(Icons.clear),
+                              onPressed: _searchController.clear,
+                            ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
                 // Selection info
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -212,9 +253,9 @@ class _BulkAssignScreenState extends State<BulkAssignScreen> {
                 // Items list
                 Expanded(
                   child: ListView.builder(
-                    itemCount: _items.length,
+                    itemCount: _filteredItems.length,
                     itemBuilder: (context, index) {
-                      final item = _items[index];
+                      final item = _filteredItems[index];
                       final isSelected = _selectedItemIds.contains(item.id);
                       return CheckboxListTile(
                         value: isSelected,

@@ -5,6 +5,7 @@ import '../../models/firestore_models.dart';
 import '../../services/firebase_services.dart';
 import '../../widgets/permission_guard.dart';
 import '../../widgets/skeleton_list.dart';
+import '../../widgets/styled_action_dialog.dart';
 
 class LocationsManagementScreen extends StatefulWidget {
   const LocationsManagementScreen({super.key});
@@ -38,37 +39,46 @@ class _LocationsManagementScreenState extends State<LocationsManagementScreen> {
     final isPrimary = ValueNotifier<bool>(location?.isPrimary ?? false);
     final catalog = context.read<CatalogService>();
 
-    final result = await showDialog<bool>(
+    final result = await StyledActionDialog.show<bool>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: Text(location == null ? 'Add Location' : 'Edit Location'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'Name')),
-            const SizedBox(height: 12),
-            TextField(controller: addressCtrl, decoration: const InputDecoration(labelText: 'Address')),
-            const SizedBox(height: 12),
-            TextField(controller: notesCtrl, decoration: const InputDecoration(labelText: 'Notes')),
-            const SizedBox(height: 12),
-            ValueListenableBuilder<bool>(
-              valueListenable: isPrimary,
-              builder: (_, v, __) => SwitchListTile(
-                value: v,
-                onChanged: (nv) => isPrimary.value = nv,
-                title: const Text('Primary Location'),
-              ),
+      title: location == null ? 'Add Location' : 'Edit Location',
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          TextField(
+              controller: nameCtrl,
+              decoration: StyledActionDialog.fieldDecoration(labelText: 'Name')),
+          const SizedBox(height: 12),
+          TextField(
+              controller: addressCtrl,
+              decoration:
+                  StyledActionDialog.fieldDecoration(labelText: 'Address')),
+          const SizedBox(height: 12),
+          TextField(
+              controller: notesCtrl,
+              decoration:
+                  StyledActionDialog.fieldDecoration(labelText: 'Notes')),
+          const SizedBox(height: 12),
+          ValueListenableBuilder<bool>(
+            valueListenable: isPrimary,
+            builder: (_, v, __) => SwitchListTile(
+              value: v,
+              onChanged: (nv) => isPrimary.value = nv,
+              title: const Text('Primary Location'),
             ),
-          ],
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
-          ElevatedButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Save'),
-          )
+          ),
         ],
       ),
+      actions: [
+        OutlinedButton(
+          onPressed: () => Navigator.pop(context, false),
+          child: const Text('Cancel'),
+        ),
+        ElevatedButton(
+          onPressed: () => Navigator.pop(context, true),
+          child: const Text('Save'),
+        )
+      ],
     );
 
     if (result == true) {

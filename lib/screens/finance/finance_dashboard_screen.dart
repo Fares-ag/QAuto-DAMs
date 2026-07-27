@@ -8,8 +8,10 @@ import '../../widgets/skeleton_list.dart';
 import '../../widgets/error_retry_widget.dart';
 import '../../widgets/network_error_widget.dart';
 import '../../utils/network_utils.dart';
+import '../../utils/operator_layout.dart';
 import '../items/items_screen.dart';
 import '../items/all_items_screen.dart';
+import '../profile/profile_screen.dart';
 
 /// Dedicated Finance Portal Dashboard
 /// Shows financial metrics, asset values, and finance-specific insights
@@ -38,10 +40,10 @@ class _FinanceDashboardScreenState extends State<FinanceDashboardScreen> {
 
   Future<_FinanceData> _loadFinanceData() async {
     final catalog = context.read<CatalogService>();
-    
+
     // Load items for financial analysis
     final items = await catalog.listAllItems(pageSize: 1000);
-    
+
     // Calculate financial metrics
     double totalPurchaseValue = 0;
     double totalCurrentValue = 0;
@@ -50,32 +52,36 @@ class _FinanceDashboardScreenState extends State<FinanceDashboardScreen> {
     int itemsNeedingSAPCodes = 0;
     final departmentValues = <String, double>{};
     final categoryValues = <String, double>{};
-    
+
     for (final item in items) {
       // Purchase value
       if (item.purchasePrice != null) {
         totalPurchaseValue += item.purchasePrice!;
         itemsWithCosts++;
       }
-      
+
       // Current value (from customFields or direct field)
-      final currentVal = (item.customFields?['currentValue'] as num?)?.toDouble();
+      final currentVal =
+          (item.customFields?['currentValue'] as num?)?.toDouble();
       if (currentVal != null && currentVal > 0) {
         totalCurrentValue += currentVal;
       }
-      
+
       // Asset number check
       if (item.assetNumber == null || item.assetNumber!.isEmpty) {
         itemsWithoutAssetNumber++;
       }
-      
+
       // SAP codes check
-      if (item.coCd == null || item.coCd!.isEmpty ||
-          item.sapClass == null || item.sapClass!.isEmpty ||
-          item.apcAccount == null || item.apcAccount!.isEmpty) {
+      if (item.coCd == null ||
+          item.coCd!.isEmpty ||
+          item.sapClass == null ||
+          item.sapClass!.isEmpty ||
+          item.apcAccount == null ||
+          item.apcAccount!.isEmpty) {
         itemsNeedingSAPCodes++;
       }
-      
+
       // Department values
       if (item.purchasePrice != null && item.departmentId.isNotEmpty) {
         departmentValues.update(
@@ -84,7 +90,7 @@ class _FinanceDashboardScreenState extends State<FinanceDashboardScreen> {
           ifAbsent: () => item.purchasePrice!,
         );
       }
-      
+
       // Category values
       if (item.purchasePrice != null && item.categoryId.isNotEmpty) {
         categoryValues.update(
@@ -94,12 +100,12 @@ class _FinanceDashboardScreenState extends State<FinanceDashboardScreen> {
         );
       }
     }
-    
+
     final depreciation = totalPurchaseValue - totalCurrentValue;
     final depreciationPercent = totalPurchaseValue > 0
         ? (depreciation / totalPurchaseValue * 100)
         : 0.0;
-    
+
     return _FinanceData(
       totalItems: items.length,
       totalPurchaseValue: totalPurchaseValue,
@@ -118,12 +124,33 @@ class _FinanceDashboardScreenState extends State<FinanceDashboardScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      appBar: AppBar(
+        title: const Text('Finance Portal'),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.refresh),
+            onPressed: () {
+              setState(() {
+                _dashboardFuture = _loadFinanceData();
+              });
+            },
+          ),
+          IconButton(
+            icon: const Icon(Icons.account_circle),
+            onPressed: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const ProfileScreen()),
+              );
+            },
+          ),
+        ],
+      ),
       body: FutureBuilder<_FinanceData>(
         future: _dashboardFuture ?? Future.value(const _FinanceData.empty()),
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
             return const Padding(
-              padding: EdgeInsets.fromLTRB(16, 56, 16, 16),
+              padding: EdgeInsets.fromLTRB(16, 16, 16, 16),
               child: SkeletonList(itemCount: 10, itemHeight: 72),
             );
           }
@@ -157,31 +184,15 @@ class _FinanceDashboardScreenState extends State<FinanceDashboardScreen> {
             },
             child: SingleChildScrollView(
               physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.fromLTRB(16, 56, 16, 16),
+              padding: EdgeInsets.fromLTRB(
+                16,
+                16,
+                16,
+                16 + rootShellTabScrollBottomInset(context, compact: true),
+              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        'Finance Portal',
-                        style: Theme.of(context)
-                            .textTheme
-                            .headlineSmall
-                            ?.copyWith(fontWeight: FontWeight.bold),
-                      ),
-                      IconButton(
-                        icon: const Icon(Icons.refresh),
-                        onPressed: () {
-                          setState(() {
-                            _dashboardFuture = _loadFinanceData();
-                          });
-                        },
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
                   Text(
                     'Financial Overview',
                     style: Theme.of(context)
@@ -191,7 +202,7 @@ class _FinanceDashboardScreenState extends State<FinanceDashboardScreen> {
                   ),
                   const SizedBox(height: 12),
                   _FinancialMetricsGrid(data: data),
-                  const SizedBox(height: 24),
+                  const SizedBox(height: 12),
                   Text(
                     'Financial Health',
                     style: Theme.of(context)
@@ -276,13 +287,14 @@ class _FinancialMetricsGrid extends StatelessWidget {
         crossAxisCount: 2,
         mainAxisSpacing: 12,
         crossAxisSpacing: 12,
-        childAspectRatio: 1.3,
+        mainAxisExtent: 195,
       ),
       itemBuilder: (context, index) {
         final stat = stats[index];
         return Card(
           elevation: 2,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
           child: Padding(
             padding: const EdgeInsets.all(16),
             child: Column(
@@ -302,10 +314,11 @@ class _FinancialMetricsGrid extends StatelessWidget {
                 const SizedBox(height: 6),
                 Text(
                   stat.label,
-                  style: Theme.of(context)
-                      .textTheme
-                      .bodySmall
-                      ?.copyWith(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.8)),
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: Theme.of(context)
+                          .colorScheme
+                          .onSurface
+                          .withOpacity(0.8)),
                   textAlign: TextAlign.center,
                   maxLines: 2,
                 ),
@@ -441,15 +454,17 @@ class _HealthCard extends StatelessWidget {
                     const SizedBox(height: 4),
                     Text(
                       '$count of $total items (${percentage.toStringAsFixed(1)}%)',
-                      style: Theme.of(context)
-                          .textTheme
-                          .bodyMedium
-                          ?.copyWith(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.8)),
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          color: Theme.of(context)
+                              .colorScheme
+                              .onSurface
+                              .withOpacity(0.8)),
                     ),
                   ],
                 ),
               ),
-              Icon(Icons.chevron_right, color: Theme.of(context).colorScheme.outline),
+              Icon(Icons.chevron_right,
+                  color: Theme.of(context).colorScheme.outline),
             ],
           ),
         ),
@@ -540,41 +555,35 @@ class _QuickAction extends StatelessWidget {
         label: Text(label),
         style: OutlinedButton.styleFrom(
           padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 12),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         ),
       ),
     );
   }
 }
 
-class _DepartmentValueList extends StatelessWidget {
+const _kDepartmentListHeight = 320.0;
+
+/// Bordered card holding the department list in a fixed-height, independently
+/// scrollable window instead of dumping every department straight onto the
+/// page.
+class _DepartmentValueList extends StatefulWidget {
   const _DepartmentValueList({required this.data});
 
   final _FinanceData data;
 
   @override
-  Widget build(BuildContext context) {
-    final sortedDepts = data.departmentValues.entries.toList()
-      ..sort((a, b) => b.value.compareTo(a.value));
+  State<_DepartmentValueList> createState() => _DepartmentValueListState();
+}
 
-    return Column(
-      children: sortedDepts.take(10).map((entry) {
-        return Card(
-          margin: const EdgeInsets.only(bottom: 8),
-          child: ListTile(
-            leading: const Icon(Icons.apartment),
-            title: Text(entry.key),
-            trailing: Text(
-              _formatCurrency(entry.value),
-              style: Theme.of(context)
-                  .textTheme
-                  .titleMedium
-                  ?.copyWith(fontWeight: FontWeight.bold),
-            ),
-          ),
-        );
-      }).toList(),
-    );
+class _DepartmentValueListState extends State<_DepartmentValueList> {
+  final _scrollController = ScrollController();
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
   }
 
   String _formatCurrency(double value) {
@@ -584,6 +593,47 @@ class _DepartmentValueList extends StatelessWidget {
       return 'QAR ${(value / 1000).toStringAsFixed(1)}K';
     }
     return 'QAR ${value.toStringAsFixed(0)}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final sortedDepts = widget.data.departmentValues.entries.toList()
+      ..sort((a, b) => b.value.compareTo(a.value));
+
+    return Card(
+      elevation: 2,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      child: Padding(
+        padding: const EdgeInsets.all(8),
+        child: SizedBox(
+          height: _kDepartmentListHeight,
+          child: Scrollbar(
+            controller: _scrollController,
+            thumbVisibility: true,
+            child: ListView.separated(
+              controller: _scrollController,
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              itemCount: sortedDepts.length,
+              separatorBuilder: (_, __) => const Divider(height: 1),
+              itemBuilder: (context, index) {
+                final entry = sortedDepts[index];
+                return ListTile(
+                  leading: const Icon(Icons.apartment),
+                  title: Text(entry.key),
+                  trailing: Text(
+                    _formatCurrency(entry.value),
+                    style: Theme.of(context)
+                        .textTheme
+                        .titleMedium
+                        ?.copyWith(fontWeight: FontWeight.bold),
+                  ),
+                );
+              },
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }
 
@@ -641,4 +691,3 @@ class _FinanceData {
   final Map<String, double> categoryValues;
   final List<InventoryItem> items;
 }
-

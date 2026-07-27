@@ -28,7 +28,7 @@ class EmptyState extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final effectiveIconColor = iconColor ?? cs.primary.withOpacity(0.4);
+    final effectiveIconColor = iconColor ?? cs.primary.withValues(alpha: 0.4);
     final iconSize = compact ? 48.0 : 72.0;
     final padding = compact ? AppSpacing.xl2 : AppSpacing.xl4;
     final titleStyle = compact
@@ -45,7 +45,7 @@ class EmptyState extends StatelessWidget {
             Container(
               padding: EdgeInsets.all(compact ? AppSpacing.lg : AppSpacing.xl2),
               decoration: BoxDecoration(
-                color: cs.primaryContainer.withOpacity(0.6),
+                color: cs.primaryContainer.withValues(alpha: 0.6),
                 shape: BoxShape.circle,
               ),
               child: Icon(icon, size: iconSize, color: effectiveIconColor),

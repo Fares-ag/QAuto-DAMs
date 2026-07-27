@@ -54,7 +54,9 @@ class AuthWrapper extends StatelessWidget {
   }
 }
 
-/// Shows UI immediately and updates when permissions load (non-blocking).
+/// Waits for the permission check to resolve before showing anything, so the
+/// operator shell never flashes on screen for admin/finance accounts before
+/// being swapped out.
 class _PermissionAwareShell extends StatefulWidget {
   const _PermissionAwareShell({
     required this.userId,
@@ -71,16 +73,16 @@ class _PermissionAwareShell extends StatefulWidget {
 }
 
 class _PermissionAwareShellState extends State<_PermissionAwareShell> {
-  Widget? _cachedShell;
+  Widget? _resolvedShell;
 
   @override
   void initState() {
     super.initState();
-    _cachedShell = const RootShell();
     _loadPermissions();
   }
 
   Future<void> _loadPermissions() async {
+    Widget shell = const RootShell();
     try {
       final userDoc = await widget.bootstrapper.firestore
           .collection('users')
@@ -97,29 +99,29 @@ class _PermissionAwareShellState extends State<_PermissionAwareShell> {
 
       final permissions =
           await widget.permissionService.getUserPermissions(widget.userId);
-      if (!mounted) return;
 
       final isAdmin =
           widget.permissionService.hasPermission(permissions, 'admin');
       final isFinance =
           widget.permissionService.hasPermission(permissions, 'finance');
 
-      if (mounted) {
-        setState(() {
-          if (isAdmin) {
-            _cachedShell = const SuperAdminDashboardScreen();
-          } else if (isFinance) {
-            _cachedShell = const FinancePortalShell();
-          }
-        });
+      if (isAdmin) {
+        shell = const SuperAdminDashboardScreen();
+      } else if (isFinance) {
+        shell = const FinancePortalShell();
       }
     } catch (e) {
       debugPrint('Permission load failed: $e');
+    } finally {
+      if (mounted) {
+        setState(() => _resolvedShell = shell);
+      }
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    return _cachedShell ?? const RootShell();
+    return _resolvedShell ??
+        const Scaffold(body: Center(child: CircularProgressIndicator()));
   }
 }

@@ -1,6 +1,5 @@
 // lib/services/bulk_qr_pdf_service.dart
 
-import 'dart:typed_data';
 import 'dart:convert';
 import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart';
@@ -263,8 +262,8 @@ class BulkQrPdfService {
 
     final painter = QrPainter.withQr(
       qr: qrValidationResult.qrCode!,
-      color: const ui.Color(0xFF000000),
-      emptyColor: const ui.Color(0x00000000),
+      eyeStyle: const QrEyeStyle(color: ui.Color(0xFF000000)),
+      dataModuleStyle: const QrDataModuleStyle(color: ui.Color(0xFF000000)),
       gapless: true,
     );
 
