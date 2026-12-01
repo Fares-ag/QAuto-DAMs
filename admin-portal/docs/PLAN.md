@@ -8,7 +8,7 @@ what has been built and where the build departed from it.
 | Phase                                 | State                                 |
 | ------------------------------------- | ------------------------------------- |
 | Track A, Phase 0: foundations         | Built, verified locally. Not deployed |
-| Track A, Phase 1: people and access   | Not started                           |
+| Track A, Phase 1: people and access   | Built, verified locally. Not deployed |
 | Track A, Phase 2: organisation        | Not started                           |
 | Track A, Phase 3: assets              | Not started (read-only list exists)   |
 | Track A, Phase 4: insight and import  | Not started (basic dashboard exists)  |
@@ -41,6 +41,20 @@ Where Phase 0 differs from the text below:
   `checkedOutToName`, `dueBackAt`); the portal reads them and tests them on
   its own side. Add them to the fixture and to
   `test/contracts/contracts_test.dart` once that Flutter work is committed.
+
+Where Phase 1 differs from the text below:
+
+- **No `/users/$uid` or `/roles/$id` pages.** Users, roles and staff are
+  edited in dialogs on their list pages.
+- **Saving a role applies it to its holders automatically** (through the new
+  `syncRoleHolders` function) instead of asking first. Each role card also
+  shows when holders are still on old permissions, with an "Apply to users"
+  button, so drift from any source is visible and fixable.
+- **Extra guards on roles:** no two roles with the same name, no renaming a
+  role that profiles point at by name, and no removing administrator access
+  from the role you hold yourself (checked in the portal and in the function).
+- **`syncRoleHolders` must be deployed** (`firebase deploy --only functions`)
+  before the Roles page is used against production.
 
 Things that changed in the Flutter apps after the plan was written, which
 later phases need to pick up:

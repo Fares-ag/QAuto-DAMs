@@ -36,6 +36,12 @@ export interface SetUserDisabledResult {
   disabled: boolean
 }
 
+export interface SyncRoleHoldersResult {
+  roleId: string
+  /** How many profiles were rewritten. */
+  updated: number
+}
+
 async function call<Input, Output>(name: string, input: Input): Promise<Output> {
   const result = await httpsCallable<Input, Output>(functions, name)(input)
   return result.data
@@ -56,6 +62,15 @@ export function setUserDisabled(
   disabled: boolean,
 ): Promise<SetUserDisabledResult> {
   return call('setUserDisabled', { uid, disabled })
+}
+
+/**
+ * Copies a role's current permissions onto every user who holds it, updating
+ * their admin claim and ending sessions that lose administrator access.
+ * Refused when it would remove the caller's own administrator access.
+ */
+export function syncRoleHolders(roleId: string): Promise<SyncRoleHoldersResult> {
+  return call('syncRoleHolders', { roleId })
 }
 
 const GENERIC_MESSAGES: Record<string, string> = {
@@ -79,7 +94,8 @@ export function describeError(
   if (error instanceof FirebaseError) {
     const code = error.code.replace(/^(functions|firestore|storage|auth)\//, '')
     if (error.code.startsWith('functions/')) {
-      const fromFunction = error.message.trim()
+      // The SDK appends the HTTP status to the function's message ("… [409]").
+      const fromFunction = error.message.replace(/\s*\[\d{3}\]\s*$/, '').trim()
       const isPlaceholder =
         fromFunction === '' ||
         fromFunction.toLowerCase() === code ||

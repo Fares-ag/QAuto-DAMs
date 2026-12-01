@@ -24,7 +24,7 @@ export interface NavItem {
    * The route, once the page exists. Sections still being built have none:
    * they are listed (so admins can see what is coming) but cannot be opened.
    */
-  to?: '/' | '/assets'
+  to?: '/' | '/assets' | '/users' | '/roles' | '/staff'
 }
 
 export interface NavGroup {
@@ -50,9 +50,9 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     label: 'People & access',
     items: [
-      { label: 'Users', icon: UsersIcon },
-      { label: 'Roles', icon: ShieldCheckIcon },
-      { label: 'Staff', icon: IdCardIcon },
+      { label: 'Users', icon: UsersIcon, to: '/users' },
+      { label: 'Roles', icon: ShieldCheckIcon, to: '/roles' },
+      { label: 'Staff', icon: IdCardIcon, to: '/staff' },
     ],
   },
   {

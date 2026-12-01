@@ -109,6 +109,59 @@ r = await call('createAppUser', tBoss, { email: 'ghost@ua.test', displayName: 'G
 const ghost = await auth.getUserByEmail('ghost@ua.test').catch(() => null);
 check('U18', 'unknown role creates no account', !r.ok && r.status === 'INVALID_ARGUMENT' && ghost === null, r.status);
 
+// ── syncRoleHolders ─────────────────────────────────────────────────────────
+// Editing a role must reach the users who already hold it: the rules read
+// the permissions array copied onto each profile.
+const perms = async (uid) => (await db.doc(`users/${uid}`).get()).data().permissions;
+const adminClaim = async (uid) => ((await auth.getUser(uid)).customClaims || {}).admin === true;
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+await db.doc('permissionSets/syncset').set({ name: 'Sync Role', permissions: ['view_items'] });
+const tSync1 = await mk('uaSync1', { permissions: ['view_items'], roleId: 'syncset', isActive: true, isDisabled: false });
+// An older profile: points at the role by name, in `role`.
+await mk('uaSync2', { permissions: ['stale'], role: 'Sync Role', isActive: true, isDisabled: false });
+// `roleId` wins over `role`, so this one holds Operator, not Sync Role.
+await mk('uaSync3', { permissions: OPERATOR_PERMS, roleId: 'opset', role: 'syncset', isActive: true, isDisabled: false });
+// A profile with no sign-in account behind it.
+await db.doc('users/uaSyncNoAuth').set({ permissions: [], roleId: 'syncset' });
+
+r = await call('syncRoleHolders', null, { roleId: 'syncset' });
+check('Y1', 'unauthenticated caller cannot apply a role', !r.ok && r.status === 'UNAUTHENTICATED', r.status);
+r = await call('syncRoleHolders', tSync1, { roleId: 'syncset' });
+check('Y2', 'non-admin cannot apply a role', !r.ok && r.status === 'PERMISSION_DENIED', r.status);
+r = await call('syncRoleHolders', tBoss, {});
+check('Y3', 'a role is required', !r.ok && r.status === 'INVALID_ARGUMENT', r.status);
+r = await call('syncRoleHolders', tBoss, { roleId: 'no-such-role' });
+check('Y4', 'unknown role is rejected', !r.ok && r.status === 'INVALID_ARGUMENT', r.status);
+
+const widened = ['view_items', 'manage_items', 'view_reports'];
+await db.doc('permissionSets/syncset').update({ permissions: widened });
+r = await call('syncRoleHolders', tBoss, { roleId: 'syncset' });
+check('Y5', 'applies to every holder, by id or by name', r.ok && r.result.updated === 3, JSON.stringify(r));
+check('Y6', 'holders get the role\'s current permissions',
+  same(await perms('uaSync1'), widened) && same(await perms('uaSync2'), widened) && same(await perms('uaSyncNoAuth'), widened),
+  JSON.stringify([await perms('uaSync1'), await perms('uaSync2'), await perms('uaSyncNoAuth')]));
+check('Y7', 'users holding another role are left alone', same(await perms('uaSync3'), OPERATOR_PERMS), JSON.stringify(await perms('uaSync3')));
+
+await db.doc('permissionSets/syncset').update({ permissions: ['admin', '*'] });
+r = await call('syncRoleHolders', tBoss, { roleId: 'syncset' });
+check('Y8', 'a role that becomes admin grants the admin claim', r.ok && await adminClaim('uaSync1') && await adminClaim('uaSync2'), JSON.stringify(r));
+
+await db.doc('permissionSets/syncset').update({ permissions: ['view_items'] });
+r = await call('syncRoleHolders', tBoss, { roleId: 'syncset' });
+check('Y9', 'a role that stops being admin clears the claim and permissions',
+  r.ok && !(await adminClaim('uaSync1')) && same(await perms('uaSync1'), ['view_items']), JSON.stringify(r));
+const tSyncDemoted = await signIn('uaSync1@ua.test', 'Passw0rd!');
+r = await call('createAppUser', tSyncDemoted, { email: 'sneaky2@ua.test', displayName: 'Sneaky', roleId: 'adminset' });
+check('Y10', 'a holder demoted through the role can no longer act as admin', !r.ok && r.status === 'PERMISSION_DENIED', r.status);
+
+// The caller holds Admin: stripping admin from it must be refused outright.
+await db.doc('permissionSets/adminset').update({ permissions: OPERATOR_PERMS });
+r = await call('syncRoleHolders', tBoss, { roleId: 'adminset' });
+check('Y11', 'an admin cannot lock themselves out through their own role', !r.ok && r.status === 'FAILED_PRECONDITION', r.status);
+check('Y12', 'a refused apply changes nobody', same(await perms('uaBoss'), ADMIN_PERMS) && await adminClaim('uaBoss'), JSON.stringify(await perms('uaBoss')));
+await db.doc('permissionSets/adminset').update({ permissions: ADMIN_PERMS });
+
 let failed = 0;
 for (const x of results) {
   if (!x.pass) failed++;

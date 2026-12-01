@@ -328,3 +328,139 @@ exports.setUserDisabled = functions.https.onCall(async (data, context) => {
 
   return { uid, disabled };
 });
+
+/** The role a profile points at: `roleId` wins over the older `role` field. */
+function effectiveRoleOf(profile) {
+  if (typeof profile.roleId === "string") return profile.roleId;
+  return typeof profile.role === "string" ? profile.role : null;
+}
+
+/**
+ * Applies a role's current permissions to every user who holds it.
+ *
+ * Security rules read the denormalised `permissions` array on each profile,
+ * which is copied from the role when the role is assigned. Editing the role
+ * afterwards does not reach those copies; this does. For each holder it
+ * rewrites `permissions`, sets or clears the `admin` claim, and ends the
+ * sessions of anyone who loses administrator access.
+ */
+exports.syncRoleHolders = functions
+  .runWith({ timeoutSeconds: 300 })
+  .https.onCall(async (data, context) => {
+    await requireAdmin(
+      context,
+      "Only administrators can apply role changes."
+    );
+
+    const roleId = asTrimmedString((data || {}).roleId);
+    if (!roleId) {
+      throw new functions.https.HttpsError(
+        "invalid-argument",
+        "A role is required."
+      );
+    }
+
+    const db = getDb();
+    const roleDoc = await db.collection("permissionSets").doc(roleId).get();
+    if (!roleDoc.exists) {
+      throw new functions.https.HttpsError(
+        "invalid-argument",
+        `Unknown role "${roleId}".`
+      );
+    }
+
+    const role = roleDoc.data();
+    const permissions = Array.isArray(role.permissions)
+      ? role.permissions.filter((entry) => typeof entry === "string")
+      : [];
+    const isAdminRole = isAdminPermissionList(permissions);
+
+    // Profiles point at the role by document id; older ones by its name.
+    const roleName = asTrimmedString(role.name);
+    const references =
+      roleName && roleName !== roleId ? [roleId, roleName] : [roleId];
+
+    const holders = new Map();
+    for (const field of ["roleId", "role"]) {
+      const snapshot = await db
+        .collection("users")
+        .where(field, "in", references)
+        .get();
+      snapshot.forEach((doc) => {
+        if (references.includes(effectiveRoleOf(doc.data()))) {
+          holders.set(doc.id, doc.ref);
+        }
+      });
+    }
+
+    // Lockout guard, as in setUserRole: an administrator cannot strip their
+    // own access by editing the role they hold.
+    if (holders.has(context.auth.uid) && !isAdminRole) {
+      throw new functions.https.HttpsError(
+        "failed-precondition",
+        "This would remove your own administrator access. " +
+          "Ask another administrator to apply this change."
+      );
+    }
+
+    const applyTo = async (uid, ref) => {
+      let claims = null;
+      let wasAdmin = false;
+      try {
+        const record = await getAuth().getUser(uid);
+        claims = { ...(record.customClaims || {}) };
+        wasAdmin = claims.admin === true;
+      } catch (error) {
+        // A profile with no sign-in account still gets its permissions fixed.
+        if (error.code !== "auth/user-not-found") throw error;
+      }
+
+      if (claims !== null) {
+        if (isAdminRole) {
+          claims.admin = true;
+        } else {
+          delete claims.admin;
+        }
+        await getAuth().setCustomUserClaims(uid, claims);
+      }
+
+      await ref.set(
+        {
+          permissions,
+          updatedAt: FieldValue.serverTimestamp(),
+          updatedBy: context.auth.uid,
+        },
+        { merge: true }
+      );
+
+      if (claims !== null && wasAdmin && !isAdminRole) {
+        await getAuth().revokeRefreshTokens(uid);
+      }
+    };
+
+    const entries = [...holders];
+    let updated = 0;
+    let failed = 0;
+    for (let start = 0; start < entries.length; start += 10) {
+      const results = await Promise.allSettled(
+        entries.slice(start, start + 10).map(([uid, ref]) => applyTo(uid, ref))
+      );
+      for (const result of results) {
+        if (result.status === "fulfilled") {
+          updated += 1;
+        } else {
+          failed += 1;
+          console.error("syncRoleHolders: one user failed", result.reason);
+        }
+      }
+    }
+
+    if (failed > 0) {
+      throw new functions.https.HttpsError(
+        "internal",
+        `Applied the role to ${updated} of ${entries.length} users. Try again.`
+      );
+    }
+
+    return { roleId, updated };
+  });

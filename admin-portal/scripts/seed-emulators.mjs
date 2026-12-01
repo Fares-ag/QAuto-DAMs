@@ -3,7 +3,7 @@
 //   npm run emulators     (in one terminal)
 //   npm run seed          (in another)
 //
-// Safe to run repeatedly: every document and account has a fixed id.
+// Safe to run repeatedly: it clears the emulators first, then writes.
 // It can only ever write to the emulators: it pins the emulator hosts and a
 // "demo-" project id, which the Firebase SDKs never send to production.
 import { initializeApp } from 'firebase-admin/app'
@@ -32,6 +32,17 @@ for (const name of ['FIRESTORE_EMULATOR_HOST', 'FIREBASE_AUTH_EMULATOR_HOST']) {
   if (!/^(127\.0\.0\.1|localhost|\[::1\]):\d+$/.test(host)) {
     throw new Error(`${name}="${host}" is not a local emulator. Refusing to seed.`)
   }
+}
+
+// Start from empty every time, so a re-seed is a full reset. These are
+// emulator-only endpoints; they do not exist on the real services.
+for (const url of [
+  `http://${process.env.FIRESTORE_EMULATOR_HOST}/emulator/v1/projects/${PROJECT}/databases/(default)/documents`,
+  `http://${process.env.FIREBASE_AUTH_EMULATOR_HOST}/emulator/v1/projects/${PROJECT}/accounts`,
+]) {
+  const response = await fetch(url, { method: 'DELETE' })
+  if (!response.ok)
+    throw new Error(`Could not clear the emulator: ${response.status} ${url}`)
 }
 
 initializeApp({ projectId: PROJECT })

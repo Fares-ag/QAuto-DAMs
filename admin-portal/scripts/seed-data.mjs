@@ -23,7 +23,14 @@ export const FINANCE_PERMISSIONS = [
 ]
 export const OPERATOR_PERMISSIONS = ['view_items', 'manage_items']
 
+export const VIEWER_PERMISSIONS = ['view_items']
+
 export const permissionSets = {
+  viewerset: {
+    name: 'Viewer',
+    description: 'Can look, cannot change',
+    permissions: VIEWER_PERMISSIONS,
+  },
   adminset: { name: 'Admin', description: 'Full access', permissions: ADMIN_PERMISSIONS },
   financeset: {
     name: 'Finance',
@@ -94,6 +101,26 @@ export const accounts = {
     email: 'legacy@qauto.test',
     displayName: 'Layla Legacy',
     profile: { role: 'Admin' },
+  },
+  // Accounts the people-and-access tests change, so the ones above stay as
+  // the access tests expect them.
+  roleTarget: {
+    uid: 'seed-role-target',
+    email: 'rana@qauto.test',
+    displayName: 'Rana RoleTarget',
+    profile: { roleId: 'opset', role: 'opset', permissions: OPERATOR_PERMISSIONS },
+  },
+  disableTarget: {
+    uid: 'seed-disable-target',
+    email: 'dalia@qauto.test',
+    displayName: 'Dalia DisableTarget',
+    profile: { roleId: 'opset', role: 'opset', permissions: OPERATOR_PERMISSIONS },
+  },
+  viewer: {
+    uid: 'seed-viewer',
+    email: 'viewer@qauto.test',
+    displayName: 'Vera Viewer',
+    profile: { roleId: 'viewerset', role: 'viewerset', permissions: VIEWER_PERMISSIONS },
   },
   // A bare Firebase Auth account nobody provisioned.
   noProfile: {

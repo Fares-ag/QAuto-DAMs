@@ -1,5 +1,6 @@
 import { expect, type Page } from '@playwright/test'
 import { initializeApp, getApps } from 'firebase-admin/app'
+import { getAuth, type Auth } from 'firebase-admin/auth'
 import { getFirestore, type Firestore } from 'firebase-admin/firestore'
 
 import { PASSWORD } from '../../scripts/seed-data.mjs'
@@ -11,6 +12,13 @@ export function emulatorDb(): Firestore {
   process.env.FIRESTORE_EMULATOR_HOST ??= '127.0.0.1:8080'
   const app = getApps()[0] ?? initializeApp({ projectId: 'demo-qa' })
   return getFirestore(app)
+}
+
+/** Admin SDK handle on the Auth emulator. */
+export function emulatorAuth(): Auth {
+  process.env.FIREBASE_AUTH_EMULATOR_HOST ??= '127.0.0.1:9099'
+  const app = getApps()[0] ?? initializeApp({ projectId: 'demo-qa' })
+  return getAuth(app)
 }
 
 export async function signIn(page: Page, email: string, password: string = PASSWORD) {

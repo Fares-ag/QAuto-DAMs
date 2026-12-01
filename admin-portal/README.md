@@ -8,9 +8,10 @@ It is replacing `apps/super_admin` (the Flutter-web admin portal). Until it
 reaches parity, both exist. The plan and the phase list are in
 [docs/PLAN.md](docs/PLAN.md).
 
-**Status: Phase 0 (foundations).** Sign-in and the access gate, the app shell,
-the data layer, a live dashboard and a read-only asset list work. Everything
-marked "Soon" in the sidebar is still to come.
+**Status: Phases 0 and 1.** Sign-in and the access gate, the app shell, the
+data layer, a live dashboard, a read-only asset list, and people and access
+(users, roles, staff) work. Everything marked "Soon" in the sidebar is still
+to come.
 
 ## How it fits with the rest of the repo
 

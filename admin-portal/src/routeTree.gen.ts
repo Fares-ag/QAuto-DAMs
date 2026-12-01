@@ -14,6 +14,9 @@ import { Route as LoginRouteImport } from './routes/login'
 import { Route as NoAccessRouteImport } from './routes/no-access'
 import { Route as AppIndexRouteImport } from './routes/_app/index'
 import { Route as AppAssetsRouteImport } from './routes/_app/assets'
+import { Route as AppRolesRouteImport } from './routes/_app/roles'
+import { Route as AppStaffRouteImport } from './routes/_app/staff'
+import { Route as AppUsersRouteImport } from './routes/_app/users'
 
 const AppRoute = AppRouteImport.update({
   id: '/_app',
@@ -39,17 +42,38 @@ const AppAssetsRoute = AppAssetsRouteImport.update({
   path: '/assets',
   getParentRoute: () => AppRoute,
 } as any)
+const AppRolesRoute = AppRolesRouteImport.update({
+  id: '/roles',
+  path: '/roles',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppStaffRoute = AppStaffRouteImport.update({
+  id: '/staff',
+  path: '/staff',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppUsersRoute = AppUsersRouteImport.update({
+  id: '/users',
+  path: '/users',
+  getParentRoute: () => AppRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
   '/login': typeof LoginRoute
   '/no-access': typeof NoAccessRoute
   '/assets': typeof AppAssetsRoute
+  '/roles': typeof AppRolesRoute
+  '/staff': typeof AppStaffRoute
+  '/users': typeof AppUsersRoute
 }
 export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/no-access': typeof NoAccessRoute
   '/assets': typeof AppAssetsRoute
+  '/roles': typeof AppRolesRoute
+  '/staff': typeof AppStaffRoute
+  '/users': typeof AppUsersRoute
   '/': typeof AppIndexRoute
 }
 export interface FileRoutesById {
@@ -58,14 +82,27 @@ export interface FileRoutesById {
   '/login': typeof LoginRoute
   '/no-access': typeof NoAccessRoute
   '/_app/assets': typeof AppAssetsRoute
+  '/_app/roles': typeof AppRolesRoute
+  '/_app/staff': typeof AppStaffRoute
+  '/_app/users': typeof AppUsersRoute
   '/_app/': typeof AppIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/login' | '/no-access' | '/assets'
+  fullPaths:
+    '/' | '/login' | '/no-access' | '/assets' | '/roles' | '/staff' | '/users'
   fileRoutesByTo: FileRoutesByTo
-  to: '/login' | '/no-access' | '/assets' | '/'
-  id: '__root__' | '/_app' | '/login' | '/no-access' | '/_app/assets' | '/_app/'
+  to: '/login' | '/no-access' | '/assets' | '/roles' | '/staff' | '/users' | '/'
+  id:
+    | '__root__'
+    | '/_app'
+    | '/login'
+    | '/no-access'
+    | '/_app/assets'
+    | '/_app/roles'
+    | '/_app/staff'
+    | '/_app/users'
+    | '/_app/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -111,16 +148,43 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppAssetsRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/roles': {
+      id: '/_app/roles'
+      path: '/roles'
+      fullPath: '/roles'
+      preLoaderRoute: typeof AppRolesRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/staff': {
+      id: '/_app/staff'
+      path: '/staff'
+      fullPath: '/staff'
+      preLoaderRoute: typeof AppStaffRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/users': {
+      id: '/_app/users'
+      path: '/users'
+      fullPath: '/users'
+      preLoaderRoute: typeof AppUsersRouteImport
+      parentRoute: typeof AppRoute
+    }
   }
 }
 
 interface AppRouteChildren {
   AppAssetsRoute: typeof AppAssetsRoute
+  AppRolesRoute: typeof AppRolesRoute
+  AppStaffRoute: typeof AppStaffRoute
+  AppUsersRoute: typeof AppUsersRoute
   AppIndexRoute: typeof AppIndexRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
   AppAssetsRoute: AppAssetsRoute,
+  AppRolesRoute: AppRolesRoute,
+  AppStaffRoute: AppStaffRoute,
+  AppUsersRoute: AppUsersRoute,
   AppIndexRoute: AppIndexRoute,
 }
 
