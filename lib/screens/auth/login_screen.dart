@@ -102,6 +102,45 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
+  /// Emails a password-reset link. The message is the same whether or not
+  /// the address has an account, so it cannot be used to probe for users.
+  Future<void> _resetPassword() async {
+    final email = _emailController.text.trim();
+    final messenger = ScaffoldMessenger.of(context);
+    if (email.isEmpty || !email.contains('@')) {
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text('Enter your email above, then tap "Forgot password?"'),
+        ),
+      );
+      return;
+    }
+    try {
+      await context
+          .read<FirebaseBootstrapper>()
+          .auth
+          .sendPasswordResetEmail(email: email);
+    } on FirebaseAuthException catch (e) {
+      if (e.code == 'invalid-email') {
+        messenger.showSnackBar(
+          const SnackBar(content: Text('Invalid email address')),
+        );
+        return;
+      }
+      debugPrint('Password reset request failed: ${e.code}');
+    } catch (e) {
+      debugPrint('Password reset request failed: $e');
+    }
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(
+          'If an account exists for $email, a password reset link has been '
+          'sent to it.',
+        ),
+      ),
+    );
+  }
+
   @override
   void dispose() {
     _emailController.dispose();
@@ -291,7 +330,17 @@ class _LoginScreenState extends State<LoginScreen> {
                               return null;
                             },
                           ),
-                          const SizedBox(height: 20),
+                          Align(
+                            alignment: Alignment.centerRight,
+                            child: TextButton(
+                              onPressed: _isLoading ? null : _resetPassword,
+                              style: TextButton.styleFrom(
+                                foregroundColor: _kInkWhite,
+                              ),
+                              child: const Text('Forgot password?'),
+                            ),
+                          ),
+                          const SizedBox(height: 8),
                           SizedBox(
                             width: double.infinity,
                             child: FilledButton(

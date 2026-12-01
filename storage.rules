@@ -7,28 +7,47 @@ service firebase.storage {
         && request.auth.token.firebase.sign_in_provider != 'anonymous';
     }
 
-    function userPerms() {
-      let userDoc = firestore.get(
+    function userDoc() {
+      return firestore.get(
         /databases/(default)/documents/users/$(request.auth.uid)
       );
-      return userDoc != null && 'permissions' in userDoc.data
-        ? userDoc.data.permissions
-        : [];
+    }
+
+    function staffDoc() {
+      return firestore.get(
+        /databases/(default)/documents/staff/$(request.auth.uid)
+      );
+    }
+
+    // Mirrors isAccountActive() in firestore.rules: the account must have an
+    // admin-provisioned profile and must not be disabled.
+    function isActiveAccount() {
+      let u = userDoc();
+      let s = staffDoc();
+      return isSignedIn()
+        && (u != null || s != null
+          || request.auth.token.get('admin', false) == true)
+        && (u == null || (
+          (!('isDisabled' in u.data) || u.data.isDisabled == false)
+          && (!('isActive' in u.data) || u.data.isActive == true)
+        ))
+        && (s == null || !('isActive' in s.data) || s.data.isActive == true);
+    }
+
+    function userPerms() {
+      let u = userDoc();
+      return u != null && 'permissions' in u.data ? u.data.permissions : [];
     }
 
     function staffPerms() {
-      let staffDoc = firestore.get(
-        /databases/(default)/documents/staff/$(request.auth.uid)
-      );
-      return staffDoc != null && 'permissions' in staffDoc.data
-        ? staffDoc.data.permissions
-        : [];
+      let s = staffDoc();
+      return s != null && 'permissions' in s.data ? s.data.permissions : [];
     }
 
     function canUploadMedia() {
-      return isSignedIn()
+      return isActiveAccount()
         && (
-          request.auth.token.admin == true
+          request.auth.token.get('admin', false) == true
           || userPerms().hasAny([
             'manage_items', 'admin', '*',
             'finance', 'edit_financial_fields'
@@ -40,23 +59,28 @@ service firebase.storage {
         );
     }
 
+    // Raster images only (no SVG, which can carry script), up to 10 MB.
     function isValidImage() {
       return request.resource.size < 10 * 1024 * 1024
-        && request.resource.contentType.matches('image/.*');
+        && request.resource.contentType.matches('image/(png|jpeg|webp)');
     }
 
     match /items/{itemId}/{allPaths=**} {
-      allow read: if isSignedIn();
-      allow write: if canUploadMedia() && isValidImage();
+      allow read: if isActiveAccount();
+      allow create, update: if canUploadMedia() && isValidImage();
+      allow delete: if canUploadMedia();
     }
 
+    // Signatures are evidence: write once, never overwrite or delete.
     match /signatures/{itemId}/{allPaths=**} {
-      allow read: if isSignedIn();
-      allow write: if canUploadMedia() && isValidImage();
+      allow read: if isActiveAccount();
+      allow create: if resource == null
+        && canUploadMedia() && isValidImage();
+      allow update, delete: if false;
     }
 
     match /{allPaths=**} {
-      allow read: if isSignedIn();
+      allow read: if isActiveAccount();
       allow write: if false;
     }
   }

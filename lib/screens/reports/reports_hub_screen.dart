@@ -23,10 +23,20 @@ class _ReportsHubScreenState extends State<ReportsHubScreen> {
   String? _selectedDepartmentId;
   String? _customDepartmentId;
   String? _customStatus;
+  late int _quarter;
+  late int _year;
+
+  /// Years offered in the quarterly report picker (current year first).
+  static const int _yearsBack = 6;
+
+  String get _quarterLabel => 'Q$_quarter $_year';
 
   @override
   void initState() {
     super.initState();
+    final now = DateTime.now();
+    _quarter = ((now.month - 1) ~/ 3) + 1;
+    _year = now.year;
     _loadDepartments();
   }
 
@@ -35,10 +45,12 @@ class _ReportsHubScreenState extends State<ReportsHubScreen> {
       final deptService = context.read<DepartmentService>();
       final departments =
           await deptService.listDepartments(includeInactive: false);
-      if (context.mounted) {
+      if (mounted) {
         setState(() => _departments = departments);
       }
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('Failed to load departments for reports: $e');
+    }
   }
 
   Future<void> _generateSummaryReport(BuildContext context) async {
@@ -49,6 +61,7 @@ class _ReportsHubScreenState extends State<ReportsHubScreen> {
     try {
       final catalog = context.read<CatalogService>();
       final items = await catalog.listAllItems(pageSize: 500);
+      if (!mounted) return;
       setState(() => _status = 'Building PDF…');
       final pdf = await AssetReportService().buildSummaryReport(items);
       final filename =
@@ -73,6 +86,21 @@ class _ReportsHubScreenState extends State<ReportsHubScreen> {
     }
   }
 
+  Map<String, String> get _departmentNames =>
+      {for (final d in _departments) d.id: d.name};
+
+  /// Category id to name for CSV export. Falls back to raw ids on failure so
+  /// a lookup problem never blocks the export itself.
+  Future<Map<String, String>> _categoryNames(CatalogService catalog) async {
+    try {
+      final categories = await catalog.listCategories();
+      return {for (final c in categories) c.id: c.name};
+    } catch (e) {
+      debugPrint('Failed to load categories for CSV export: $e');
+      return const {};
+    }
+  }
+
   Future<void> _exportToCsv(BuildContext context) async {
     setState(() {
       _isGenerating = true;
@@ -91,10 +119,17 @@ class _ReportsHubScreenState extends State<ReportsHubScreen> {
         return;
       }
 
+      if (!mounted) return;
       setState(() => _status = 'Generating CSV…');
+      final categoryNames = await _categoryNames(catalog);
       final filename =
           'inventory_export_${DateTime.now().millisecondsSinceEpoch}.csv';
-      await CsvExportService.exportItemsToCsv(items, filename);
+      await CsvExportService.exportItemsToCsv(
+        items,
+        filename,
+        categoryNames: categoryNames,
+        departmentNames: _departmentNames,
+      );
 
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -168,6 +203,10 @@ class _ReportsHubScreenState extends State<ReportsHubScreen> {
   }
 
   Future<void> _generateQuarterlyReport(BuildContext context) async {
+    // Capture the selection so a change mid-generation can't mix periods.
+    final quarter = _quarter;
+    final year = _year;
+    final label = 'Q$quarter $year';
     setState(() {
       _isGenerating = true;
       _status = 'Loading all assets…';
@@ -177,23 +216,34 @@ class _ReportsHubScreenState extends State<ReportsHubScreen> {
       final deptService = context.read<DepartmentService>();
 
       final items = await catalog.listAllItems(pageSize: 500);
+      if (!context.mounted) return;
+      if (QuarterlyReportService.itemsAsOfQuarterEnd(items, quarter, year)
+          .isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+              content: Text('No assets recorded up to the end of $label')),
+        );
+        return;
+      }
       setState(() => _status = 'Loading departments & categories…');
       final departments = await deptService.listDepartments();
       final categories = await catalog.listCategories();
 
-      setState(() => _status = 'Building Q1 2026 Report…');
+      if (!mounted) return;
+      setState(() => _status = 'Building $label Report…');
       final pdf = await QuarterlyReportService().buildQuarterlyReport(
         items: items,
         departments: departments,
         categories: categories,
-        quarter: 1,
-        year: 2026,
+        quarter: quarter,
+        year: year,
       );
-      final filename = 'Q1_2026_Asset_Report_${DateTime.now().millisecondsSinceEpoch}.pdf';
+      final filename =
+          'Q${quarter}_${year}_Asset_Report_${DateTime.now().millisecondsSinceEpoch}.pdf';
       await SimplePdfDownload.downloadPdf(pdf, filename);
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Q1 2026 Report downloaded: $filename')),
+        SnackBar(content: Text('$label Report downloaded: $filename')),
       );
     } catch (error) {
       if (!context.mounted) return;
@@ -235,9 +285,15 @@ class _ReportsHubScreenState extends State<ReportsHubScreen> {
         );
       } else {
         setState(() => _status = 'Generating custom CSV…');
+        final categoryNames = await _categoryNames(catalog);
         final filename =
             'custom_report_${DateTime.now().millisecondsSinceEpoch}.csv';
-        await CsvExportService.exportItemsToCsv(list, filename);
+        await CsvExportService.exportItemsToCsv(
+          list,
+          filename,
+          categoryNames: categoryNames,
+          departmentNames: _departmentNames,
+        );
         if (context.mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(content: Text('Custom report exported: $filename')),
@@ -260,6 +316,45 @@ class _ReportsHubScreenState extends State<ReportsHubScreen> {
     }
   }
 
+  /// White-on-ink dropdown used for the quarterly report period.
+  Widget _buildPeriodDropdown({
+    required String label,
+    required int value,
+    required Map<int, String> items,
+    required ValueChanged<int> onChanged,
+  }) {
+    return DropdownButtonFormField<int>(
+      initialValue: value,
+      isExpanded: true,
+      dropdownColor: const Color(0xFF1F1F1F),
+      iconEnabledColor: Colors.white,
+      style: const TextStyle(color: Colors.white, fontSize: 14),
+      decoration: InputDecoration(
+        labelText: label,
+        labelStyle: const TextStyle(color: Color(0xFFB3B3B3)),
+        isDense: true,
+        enabledBorder: const OutlineInputBorder(
+          borderSide: BorderSide(color: Color(0xFF737373)),
+        ),
+        focusedBorder: const OutlineInputBorder(
+          borderSide: BorderSide(color: Colors.white),
+        ),
+        disabledBorder: const OutlineInputBorder(
+          borderSide: BorderSide(color: Color(0xFF404040)),
+        ),
+      ),
+      items: [
+        for (final entry in items.entries)
+          DropdownMenuItem<int>(value: entry.key, child: Text(entry.value)),
+      ],
+      onChanged: _isGenerating
+          ? null
+          : (selected) {
+              if (selected != null) onChanged(selected);
+            },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -274,7 +369,7 @@ class _ReportsHubScreenState extends State<ReportsHubScreen> {
             ),
             const SizedBox(height: 24),
 
-            // Q1 2026 Quarterly Report — featured card (premium ink gradient)
+            // Quarterly Report — featured card (premium ink gradient)
             ReportsOnly(
               child: Card(
                 clipBehavior: Clip.antiAlias,
@@ -303,9 +398,9 @@ class _ReportsHubScreenState extends State<ReportsHubScreen> {
                                 color: Colors.white,
                                 borderRadius: BorderRadius.circular(12),
                               ),
-                              child: const Text(
-                                'Q1 2026',
-                                style: TextStyle(
+                              child: Text(
+                                _quarterLabel,
+                                style: const TextStyle(
                                   color: Color(0xFF0A0A0A),
                                   fontSize: 12,
                                   fontWeight: FontWeight.bold,
@@ -336,6 +431,47 @@ class _ReportsHubScreenState extends State<ReportsHubScreen> {
                           ),
                         ),
                         const SizedBox(height: 16),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: _buildPeriodDropdown(
+                                label: 'Quarter',
+                                value: _quarter,
+                                items: const {
+                                  1: 'Q1 (Jan – Mar)',
+                                  2: 'Q2 (Apr – Jun)',
+                                  3: 'Q3 (Jul – Sep)',
+                                  4: 'Q4 (Oct – Dec)',
+                                },
+                                onChanged: (value) =>
+                                    setState(() => _quarter = value),
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: _buildPeriodDropdown(
+                                label: 'Year',
+                                value: _year,
+                                items: {
+                                  for (var i = 0; i < _yearsBack; i++)
+                                    DateTime.now().year - i:
+                                        '${DateTime.now().year - i}',
+                                },
+                                onChanged: (value) =>
+                                    setState(() => _year = value),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 4),
+                        const Text(
+                          'Includes assets acquired on or before the last day of the quarter.',
+                          style: TextStyle(
+                            color: Color(0xFFB3B3B3),
+                            fontSize: 12,
+                          ),
+                        ),
+                        const SizedBox(height: 16),
                         SizedBox(
                           width: double.infinity,
                           child: FilledButton.icon(
@@ -343,7 +479,7 @@ class _ReportsHubScreenState extends State<ReportsHubScreen> {
                                 ? null
                                 : () => _generateQuarterlyReport(context),
                             icon: const Icon(Icons.picture_as_pdf),
-                            label: const Text('Generate Q1 2026 Report'),
+                            label: Text('Generate $_quarterLabel Report'),
                             style: FilledButton.styleFrom(
                               backgroundColor: Colors.white,
                               foregroundColor: Colors.black,

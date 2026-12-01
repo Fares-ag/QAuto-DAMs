@@ -48,6 +48,19 @@ app.*.map.json
 
 # Firebase Cloud Functions
 functions/node_modules/
+security_tests/node_modules/
 
 # Analysis scratch output
 analyze_*.txt
+
+# Local environment and Firebase tooling output
+.env
+.env.*
+*.local
+.firebase/
+firebase-debug.log
+firebase-debug.*.log
+firestore-debug.log
+ui-debug.log
+database-debug.log
+pubsub-debug.log

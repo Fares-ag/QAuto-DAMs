@@ -2,7 +2,7 @@
   "name": "q-auto-inventory-functions",
   "description": "Admin provisioning and security hooks for Q Auto Inventory",
   "engines": {
-    "node": "20"
+    "node": "24"
   },
   "main": "index.js",
   "scripts": {

@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../models/firestore_models.dart';
 import '../theme/app_theme.dart';
 import '../services/firebase_services.dart';
+import '../services/permission_service.dart';
 import '../utils/date_formatter.dart';
 import 'empty_state.dart';
 import 'styled_action_dialog.dart';
@@ -19,6 +20,42 @@ class IssuesSection extends StatefulWidget {
 }
 
 class _IssuesSectionState extends State<IssuesSection> {
+  late Future<List<Issue>> _issuesFuture;
+
+  /// Managers, finance and admins may resolve any issue; everyone else only
+  /// the ones they reported (this mirrors the security rules).
+  bool _canResolveAny = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _issuesFuture = context.read<IssueService>().getItemIssues(widget.itemId);
+    _loadResolvePermission();
+  }
+
+  Future<void> _loadResolvePermission() async {
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null) return;
+    try {
+      final service = context.read<PermissionService>();
+      final permissions = await service.getUserPermissions(uid);
+      final canResolveAny = service.hasPermission(permissions, 'admin') ||
+          service.hasPermission(permissions, 'manage_items') ||
+          service.hasPermission(permissions, 'finance');
+      if (mounted) setState(() => _canResolveAny = canResolveAny);
+    } catch (e) {
+      debugPrint('Could not load issue permissions: $e');
+    }
+  }
+
+  /// Re-queries so a new or resolved issue shows up immediately.
+  void _reloadIssues() {
+    setState(() {
+      _issuesFuture =
+          context.read<IssueService>().getItemIssues(widget.itemId);
+    });
+  }
+
   Future<void> _showAddIssueDialog() async {
     final titleController = TextEditingController();
     final descriptionController = TextEditingController();
@@ -61,8 +98,7 @@ class _IssuesSectionState extends State<IssuesSection> {
       ],
     );
 
-    if (result == true) {
-      if (!mounted) return;
+    if (result == true && mounted) {
       try {
         final user = FirebaseAuth.instance.currentUser;
         final issueService = context.read<IssueService>();
@@ -80,6 +116,7 @@ class _IssuesSectionState extends State<IssuesSection> {
         );
         await issueService.createIssue(issue);
         if (mounted) {
+          _reloadIssues();
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(content: Text('Issue reported')),
           );
@@ -92,6 +129,8 @@ class _IssuesSectionState extends State<IssuesSection> {
         }
       }
     }
+    titleController.dispose();
+    descriptionController.dispose();
   }
 
   Future<void> _resolveIssue(String issueId) async {
@@ -99,6 +138,7 @@ class _IssuesSectionState extends State<IssuesSection> {
       final issueService = context.read<IssueService>();
       await issueService.resolveIssue(issueId);
       if (mounted) {
+        _reloadIssues();
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Issue resolved')),
         );
@@ -114,13 +154,13 @@ class _IssuesSectionState extends State<IssuesSection> {
 
   @override
   Widget build(BuildContext context) {
-    final issueService = context.read<IssueService>();
+    final currentUid = FirebaseAuth.instance.currentUser?.uid;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         FutureBuilder<List<Issue>>(
-          future: issueService.getItemIssues(widget.itemId),
+          future: _issuesFuture,
           builder: (context, snapshot) {
             if (snapshot.connectionState == ConnectionState.waiting) {
               return const Center(child: CircularProgressIndicator());
@@ -181,7 +221,10 @@ class _IssuesSectionState extends State<IssuesSection> {
                           ),
                         ],
                       ),
-                      trailing: isOpen
+                      trailing: isOpen &&
+                              (_canResolveAny ||
+                                  (currentUid != null &&
+                                      issue.reportedBy == currentUid))
                           ? IconButton(
                               icon: const Icon(Icons.check_circle,
                                   color: successColor),

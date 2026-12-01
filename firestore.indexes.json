@@ -84,26 +84,10 @@
       ]
     },
     {
-      "collectionGroup": "issues",
-      "queryScope": "COLLECTION",
-      "fields": [
-        { "fieldPath": "itemId", "order": "ASCENDING" },
-        { "fieldPath": "status", "order": "ASCENDING" },
-        { "fieldPath": "createdAt", "order": "DESCENDING" }
-      ]
-    },
-    {
       "collectionGroup": "history",
       "queryScope": "COLLECTION",
       "fields": [
         { "fieldPath": "itemId", "order": "ASCENDING" },
-        { "fieldPath": "timestamp", "order": "DESCENDING" }
-      ]
-    },
-    {
-      "collectionGroup": "history",
-      "queryScope": "COLLECTION",
-      "fields": [
         { "fieldPath": "timestamp", "order": "DESCENDING" }
       ]
     },
@@ -145,13 +129,6 @@
       "fields": [
         { "fieldPath": "completed", "order": "ASCENDING" },
         { "fieldPath": "checkedOutAt", "order": "DESCENDING" }
-      ]
-    },
-    {
-      "collectionGroup": "permissionSets",
-      "queryScope": "COLLECTION",
-      "fields": [
-        { "fieldPath": "name", "order": "ASCENDING" }
       ]
     }
   ],

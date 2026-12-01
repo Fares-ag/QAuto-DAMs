@@ -126,6 +126,8 @@ class _AllItemsScreenState extends State<AllItemsScreen> {
       _error = null;
     });
 
+    // Read the service before the first await (no BuildContext across gaps).
+    final catalog = context.read<CatalogService>();
     try {
       // Check network connection first
       final hasConnection = await NetworkUtils.hasInternetConnection();
@@ -133,7 +135,6 @@ class _AllItemsScreenState extends State<AllItemsScreen> {
         throw Exception('No internet connection');
       }
 
-      final catalog = context.read<CatalogService>();
       
       // Load ALL items from database (no limit)
       final allItems = await catalog.listAllItems();
@@ -174,14 +175,14 @@ class _AllItemsScreenState extends State<AllItemsScreen> {
       _sortItems(); // Apply sorting after loading
       _persistFilters();
     } catch (e) {
-      if (!context.mounted) return;
+      if (!mounted) return;
 
       setState(() {
         _isLoading = false;
         _error = e;
       });
 
-      if (context.mounted) {
+      if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(NetworkUtils.getErrorMessage(e)),

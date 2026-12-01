@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../models/firestore_models.dart';
+import '../../models/item_status.dart';
 import '../../services/firebase_services.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/image_upload_widget.dart';
@@ -142,6 +143,7 @@ class _AddItemScreenState extends State<AddItemScreen> {
         await deptService.listDepartments(includeInactive: false);
     final locations = await catalog.listLocations();
 
+    if (!mounted) return;
     setState(() {
       _categories = categories;
       _departments = departments;
@@ -230,10 +232,12 @@ class _AddItemScreenState extends State<AddItemScreen> {
 
     try {
       final catalog = context.read<CatalogService>();
-      final bool reservedAutomatically = _useAutoAssetId;
-      final String assetId = reservedAutomatically
-          ? await catalog.reserveNextAssetId()
-          : _assetIdController.text.trim();
+      // Save the ID the form is showing. The counter is only a fallback for
+      // when the suggestion could not be loaded.
+      var assetId = _assetIdController.text.trim();
+      if (assetId.isEmpty && _useAutoAssetId) {
+        assetId = await catalog.reserveNextAssetId();
+      }
 
       if (assetId.isEmpty) {
         if (mounted) {
@@ -345,8 +349,13 @@ class _AddItemScreenState extends State<AddItemScreen> {
       );
 
       await catalog.createItem(item);
-      if (!reservedAutomatically) {
+      // The item is saved at this point. Keeping the counter in step is
+      // best-effort: a failure here must not be reported as a failed save
+      // (which would invite a duplicate retry).
+      try {
         await catalog.advanceAssetCounterAfterCreate(item.assetId);
+      } catch (e) {
+        debugPrint('Asset counter was not advanced: $e');
       }
 
       if (!mounted) return;
@@ -354,6 +363,15 @@ class _AddItemScreenState extends State<AddItemScreen> {
         const SnackBar(content: Text('Item created successfully')),
       );
       Navigator.of(context).pop(true);
+    } on ItemStateException catch (e) {
+      // Duplicate asset ID: in auto mode, fetch a fresh suggestion.
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('$e Choose a different Asset ID.')),
+      );
+      if (_useAutoAssetId) {
+        await _loadSuggestedAssetId();
+      }
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -659,10 +677,12 @@ class _AddItemScreenState extends State<AddItemScreen> {
                 labelText: 'Status *',
                 border: OutlineInputBorder(),
               ),
-              items: const [
-                DropdownMenuItem(value: 'pending', child: Text('Pending')),
-                DropdownMenuItem(value: 'active', child: Text('Active')),
-                DropdownMenuItem(value: 'inactive', child: Text('Inactive')),
+              items: [
+                for (final status in ItemStatus.creatable)
+                  DropdownMenuItem(
+                    value: status,
+                    child: Text(ItemStatus.label(status)),
+                  ),
               ],
               onChanged: (value) => setState(() => _selectedStatus = value),
             ),

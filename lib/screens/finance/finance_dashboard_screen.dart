@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -47,6 +49,12 @@ class _FinanceDashboardScreenState extends State<FinanceDashboardScreen> {
     // Calculate financial metrics
     double totalPurchaseValue = 0;
     double totalCurrentValue = 0;
+    // Depreciation basis: only assets that have BOTH a purchase price and a
+    // current value, and are not written off. Mixing totals from different
+    // sets of assets makes the figure meaningless.
+    double depreciablePurchaseValue = 0;
+    double depreciableCurrentValue = 0;
+    int depreciableItems = 0;
     int itemsWithCosts = 0;
     int itemsWithoutAssetNumber = 0;
     int itemsNeedingSAPCodes = 0;
@@ -65,6 +73,17 @@ class _FinanceDashboardScreenState extends State<FinanceDashboardScreen> {
           (item.customFields?['currentValue'] as num?)?.toDouble();
       if (currentVal != null && currentVal > 0) {
         totalCurrentValue += currentVal;
+      }
+
+      final price = item.purchasePrice;
+      if (price != null &&
+          price > 0 &&
+          currentVal != null &&
+          currentVal > 0 &&
+          item.isWrittenOff != true) {
+        depreciablePurchaseValue += price;
+        depreciableCurrentValue += currentVal;
+        depreciableItems++;
       }
 
       // Asset number check
@@ -101,9 +120,11 @@ class _FinanceDashboardScreenState extends State<FinanceDashboardScreen> {
       }
     }
 
-    final depreciation = totalPurchaseValue - totalCurrentValue;
-    final depreciationPercent = totalPurchaseValue > 0
-        ? (depreciation / totalPurchaseValue * 100)
+    // Clamp at zero: assets revalued above cost are not negative depreciation.
+    final depreciation = math.max(
+        0.0, depreciablePurchaseValue - depreciableCurrentValue);
+    final depreciationPercent = depreciablePurchaseValue > 0
+        ? (depreciation / depreciablePurchaseValue * 100)
         : 0.0;
 
     return _FinanceData(
@@ -112,6 +133,7 @@ class _FinanceDashboardScreenState extends State<FinanceDashboardScreen> {
       totalCurrentValue: totalCurrentValue,
       depreciation: depreciation,
       depreciationPercent: depreciationPercent,
+      depreciableItems: depreciableItems,
       itemsWithCosts: itemsWithCosts,
       itemsWithoutAssetNumber: itemsWithoutAssetNumber,
       itemsNeedingSAPCodes: itemsNeedingSAPCodes,
@@ -266,7 +288,7 @@ class _FinancialMetricsGrid extends StatelessWidget {
         color: AppTheme.secondary,
       ),
       _StatConfig(
-        label: 'Depreciation',
+        label: 'Depreciation (${data.depreciableItems} valued assets)',
         value: _formatCurrency(data.depreciation),
         icon: Icons.trending_down,
         color: AppTheme.error,
@@ -330,14 +352,7 @@ class _FinancialMetricsGrid extends StatelessWidget {
     );
   }
 
-  String _formatCurrency(double value) {
-    if (value >= 1000000) {
-      return 'QAR ${(value / 1000000).toStringAsFixed(2)}M';
-    } else if (value >= 1000) {
-      return 'QAR ${(value / 1000).toStringAsFixed(1)}K';
-    }
-    return 'QAR ${value.toStringAsFixed(0)}';
-  }
+  String _formatCurrency(double value) => _formatQar(value);
 }
 
 class _FinancialHealthCards extends StatelessWidget {
@@ -586,14 +601,7 @@ class _DepartmentValueListState extends State<_DepartmentValueList> {
     super.dispose();
   }
 
-  String _formatCurrency(double value) {
-    if (value >= 1000000) {
-      return 'QAR ${(value / 1000000).toStringAsFixed(2)}M';
-    } else if (value >= 1000) {
-      return 'QAR ${(value / 1000).toStringAsFixed(1)}K';
-    }
-    return 'QAR ${value.toStringAsFixed(0)}';
-  }
+  String _formatCurrency(double value) => _formatQar(value);
 
   @override
   Widget build(BuildContext context) {
@@ -637,6 +645,18 @@ class _DepartmentValueListState extends State<_DepartmentValueList> {
   }
 }
 
+/// Formats a QAR amount with K/M abbreviations; handles negative values.
+String _formatQar(double value) {
+  final sign = value < 0 ? '-' : '';
+  final abs = value.abs();
+  if (abs >= 1000000) {
+    return '${sign}QAR ${(abs / 1000000).toStringAsFixed(2)}M';
+  } else if (abs >= 1000) {
+    return '${sign}QAR ${(abs / 1000).toStringAsFixed(1)}K';
+  }
+  return '${sign}QAR ${abs.toStringAsFixed(0)}';
+}
+
 class _StatConfig {
   const _StatConfig({
     required this.label,
@@ -658,6 +678,7 @@ class _FinanceData {
     required this.totalCurrentValue,
     required this.depreciation,
     required this.depreciationPercent,
+    required this.depreciableItems,
     required this.itemsWithCosts,
     required this.itemsWithoutAssetNumber,
     required this.itemsNeedingSAPCodes,
@@ -672,6 +693,7 @@ class _FinanceData {
         totalCurrentValue = 0,
         depreciation = 0,
         depreciationPercent = 0,
+        depreciableItems = 0,
         itemsWithCosts = 0,
         itemsWithoutAssetNumber = 0,
         itemsNeedingSAPCodes = 0,
@@ -684,6 +706,9 @@ class _FinanceData {
   final double totalCurrentValue;
   final double depreciation;
   final double depreciationPercent;
+
+  /// Number of assets the depreciation figures are based on.
+  final int depreciableItems;
   final int itemsWithCosts;
   final int itemsWithoutAssetNumber;
   final int itemsNeedingSAPCodes;

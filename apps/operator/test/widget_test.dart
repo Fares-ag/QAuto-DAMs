@@ -20,7 +20,11 @@ void main() {
   testWidgets('LoginScreen validates empty fields on submit', (tester) async {
     await tester.pumpWidget(const MaterialApp(home: LoginScreen()));
 
-    await tester.tap(find.widgetWithText(FilledButton, 'Sign In'));
+    // The form scrolls on short screens, so bring the button into view first.
+    final signInButton = find.widgetWithText(FilledButton, 'Sign In');
+    await tester.ensureVisible(signInButton);
+    await tester.pumpAndSettle();
+    await tester.tap(signInButton);
     await tester.pump();
 
     expect(find.text('Please enter your email'), findsOneWidget);

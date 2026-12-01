@@ -31,7 +31,9 @@ final offlineQueueProvider = ChangeNotifierProvider<OfflineQueueService>((ref) {
 
 final catalogServiceProvider = Provider<CatalogService>((ref) {
   final firestore = ref.watch(firestoreProvider);
-  final queue = ref.watch(offlineQueueProvider);
+  // read, not watch: the queue notifies on every tick while a job is
+  // pending, and rebuilding this provider would re-download the catalog.
+  final queue = ref.read(offlineQueueProvider);
   return CatalogService(firestore, offlineQueue: queue);
 });
 

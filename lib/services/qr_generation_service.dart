@@ -1,4 +1,3 @@
-import 'dart:io';
 import 'dart:ui' as ui;
 import 'dart:convert';
 
@@ -65,25 +64,14 @@ class QrGenerationService {
       // Generate QR code image
       final qrBytes = await generateQrCodeImage(item);
 
-      // Create temporary file
-      final tempDir = await Directory.systemTemp.createTemp('qr_codes');
-      final file = File('${tempDir.path}/qr_${item.id}.png');
-      await file.writeAsBytes(qrBytes);
-
-      // Upload to Firebase Storage
+      // Upload the PNG bytes directly (works on web and mobile).
       final uploadService = ImageUploadService();
-      final qrCodeUrl = await uploadService.uploadItemImage(
-        'qr_codes/${item.id}',
-        file,
+      final qrCodeUrl = await uploadService.uploadBytes(
+        'items/qr_codes/${item.id}/'
+        '${DateTime.now().millisecondsSinceEpoch}.png',
+        qrBytes,
+        contentType: ImageUploadService.pngContentType,
       );
-
-      // Clean up temp file
-      try {
-        await file.delete();
-        await tempDir.delete(recursive: true);
-      } catch (e) {
-        debugPrint('Error cleaning up temp files: $e');
-      }
 
       return qrCodeUrl;
     } catch (e) {

@@ -1,3 +1,4 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -70,14 +71,12 @@ class ItemActionDialogs {
       if (!context.mounted) return;
       try {
         final catalog = context.read<CatalogService>();
-        final currentCustomFields =
-            Map<String, dynamic>.from(item.customFields ?? {});
-        currentCustomFields['shelfLife'] = shelfLifeController.text.trim();
-        if (expiryDate != null) {
-          currentCustomFields['expiryDate'] = expiryDate!.toIso8601String();
-        }
+        // Field paths: only these keys are written, so other customFields
+        // edited since this screen opened are left alone.
         await catalog.updateItem(item.id, {
-          'customFields': currentCustomFields,
+          'customFields.shelfLife': shelfLifeController.text.trim(),
+          if (expiryDate != null)
+            'customFields.expiryDate': expiryDate!.toIso8601String(),
         });
         if (context.mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
@@ -150,16 +149,11 @@ class ItemActionDialogs {
       }
       try {
         final catalog = context.read<CatalogService>();
-        final updatedFields =
-            Map<String, dynamic>.from(item.customFields ?? {});
         final value = controller.text.trim();
-        if (value.isEmpty) {
-          updatedFields.remove('sapFinanceCode');
-        } else {
-          updatedFields['sapFinanceCode'] = value;
-        }
         await catalog.updateItem(item.id, {
-          'customFields': updatedFields,
+          // An empty value really clears the code.
+          'customFields.sapFinanceCode':
+              value.isEmpty ? FieldValue.delete() : value,
         });
         if (context.mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
@@ -238,13 +232,10 @@ class ItemActionDialogs {
       if (!context.mounted) return;
       try {
         final catalog = context.read<CatalogService>();
-        final currentCustomFields =
-            Map<String, dynamic>.from(item.customFields ?? {});
-        currentCustomFields['condition'] =
-            selectedCondition ?? conditionController.text.trim();
-        currentCustomFields['conditionNotes'] = conditionController.text.trim();
         await catalog.updateItem(item.id, {
-          'customFields': currentCustomFields,
+          'customFields.condition':
+              selectedCondition ?? conditionController.text.trim(),
+          'customFields.conditionNotes': conditionController.text.trim(),
         });
         if (context.mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
@@ -340,12 +331,8 @@ class ItemActionDialogs {
       if (!context.mounted) return;
       try {
         final catalog = context.read<CatalogService>();
-        final currentCustomFields =
-            Map<String, dynamic>.from(item.customFields ?? {});
-        currentCustomFields['warrantyProvider'] =
-            providerController.text.trim();
         final updates = <String, dynamic>{
-          'customFields': currentCustomFields,
+          'customFields.warrantyProvider': providerController.text.trim(),
         };
         if (warrantyExpiry != null) {
           updates['warrantyExpiry'] = warrantyExpiry;
@@ -444,17 +431,12 @@ class ItemActionDialogs {
       if (!context.mounted) return;
       try {
         final catalog = context.read<CatalogService>();
-        final currentCustomFields =
-            Map<String, dynamic>.from(item.customFields ?? {});
-        currentCustomFields['lastMaintenance'] =
-            DateTime.now().toIso8601String();
-        currentCustomFields['maintenanceNotes'] = notesController.text.trim();
-        if (nextMaintenance != null) {
-          currentCustomFields['nextMaintenance'] =
-              nextMaintenance!.toIso8601String();
-        }
         final updates = <String, dynamic>{
-          'customFields': currentCustomFields,
+          'customFields.lastMaintenance': DateTime.now().toIso8601String(),
+          'customFields.maintenanceNotes': notesController.text.trim(),
+          if (nextMaintenance != null)
+            'customFields.nextMaintenance':
+                nextMaintenance!.toIso8601String(),
         };
         if (nextMaintenance != null) {
           updates['lastServicedAt'] = DateTime.now();
@@ -496,6 +478,7 @@ class ItemActionDialogs {
           children: [
             TextField(
               controller: titleController,
+              onChanged: (_) => setState(() {}),
               decoration: StyledActionDialog.fieldDecoration(
                 labelText: 'Reminder Title *',
               ),
@@ -552,18 +535,17 @@ class ItemActionDialogs {
       if (!context.mounted) return;
       try {
         final catalog = context.read<CatalogService>();
-        final currentCustomFields =
-            Map<String, dynamic>.from(item.customFields ?? {});
-        final reminders = (currentCustomFields['reminders'] as List?) ?? [];
-        reminders.add({
-          'title': titleController.text.trim(),
-          'date': reminderDate?.toIso8601String(),
-          'notes': notesController.text.trim(),
-          'createdAt': DateTime.now().toIso8601String(),
-        });
-        currentCustomFields['reminders'] = reminders;
+        // arrayUnion appends server-side, so reminders added by someone
+        // else (or earlier on this screen) are never overwritten.
         await catalog.updateItem(item.id, {
-          'customFields': currentCustomFields,
+          'customFields.reminders': FieldValue.arrayUnion([
+            {
+              'title': titleController.text.trim(),
+              'date': reminderDate?.toIso8601String(),
+              'notes': notesController.text.trim(),
+              'createdAt': DateTime.now().toIso8601String(),
+            }
+          ]),
         });
         if (context.mounted) {
           ScaffoldMessenger.of(context).showSnackBar(

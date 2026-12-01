@@ -66,7 +66,7 @@ class AppTheme {
   static const Color lightBorderStrong = Color(0xFFC7C7CC); // dividers
   // Softer label ink (Apple system label) — less “heavy black” on white.
   static const Color lightText = Color(0xFF1C1C1E);
-  static const Color lightTextSecondary = Color(0xFF8E8E93);
+  static const Color lightTextSecondary = Color(0xFF6B6B70);
   static const Color lightTextTertiary = Color(0xFFAEAEB2);
   static const Color lightTextQuaternary = Color(0xFFC7C7CC);
 
@@ -852,12 +852,15 @@ class AppTheme {
   static Color statusColor(String? status) {
     switch (status?.toLowerCase()) {
       case 'available':
+      case 'active':
         return statusAvailable;
       case 'assigned':
         return statusAssigned;
       case 'maintenance':
         return statusMaintenance;
       case 'retired':
+      case 'inactive':
+      case 'rejected':
         return statusRetired;
       case 'pending':
         return statusPending;
@@ -869,12 +872,15 @@ class AppTheme {
   static Color statusBgColor(String? status) {
     switch (status?.toLowerCase()) {
       case 'available':
+      case 'active':
         return statusAvailableBg;
       case 'assigned':
         return statusAssignedBg;
       case 'maintenance':
         return statusMaintenanceBg;
       case 'retired':
+      case 'inactive':
+      case 'rejected':
         return statusRetiredBg;
       case 'pending':
         return statusPendingBg;

@@ -96,6 +96,8 @@ class _BulkAssignScreenState extends State<BulkAssignScreen> {
     try {
       final catalog = context.read<CatalogService>();
       int successCount = 0;
+      int failureCount = 0;
+      Object? firstError;
 
       for (final itemId in _selectedItemIds) {
         try {
@@ -109,17 +111,24 @@ class _BulkAssignScreenState extends State<BulkAssignScreen> {
           await catalog.updateItem(itemId, updates);
           successCount++;
         } catch (e) {
-          // Continue with other items
+          // Keep going, but remember that this one failed.
+          failureCount++;
+          firstError ??= e;
         }
       }
 
       if (mounted) {
+        final message = failureCount == 0
+            ? 'Assigned $successCount item(s)'
+            : 'Assigned $successCount item(s); $failureCount failed'
+                '${firstError != null ? ' ($firstError)' : ''}';
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Successfully assigned $successCount item(s)'),
-          ),
+          SnackBar(content: Text(message)),
         );
-        Navigator.of(context).pop(true);
+        // Stay on the screen when nothing was saved so the user can retry.
+        if (successCount > 0) {
+          Navigator.of(context).pop(true);
+        }
       }
     } catch (e) {
       if (mounted) {

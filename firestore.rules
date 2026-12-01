@@ -25,13 +25,19 @@ service cloud.firestore {
       return exists(staffDocPath()) ? get(staffDocPath()).data : null;
     }
 
+    // An account is usable only when an admin has provisioned it: it must
+    // have a users/{uid} or staff/{uid} profile (or the server-issued admin
+    // claim). A bare Firebase Auth account with no profile gets nothing.
     function isAccountActive() {
       let u = userData();
-      return u == null
-        || (
+      let s = staffData();
+      return (u != null || s != null
+          || request.auth.token.get('admin', false) == true)
+        && (u == null || (
           (!('isDisabled' in u) || u.isDisabled == false)
           && (!('isActive' in u) || u.isActive == true)
-        );
+        ))
+        && (s == null || !('isActive' in s) || s.isActive == true);
     }
 
     function userPerms() {
@@ -50,7 +56,7 @@ service cloud.firestore {
       return isSignedIn()
         && isAccountActive()
         && (
-          request.auth.token.admin == true
+          request.auth.token.get('admin', false) == true
           || userPerms().hasAny([perm, 'admin', '*'])
           || staffPerms().hasAny([perm, 'admin', '*'])
         );
@@ -120,7 +126,16 @@ service cloud.firestore {
 
     match /staff/{staffId} {
       allow read: if isSignedIn() && isAccountActive();
-      allow create, update, delete: if canManageStaff() || isAdmin();
+      // staff/{uid}.permissions is honoured by hasPerm(), so only admins may
+      // set it; staff managers can edit everything else.
+      allow create: if isAdmin()
+        || (canManageStaff()
+          && !request.resource.data.keys().hasAny(['permissions']));
+      allow update: if isAdmin()
+        || (canManageStaff()
+          && !request.resource.data.diff(resource.data).affectedKeys()
+              .hasAny(['permissions']));
+      allow delete: if canManageStaff() || isAdmin();
     }
 
     match /locations/{locationId} {
@@ -143,7 +158,8 @@ service cloud.firestore {
 
     match /assetCounter/{counterId} {
       allow read: if isSignedIn() && isAccountActive();
-      allow create, update: if canManageItems() || isAdmin();
+      // Anyone who may create items must be able to reserve an asset ID.
+      allow create, update: if canManageItems() || canEditFinance() || isAdmin();
       allow delete: if isAdmin();
     }
 
@@ -151,8 +167,11 @@ service cloud.firestore {
 
     match /history/{entryId} {
       allow read: if isSignedIn() && isAccountActive();
+      // The actor is always the caller, so entries cannot be logged in
+      // someone else's name.
       allow create: if isSignedIn() && isAccountActive()
-        && (canManageItems() || canEditFinance() || isAdmin());
+        && (canManageItems() || canEditFinance() || isAdmin())
+        && request.resource.data.actorId == request.auth.uid;
       allow update, delete: if isAdmin();
     }
 
@@ -161,19 +180,29 @@ service cloud.firestore {
       allow create: if isSignedIn()
         && isAccountActive()
         && request.resource.data.authorId == request.auth.uid;
-      allow update, delete: if isSignedIn()
+      allow update: if isSignedIn()
+        && isAccountActive()
+        && (isAdmin()
+          || (resource.data.authorId == request.auth.uid
+            && request.resource.data.authorId == resource.data.authorId));
+      allow delete: if isSignedIn()
         && isAccountActive()
         && (resource.data.authorId == request.auth.uid || isAdmin());
     }
 
     match /issues/{issueId} {
       allow read: if isSignedIn() && isAccountActive();
-      allow create: if isSignedIn() && isAccountActive();
+      allow create: if isSignedIn() && isAccountActive()
+        && request.resource.data.reportedBy == request.auth.uid;
+      // Managers, finance and admins can edit any issue. The reporter can
+      // only resolve/reopen their own.
       allow update: if isSignedIn()
         && isAccountActive()
-        && (canManageItems() || isAdmin()
-          || request.resource.data.diff(resource.data).affectedKeys()
-              .hasOnly(['status', 'updatedAt', 'resolvedAt', 'resolvedBy']));
+        && (canManageItems() || canEditFinance() || isAdmin()
+          || (resource.data.get('reportedBy', '') == request.auth.uid
+            && request.resource.data.diff(resource.data).affectedKeys()
+                .hasOnly(['status', 'updatedAt', 'resolvedAt', 'resolvedBy',
+                          'closedAt'])));
       allow delete: if isAdmin();
     }
 

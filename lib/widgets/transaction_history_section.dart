@@ -1,9 +1,7 @@
-import 'dart:io';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:path_provider/path_provider.dart';
 
 import '../models/firestore_models.dart';
 import '../services/firebase_services.dart';
@@ -24,6 +22,23 @@ class TransactionHistorySection extends StatefulWidget {
 }
 
 class _TransactionHistorySectionState extends State<TransactionHistorySection> {
+  late Future<List<HistoryEntry>> _historyFuture;
+
+  @override
+  void initState() {
+    super.initState();
+    _historyFuture =
+        context.read<HistoryService>().getItemHistory(widget.itemId);
+  }
+
+  /// Re-queries the history so a new check-in/out shows up immediately.
+  void _reloadHistory() {
+    setState(() {
+      _historyFuture =
+          context.read<HistoryService>().getItemHistory(widget.itemId);
+    });
+  }
+
   Future<void> _checkIn() async {
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) {
@@ -98,13 +113,13 @@ class _TransactionHistorySectionState extends State<TransactionHistorySection> {
         if (signatureBytes != null) {
           // Upload signature to Firebase Storage
           final uploadService = ImageUploadService();
-          // Create a temporary file for signature
-          final tempDir = await getTemporaryDirectory();
-          final file = File('${tempDir.path}/signature_${DateTime.now().millisecondsSinceEpoch}.png');
-          await file.writeAsBytes(signatureBytes!);
-          // Upload and capture the signature URL
+          // Upload the PNG bytes directly (works on web and mobile).
           final signaturePath = 'signatures/${widget.itemId}/signature_${DateTime.now().millisecondsSinceEpoch}.png';
-          signatureUrl = await uploadService.uploadFile(signaturePath, file);
+          signatureUrl = await uploadService.uploadBytes(
+            signaturePath,
+            signatureBytes!,
+            contentType: ImageUploadService.pngContentType,
+          );
         }
 
         if (!mounted) return;
@@ -120,6 +135,7 @@ class _TransactionHistorySectionState extends State<TransactionHistorySection> {
         if (online) {
           await job();
           if (mounted) {
+            _reloadHistory();
             ScaffoldMessenger.of(context).showSnackBar(
               const SnackBar(content: Text('Item checked in')),
             );
@@ -222,13 +238,13 @@ class _TransactionHistorySectionState extends State<TransactionHistorySection> {
         if (signatureBytes != null) {
           // Upload signature to Firebase Storage
           final uploadService = ImageUploadService();
-          // Create a temporary file for signature
-          final tempDir = await getTemporaryDirectory();
-          final file = File('${tempDir.path}/signature_${DateTime.now().millisecondsSinceEpoch}.png');
-          await file.writeAsBytes(signatureBytes!);
-          // Upload and capture the signature URL
+          // Upload the PNG bytes directly (works on web and mobile).
           final signaturePath = 'signatures/${widget.itemId}/signature_${DateTime.now().millisecondsSinceEpoch}.png';
-          signatureUrl = await uploadService.uploadFile(signaturePath, file);
+          signatureUrl = await uploadService.uploadBytes(
+            signaturePath,
+            signatureBytes!,
+            contentType: ImageUploadService.pngContentType,
+          );
         }
 
         if (!mounted) return;
@@ -244,6 +260,7 @@ class _TransactionHistorySectionState extends State<TransactionHistorySection> {
         if (online) {
           await job();
           if (mounted) {
+            _reloadHistory();
             ScaffoldMessenger.of(context).showSnackBar(
               const SnackBar(content: Text('Item checked out')),
             );
@@ -274,8 +291,6 @@ class _TransactionHistorySectionState extends State<TransactionHistorySection> {
 
   @override
   Widget build(BuildContext context) {
-    final historyService = context.read<HistoryService>();
-    
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -300,7 +315,7 @@ class _TransactionHistorySectionState extends State<TransactionHistorySection> {
         ),
         const SizedBox(height: 16),
         FutureBuilder<List<HistoryEntry>>(
-          future: historyService.getItemHistory(widget.itemId),
+          future: _historyFuture,
           builder: (context, snapshot) {
             if (snapshot.connectionState == ConnectionState.waiting) {
               return const Center(child: CircularProgressIndicator());

@@ -1,9 +1,8 @@
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:qr_flutter/qr_flutter.dart';
-import 'package:share_plus/share_plus.dart';
-import 'package:path_provider/path_provider.dart';
-import 'dart:io';
+
+import 'file_download.dart';
 
 class QrDownloadService {
   static Future<void> downloadQrCode(String data, String assetId) async {
@@ -28,13 +27,13 @@ class QrDownloadService {
       final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
       final pngBytes = byteData!.buffer.asUint8List();
 
-      final tempDir = await getTemporaryDirectory();
-      final file = File('${tempDir.path}/qr_$assetId.png');
-      await file.writeAsBytes(pngBytes);
-
-      await Share.shareXFiles(
-        [XFile(file.path)],
-        text: 'QR Code for $assetId',
+      // Browser download on web, share sheet on mobile/desktop.
+      final safeName = assetId.replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_');
+      await FileDownload.saveBytes(
+        pngBytes,
+        'qr_$safeName.png',
+        mimeType: 'image/png',
+        shareText: 'QR Code for $assetId',
       );
     } catch (e) {
       throw Exception('Failed to generate QR code image: $e');

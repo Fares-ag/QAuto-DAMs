@@ -42,6 +42,19 @@ class _ItemDetailScreenState extends ConsumerState<ItemDetailScreen> {
     _item = widget.item;
   }
 
+  /// Opens the financial form (price, current value, SAP codes). Admins used
+  /// to be sent to the general edit form, which has none of those fields.
+  Future<void> _handleFinancialEdit(BuildContext context) async {
+    final result = await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => FinanceEditItemScreen(item: _item),
+      ),
+    );
+    if (result == true && mounted) {
+      await _reloadItemFromServer();
+    }
+  }
+
   Future<void> _reloadItemFromServer() async {
     try {
       final catalog = context.read<CatalogService>();
@@ -204,7 +217,7 @@ class _ItemDetailScreenState extends ConsumerState<ItemDetailScreen> {
                 const SizedBox(height: 12),
                 if (canEditFinancial)
                   FilledButton.icon(
-                    onPressed: () => _handleEdit(context),
+                    onPressed: () => _handleFinancialEdit(context),
                     icon: const Icon(Icons.edit_rounded),
                     label: const Text('Edit Financial Information'),
                   ),
@@ -315,8 +328,11 @@ class _ItemDetailScreenState extends ConsumerState<ItemDetailScreen> {
                     style: theme.textTheme.titleMedium),
                 const SizedBox(height: 12),
                 FilledButton.icon(
-                  onPressed: () =>
-                      ItemActionDialogs.showEditShelfLifeDialog(context, _item),
+                  onPressed: () async {
+                    await ItemActionDialogs.showEditShelfLifeDialog(context, _item);
+                    if (!mounted) return;
+                    await _reloadItemFromServer();
+                  },
                   icon: const Icon(Icons.edit),
                   label: const Text('Edit Shelf Life'),
                 ),
@@ -336,8 +352,11 @@ class _ItemDetailScreenState extends ConsumerState<ItemDetailScreen> {
                 ]),
                 const SizedBox(height: 12),
                 FilledButton.icon(
-                  onPressed: () =>
-                      ItemActionDialogs.showEditConditionDialog(context, _item),
+                  onPressed: () async {
+                    await ItemActionDialogs.showEditConditionDialog(context, _item);
+                    if (!mounted) return;
+                    await _reloadItemFromServer();
+                  },
                   icon: const Icon(Icons.edit),
                   label: const Text('Edit Condition'),
                 ),
@@ -367,8 +386,11 @@ class _ItemDetailScreenState extends ConsumerState<ItemDetailScreen> {
                 ]),
                 const SizedBox(height: 12),
                 FilledButton.icon(
-                  onPressed: () =>
-                      ItemActionDialogs.showWarrantyDialog(context, _item),
+                  onPressed: () async {
+                    await ItemActionDialogs.showWarrantyDialog(context, _item);
+                    if (!mounted) return;
+                    await _reloadItemFromServer();
+                  },
                   icon: const Icon(Icons.edit_calendar),
                   label: const Text('Set/Update Warranty'),
                 ),
@@ -439,8 +461,11 @@ class _ItemDetailScreenState extends ConsumerState<ItemDetailScreen> {
                 ]),
                 const SizedBox(height: 12),
                 FilledButton.icon(
-                  onPressed: () =>
-                      ItemActionDialogs.showMaintenanceDialog(context, _item),
+                  onPressed: () async {
+                    await ItemActionDialogs.showMaintenanceDialog(context, _item);
+                    if (!mounted) return;
+                    await _reloadItemFromServer();
+                  },
                   icon: const Icon(Icons.build),
                   label: const Text('Schedule Maintenance'),
                 ),
@@ -460,7 +485,10 @@ class _ItemDetailScreenState extends ConsumerState<ItemDetailScreen> {
           _SectionCard(
             title: 'Reminders',
             subtitle: 'Scheduled reminders for this item',
-            child: _RemindersSection(invItem: _item),
+            child: _RemindersSection(
+              invItem: _item,
+              onChanged: _reloadItemFromServer,
+            ),
           ),
           _SectionCard(
             title: 'Issues',
@@ -734,9 +762,12 @@ class _QrCodeSectionState extends State<_QrCodeSection> {
 }
 
 class _RemindersSection extends StatelessWidget {
-  const _RemindersSection({required this.invItem});
+  const _RemindersSection({required this.invItem, required this.onChanged});
 
   final InventoryItem invItem;
+
+  /// Called after a reminder is added so the parent can reload the item.
+  final Future<void> Function() onChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -771,8 +802,10 @@ class _RemindersSection extends StatelessWidget {
           }),
         const SizedBox(height: 12),
         OutlinedButton.icon(
-          onPressed: () =>
-              ItemActionDialogs.showAddReminderDialog(context, invItem),
+          onPressed: () async {
+            await ItemActionDialogs.showAddReminderDialog(context, invItem);
+            await onChanged();
+          },
           icon: const Icon(Icons.add_alert_outlined),
           label: const Text('Add Reminder'),
         ),

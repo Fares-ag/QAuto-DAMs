@@ -1,16 +1,119 @@
-# q_auto_inventory
+# Q-Auto Inventory (QAuto DAMs)
 
-A new Flutter project.
+Asset and inventory management for Q-Auto: QR-labelled assets, check-in/out
+with signatures, approvals, finance fields, and reports. Built with Flutter and
+Firebase (Auth, Firestore, Storage, Cloud Functions).
 
-## Getting Started
+## Layout
 
-This project is a starting point for a Flutter application.
+| Path | What it is |
+| --- | --- |
+| `lib/` | All shared code: models, services, screens, widgets |
+| `apps/operator` | Operator portal (web and Android) |
+| `apps/finance` | Finance portal (web only) |
+| `apps/super_admin` | Admin portal (web only) |
+| `functions/` | Cloud Functions: `createAppUser`, `setUserRole`, `setUserDisabled` |
+| `firestore.rules`, `storage.rules`, `firestore.indexes.json` | Backend access rules and indexes |
 
-A few resources to get you started if this is your first Flutter project:
+The three apps are thin entry points in one Dart workspace. Each one only lets
+in accounts with the right role (see `lib/widgets/portal_access_gate.dart`).
 
-- [Lab: Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Cookbook: Useful Flutter samples](https://docs.flutter.dev/cookbook)
+## Requirements
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+- Flutter 3.50 or newer (the Android build needs Gradle 9.5 / AGP 9.3, which
+  that version provides)
+- Node 24 and the Firebase CLI, for Cloud Functions and deploys (Cloud
+  Functions no longer accepts Node 20 deploys)
+
+## Run
+
+```sh
+flutter pub get                      # once, from the repo root
+
+cd apps/operator    && flutter run -d chrome
+cd apps/finance     && flutter run -d chrome
+cd apps/super_admin && flutter run -d chrome
+
+# Operator on Android
+cd apps/operator && flutter run -d <device-id>
+```
+
+## Test
+
+```sh
+flutter analyze --no-fatal-infos     # from the repo root
+flutter test                         # shared code
+cd apps/operator && flutter test     # per app (includes a routing test)
+```
+
+### Security rules and Cloud Functions
+
+`security_tests/` runs 90 checks against the Firebase emulators (project
+`demo-qa`, so nothing touches production): who can read and write each
+collection, Storage uploads, and the `createAppUser`, `setUserRole` and
+`setUserDisabled` functions. Needs Java 21 for the emulators.
+
+```sh
+cd functions && npm install && cd ..
+cd security_tests && npm install && npm test
+```
+
+The run fails on any unexpected allow or deny. Open gaps that need a product
+decision are listed in `KNOWN` at the top of
+`security_tests/rules_and_functions.test.mjs` and are reported, not failed.
+Run this before every rules or functions deploy.
+
+## Build
+
+```sh
+cd apps/<app> && flutter build web --release --dart-define=RECAPTCHA_SITE_KEY=<key>
+cd apps/operator && flutter build apk --release
+```
+
+`RECAPTCHA_SITE_KEY` turns on App Check for web. Without it the app runs with
+App Check off.
+
+Before a store release, the Android app still needs its own `applicationId`
+(it is `com.example.q_auto_inventory` today), a matching Firebase Android app
+and `google-services.json`, and a release signing config.
+
+## Deploy the backend
+
+Deploy in this order (the account you are logged in with needs Editor or
+Owner on the project):
+
+```sh
+cd security_tests && npm test && cd ..        # must pass
+cd functions && npm install && cd ..
+firebase deploy --only functions --project qauto-dam
+firebase deploy --only firestore:indexes --project qauto-dam
+firebase deploy --only firestore:rules,storage --project qauto-dam
+```
+
+- Functions go first: user management in the app (changing a role,
+  disabling an account) calls `setUserRole` and `setUserDisabled`.
+- Before the first deploy of these rules, check that everyone who uses the
+  app has a `users/{uid}` profile (created from the Admin portal). Accounts
+  without one are refused by the rules and by the apps.
+- Ship new app builds alongside the rules: older builds write history and
+  issues in a shape the new rules refuse.
+
+## Firebase console settings
+
+- **Authentication → Settings → User actions:** turn off "Enable create
+  (sign-up)". Accounts are created by admins from the Admin portal. The rules
+  already refuse accounts that have no profile, and this closes the door
+  fully.
+- **App Check:** register a reCAPTCHA v3 key for the web apps and pass it as
+  `RECAPTCHA_SITE_KEY` at build time before enabling enforcement.
+
+## How access works
+
+- A signed-in account is only usable when an admin has provisioned it: it must
+  have a `users/{uid}` profile (or a `staff/{uid}` record). A bare Firebase
+  Auth account can read nothing.
+- Security rules read the `permissions` array on the profile. A role is a
+  permission set (`permissionSets/{id}`); `setUserRole` copies its permissions
+  onto the profile and sets or clears the `admin` claim.
+- Disabling a user disables the Firebase Auth account, revokes its sessions,
+  and flags the profile.

@@ -1,0 +1,13 @@
+{
+  "name": "q-auto-inventory-security-tests",
+  "private": true,
+  "description": "Firestore/Storage rules and Cloud Functions checks, run on the Firebase emulators",
+  "scripts": {
+    "test": "firebase emulators:exec --only auth,firestore,storage,functions --project demo-qa \"node rules_and_functions.test.mjs && node user_admin.test.mjs\""
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^6.0.0",
+    "firebase": "^13.4.0",
+    "firebase-admin": "^14.5.1"
+  }
+}

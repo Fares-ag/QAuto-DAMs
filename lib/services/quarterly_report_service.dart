@@ -75,7 +75,10 @@ class QuarterlyReportService {
     }
     final catMap = {for (final c in categories) c.id: c.name};
 
-    final stats = _computeStats(items, deptMap, catMap);
+    // Report the register as it stood at the end of the selected quarter.
+    final reportItems = itemsAsOfQuarterEnd(items, quarter, year);
+
+    final stats = _computeStats(reportItems, deptMap, catMap);
 
     doc.addPage(_buildCoverPage(
       companyName: companyName,
@@ -83,7 +86,7 @@ class QuarterlyReportService {
       year: year,
       dateRange: dateRange,
       generatedDate: generatedDate,
-      totalAssets: items.length,
+      totalAssets: reportItems.length,
     ));
 
     doc.addPage(_buildExecutiveSummaryPage(
@@ -104,7 +107,7 @@ class QuarterlyReportService {
 
     _addDetailPages(
       doc: doc,
-      items: items,
+      items: reportItems,
       deptMap: deptMap,
       companyName: companyName,
       quarter: quarter,
@@ -119,6 +122,24 @@ class QuarterlyReportService {
     ));
 
     return doc.save();
+  }
+
+  /// Items acquired on or before the last day of [quarter] in [year]
+  /// (calendar quarters, device-local time).
+  ///
+  /// Uses the purchase date, falling back to the record's creation date.
+  /// Items with neither date are kept, since they cannot be placed in time.
+  static List<InventoryItem> itemsAsOfQuarterEnd(
+    List<InventoryItem> items,
+    int quarter,
+    int year,
+  ) {
+    // DateTime normalises month 13 to January of the following year.
+    final nextQuarterStart = DateTime(year, quarter * 3 + 1, 1);
+    return items.where((item) {
+      final acquired = item.purchaseDate ?? item.createdAt;
+      return acquired == null || acquired.toLocal().isBefore(nextQuarterStart);
+    }).toList();
   }
 
   // ──────────────────────────────────────────────
@@ -588,7 +609,9 @@ class QuarterlyReportService {
       final item = e.value;
       final deptRaw = deptMap[item.departmentId] ?? item.departmentId;
       final deptDisplay = (deptRaw.toString().trim().isEmpty) ? '-' : deptRaw;
-      final sapId = _generateSapId(item.assetId, e.key);
+      // Real SAP asset number entered by finance; never a derived value.
+      final sapNumber = (item.assetNumber ?? '').trim();
+      final sapId = sapNumber.isEmpty ? '-' : _sanitize(sapNumber);
       return [
         _sanitize(item.assetId),
         sapId,
@@ -1593,13 +1616,6 @@ class QuarterlyReportService {
     }
     final out = sb.toString().trim();
     return out.isEmpty ? '-' : out;
-  }
-
-  static String _generateSapId(String assetId, int index) {
-    final digits = assetId.replaceAll(RegExp(r'[^0-9]'), '');
-    final seed = digits.isNotEmpty ? int.tryParse(digits) ?? index : index;
-    final sapNum = 30000000 + seed;
-    return sapNum.toString();
   }
 
   static String _truncate(String s, int maxLen) {

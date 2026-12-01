@@ -565,6 +565,10 @@ class _KeyMetricsGrid extends StatelessWidget {
   }
 }
 
+/// yyyy-MM-dd key, matching the keys built for the daily activity map.
+String _dayKey(DateTime date) =>
+    '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
+
 class _ActivityTrendsChart extends StatelessWidget {
   const _ActivityTrendsChart({required this.dailyActivity});
 
@@ -581,10 +585,14 @@ class _ActivityTrendsChart extends StatelessWidget {
       );
     }
 
-    final sortedDates = dailyActivity.keys.toList()..sort();
-    final last30Days = sortedDates.length > 30
-        ? sortedDates.sublist(sortedDates.length - 30)
-        : sortedDates;
+    // The 30 calendar days ending today (local time), oldest first. Days
+    // with no activity plot as zero, instead of the chart showing whichever
+    // 30 days happened to have activity.
+    final today = DateTime.now();
+    final last30Days = <String>[
+      for (int offset = 29; offset >= 0; offset--)
+        _dayKey(DateTime(today.year, today.month, today.day - offset)),
+    ];
 
     final values = <double>[];
     final spots = <FlSpot>[];

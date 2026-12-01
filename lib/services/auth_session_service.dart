@@ -1,6 +1,7 @@
 ﻿import 'package:firebase_auth/firebase_auth.dart';
 
 import 'cache_service.dart';
+import 'offline_queue_service.dart';
 import 'permission_service.dart';
 
 Future<void> signOutAndClearSession({
@@ -8,6 +9,9 @@ Future<void> signOutAndClearSession({
   PermissionService? permissionService,
 }) async {
   permissionService?.clearSessionCache();
+  // Queued writes belong to the user who made them: never replay them under
+  // whoever signs in next.
+  OfflineQueueService.clearAll();
   await CacheService.instance.clear();
   await (auth ?? FirebaseAuth.instance).signOut();
 }

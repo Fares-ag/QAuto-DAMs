@@ -1,76 +1,112 @@
 import 'dart:convert';
-import 'package:path_provider/path_provider.dart';
-import 'package:share_plus/share_plus.dart';
-import 'dart:io';
+import 'dart:typed_data';
 
 import '../models/firestore_models.dart';
+import 'file_download.dart';
 
 class CsvExportService {
-  static Future<void> exportItemsToCsv(List<InventoryItem> items, String filename) async {
+  /// UTF-8 byte order mark. Without it Excel reads the file as ANSI and
+  /// garbles Arabic (and any other non-Latin) text.
+  static const String _utf8Bom = '﻿';
+
+  static const List<String> _headers = [
+    'Asset ID',
+    'Name',
+    'Category',
+    'Department',
+    'Status',
+    'Quantity',
+    'Description',
+    'Location',
+    'Assigned To',
+    'Purchase Date',
+    'Warranty Expiry',
+    'Last Serviced',
+    'Tags',
+  ];
+
+  /// Exports [items] as a CSV file: a browser download on web, the share
+  /// sheet elsewhere.
+  ///
+  /// [categoryNames] and [departmentNames] map document IDs to display names;
+  /// IDs with no entry are written as-is.
+  static Future<void> exportItemsToCsv(
+    List<InventoryItem> items,
+    String filename, {
+    Map<String, String> categoryNames = const {},
+    Map<String, String> departmentNames = const {},
+  }) async {
     if (items.isEmpty) {
       throw Exception('No items to export');
     }
 
-    // CSV Header
-    final headers = [
-      'Asset ID',
-      'Name',
-      'Category',
-      'Department',
-      'Status',
-      'Quantity',
-      'Description',
-      'Location',
-      'Assigned To',
-      'Purchase Date',
-      'Warranty Expiry',
-      'Last Serviced',
-      'Tags',
-    ];
+    final csvContent = buildCsv(
+      items,
+      categoryNames: categoryNames,
+      departmentNames: departmentNames,
+    );
+    final bytes = Uint8List.fromList(utf8.encode(csvContent));
 
-    // Build CSV rows
-    final rows = <String>[];
-    rows.add(headers.join(','));
+    await FileDownload.saveBytes(
+      bytes,
+      filename,
+      mimeType: 'text/csv',
+      shareText: 'Inventory Export',
+    );
+  }
+
+  /// Builds the CSV text (BOM + CRLF-separated rows) for [items].
+  static String buildCsv(
+    List<InventoryItem> items, {
+    Map<String, String> categoryNames = const {},
+    Map<String, String> departmentNames = const {},
+  }) {
+    final rows = <String>[_headers.map(escapeCsvField).join(',')];
 
     for (final item in items) {
       final row = [
-        _escapeCsvField(item.assetId),
-        _escapeCsvField(item.name),
-        _escapeCsvField(item.categoryId),
-        _escapeCsvField(item.departmentId),
-        _escapeCsvField(item.status ?? ''),
+        item.assetId,
+        item.name,
+        categoryNames[item.categoryId] ?? item.categoryId,
+        departmentNames[item.departmentId] ?? item.departmentId,
+        item.status ?? '',
         item.quantity?.toString() ?? '',
-        _escapeCsvField(item.description ?? ''),
-        _escapeCsvField(item.locationId ?? ''),
-        _escapeCsvField(item.assignedTo ?? ''),
+        item.description ?? '',
+        item.locationId ?? '',
+        item.assignedTo ?? '',
         item.purchaseDate?.toIso8601String() ?? '',
         item.warrantyExpiry?.toIso8601String() ?? '',
         item.lastServicedAt?.toIso8601String() ?? '',
         item.tags.join(';'),
       ];
-      rows.add(row.join(','));
+      rows.add(row.map(escapeCsvField).join(','));
     }
 
-    final csvContent = rows.join('\n');
-    final bytes = utf8.encode(csvContent);
-
-    // Save to temporary file
-    final tempDir = await getTemporaryDirectory();
-    final file = File('${tempDir.path}/$filename');
-    await file.writeAsBytes(bytes);
-
-    // Share the file
-    await Share.shareXFiles(
-      [XFile(file.path)],
-      text: 'Inventory Export',
-    );
+    return '$_utf8Bom${rows.join('\r\n')}\r\n';
   }
 
-  static String _escapeCsvField(String field) {
-    if (field.contains(',') || field.contains('"') || field.contains('\n')) {
-      return '"${field.replaceAll('"', '""')}"';
+  /// Makes [field] safe as one CSV cell.
+  ///
+  /// Text starting with `=`, `+`, `-`, `@`, tab or carriage return would be
+  /// run as a formula by Excel/Sheets (CSV injection), so it gets a leading
+  /// apostrophe (plain numbers are exempt). Fields containing a comma, quote
+  /// or line break are quoted.
+  static String escapeCsvField(String field) {
+    var value = field;
+    // Plain numbers such as "-5" are data, not formulas; leave them alone.
+    if (value.isNotEmpty &&
+        _formulaTriggers.contains(value[0]) &&
+        num.tryParse(value) == null) {
+      value = "'$value";
     }
-    return field;
+    if (value.contains(',') ||
+        value.contains('"') ||
+        value.contains('\n') ||
+        value.contains('\r')) {
+      return '"${value.replaceAll('"', '""')}"';
+    }
+    return value;
   }
+
+  static const Set<String> _formulaTriggers = {'=', '+', '-', '@', '\t', '\r'};
 }
-

@@ -1,3 +1,4 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -203,6 +204,7 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
     final emailCtrl = TextEditingController(text: user.email);
     String? deptId = user.departmentId;
     String? roleId = user.permissionSetId;
+    final isSelf = user.id == FirebaseAuth.instance.currentUser?.uid;
     final userSvc = context.read<UserService>();
     final departmentService = context.read<DepartmentService>();
     final staffService = context.read<StaffService>();
@@ -289,7 +291,12 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
                         permissionList.any((p) => p.id == validRoleId)
                     ? validRoleId
                     : null,
-                decoration: const InputDecoration(labelText: 'Role'),
+                decoration: InputDecoration(
+                  labelText: 'Role',
+                  helperText: isSelf
+                      ? 'You cannot change your own role.'
+                      : null,
+                ),
                 items: [
                   const DropdownMenuItem<String?>(
                     value: null,
@@ -312,7 +319,7 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
                       ),
                   ],
                 ],
-                onChanged: (value) => roleId = value,
+                onChanged: isSelf ? null : (value) => roleId = value,
               ),
             ],
           ),
@@ -330,12 +337,19 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
 
     if (confirmed == true) {
       try {
+        // Only send the role when it actually changed (and never for your
+        // own account), so a plain name edit does not trigger a role change.
+        final roleChanged = !isSelf &&
+            roleId != null &&
+            roleId!.isNotEmpty &&
+            roleId != user.permissionSetId &&
+            roleId != validRoleId;
         await userSvc.updateUser(
           user.id,
           email: emailCtrl.text.trim(),
           displayName: nameCtrl.text.trim(),
           departmentId: deptId,
-          role: roleId,
+          role: roleChanged ? roleId : null,
         );
         await _refresh();
         if (mounted) {
@@ -361,9 +375,54 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
     }
   }
 
+  Future<void> _setUserEnabled(AppUser user, {required bool enabled}) async {
+    final userService = context.read<UserService>();
+    if (!enabled) {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Disable account?'),
+          content: Text(
+            '${user.displayName.isNotEmpty ? user.displayName : user.email} '
+            'will be signed out and will not be able to sign in again until '
+            'the account is re-enabled.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Disable'),
+            ),
+          ],
+        ),
+      );
+      if (confirmed != true) return;
+    }
+    try {
+      await userService.disableUser(user.id, disabled: !enabled);
+      await _refresh();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(enabled ? 'Account enabled' : 'Account disabled'),
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Failed to update account: $e')),
+        );
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    final userService = context.read<UserService>();
+    final currentUid = FirebaseAuth.instance.currentUser?.uid;
     final departmentService = context.read<DepartmentService>();
     return Scaffold(
       appBar: AppBar(title: const Text('User Management')),
@@ -422,13 +481,20 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
                           trailing: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Switch(
-                                value: !user.isDisabled,
-                                onChanged: (value) async {
-                                  await userService.disableUser(user.id,
-                                      disabled: !value);
-                                  await _refresh();
-                                },
+                              Tooltip(
+                                message: user.id == currentUid
+                                    ? 'You cannot disable your own account'
+                                    : (user.isDisabled
+                                        ? 'Enable account'
+                                        : 'Disable account'),
+                                child: Switch(
+                                  value: !user.isDisabled,
+                                  // Never let an admin lock themselves out.
+                                  onChanged: user.id == currentUid
+                                      ? null
+                                      : (value) =>
+                                          _setUserEnabled(user, enabled: value),
+                                ),
                               ),
                               IconButton(
                                 icon: const Icon(Icons.edit_outlined),

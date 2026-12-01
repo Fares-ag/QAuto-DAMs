@@ -1,9 +1,8 @@
-import 'dart:io';
 import 'dart:typed_data';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:path_provider/path_provider.dart';
 
 import '../../models/firestore_models.dart';
 import '../../services/firebase_services.dart';
@@ -85,19 +84,12 @@ class _FinanceEditItemScreenState extends State<FinanceEditItemScreen> {
       }
 
       // Current Value (stored in customFields)
-      final customFields = Map<String, dynamic>.from(
-          widget.item.customFields ?? {});
-      if (currentValueText.isNotEmpty) {
-        final value = double.tryParse(currentValueText);
-        if (value != null) {
-          customFields['currentValue'] = value;
-        } else {
-          customFields.remove('currentValue');
-        }
-      } else {
-        customFields.remove('currentValue');
-      }
-      updates['customFields'] = customFields;
+      // Written as a field path so the rest of customFields (condition,
+      // reminders, ...) is never overwritten with a stale copy.
+      final currentValue =
+          currentValueText.isEmpty ? null : double.tryParse(currentValueText);
+      updates['customFields.currentValue'] =
+          currentValue ?? FieldValue.delete();
 
       // SAP Codes
       if (_cocdController.text.trim().isNotEmpty) {
@@ -128,11 +120,12 @@ class _FinanceEditItemScreenState extends State<FinanceEditItemScreen> {
       String? signatureUrl;
       try {
         final uploadService = ImageUploadService();
-        final tempDir = await getTemporaryDirectory();
-        final file = File('${tempDir.path}/signature_${DateTime.now().millisecondsSinceEpoch}.png');
-        await file.writeAsBytes(signatureBytes);
         final signaturePath = 'signatures/${widget.item.id}/finance_edit_${DateTime.now().millisecondsSinceEpoch}.png';
-        signatureUrl = await uploadService.uploadFile(signaturePath, file);
+        signatureUrl = await uploadService.uploadBytes(
+          signaturePath,
+          signatureBytes,
+          contentType: ImageUploadService.pngContentType,
+        );
       } catch (e) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(

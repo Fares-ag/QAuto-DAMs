@@ -11,6 +11,18 @@ import 'cache_service.dart';
 import 'offline_queue_service.dart';
 import 'user_provisioning_service.dart';
 
+/// Thrown when a write is refused because of the item's current state
+/// (duplicate asset id, already checked out, deleted, ...). [toString] is the
+/// user-facing message.
+class ItemStateException implements Exception {
+  const ItemStateException(this.message);
+
+  final String message;
+
+  @override
+  String toString() => message;
+}
+
 class FirebaseBootstrapper {
   FirebaseBootstrapper({
     FirebaseAuth? auth,
@@ -507,11 +519,39 @@ class CatalogService {
     return InventoryItem.fromJson(doc.id, data);
   }
 
+  /// Whether another item already uses [assetId].
+  Future<bool> assetIdExists(String assetId) async {
+    final trimmed = assetId.trim();
+    if (trimmed.isEmpty) return false;
+    final snapshot =
+        await _items.where('assetId', isEqualTo: trimmed).limit(1).get();
+    return snapshot.docs.isNotEmpty;
+  }
+
+  /// Looks an item up by its exact asset id (as printed on labels / typed in
+  /// manually). Returns null when no item has that id.
+  Future<InventoryItem?> findItemByAssetId(String assetId) async {
+    final trimmed = assetId.trim();
+    if (trimmed.isEmpty) return null;
+    final snapshot =
+        await _items.where('assetId', isEqualTo: trimmed).limit(1).get();
+    if (snapshot.docs.isEmpty) return null;
+    final doc = snapshot.docs.first;
+    return InventoryItem.fromJson(doc.id, doc.data());
+  }
+
+  /// Creates an item. Throws [ItemStateException] when the asset id is
+  /// already taken, so two items can never share one.
   Future<String> createItem(InventoryItem item) async {
+    if (await assetIdExists(item.assetId)) {
+      throw ItemStateException(
+          'Asset ID "${item.assetId}" is already in use.');
+    }
     final docRef = _items.doc();
     // Use toJson() to ensure all fields are included
     final itemJson = item.toJson();
     itemJson['id'] = docRef.id;
+    itemJson['createdAt'] ??= FieldValue.serverTimestamp();
     await _executeWrite(() async {
       await docRef.set(itemJson);
       await _logItemHistory(
@@ -520,15 +560,54 @@ class CatalogService {
         metadata: {'assetId': item.assetId, 'name': item.name},
       );
     });
+    _invalidateItemCaches();
     return docRef.id;
   }
 
+  void _invalidateItemCaches() {
+    _cache.remove(CacheKeys.items(null, null));
+  }
+
+  /// Turns a nested `customFields` map into `customFields.<key>` field paths
+  /// so an update only touches the keys it names instead of replacing (or
+  /// re-writing a stale copy of) the whole map.
+  static Map<String, dynamic> _toFieldPaths(Map<String, dynamic> updates) {
+    final result = <String, dynamic>{};
+    updates.forEach((key, value) {
+      if (key == 'customFields' && value is Map) {
+        value.forEach((k, v) => result['customFields.$k'] = v);
+      } else {
+        result[key] = value;
+      }
+    });
+    return result;
+  }
+
+  static Never _rethrowMissingItem(FirebaseException e) {
+    if (e.code == 'not-found') {
+      throw const ItemStateException(
+          'This item no longer exists. It may have been deleted.');
+    }
+    throw e;
+  }
+
+  /// Updates the named fields of an existing item.
+  ///
+  /// Keys may be field paths (`'customFields.condition'`). Pass
+  /// `FieldValue.delete()` to clear a field and `FieldValue.arrayUnion` to
+  /// append to a list. Fails with [ItemStateException] when the item has been
+  /// deleted, instead of recreating it as an empty document.
   Future<void> updateItem(String id, Map<String, dynamic> updates) async {
+    final writes = _toFieldPaths(updates);
     final fieldKeys =
-        updates.keys.map((k) => k.toString()).where((k) => k != 'updatedAt').toList();
-    updates['updatedAt'] = FieldValue.serverTimestamp();
+        writes.keys.map((k) => k.toString()).where((k) => k != 'updatedAt').toList();
+    writes['updatedAt'] = FieldValue.serverTimestamp();
     await _executeWrite(() async {
-      await _items.doc(id).set(updates, SetOptions(merge: true));
+      try {
+        await _items.doc(id).update(writes);
+      } on FirebaseException catch (e) {
+        _rethrowMissingItem(e);
+      }
       await _logItemHistory(
         id,
         'update',
@@ -536,19 +615,24 @@ class CatalogService {
         notes: _historyNoteForFields(fieldKeys),
       );
     });
+    _invalidateItemCaches();
   }
 
   Future<void> updateItemStatus(String id, String status) async {
     await _executeWrite(() async {
-      await _items.doc(id).set(
-          {'status': status, 'updatedAt': FieldValue.serverTimestamp()},
-          SetOptions(merge: true));
+      try {
+        await _items.doc(id).update(
+            {'status': status, 'updatedAt': FieldValue.serverTimestamp()});
+      } on FirebaseException catch (e) {
+        _rethrowMissingItem(e);
+      }
       await _logItemHistory(
         id,
         'status_update',
         metadata: {'status': status},
       );
     });
+    _invalidateItemCaches();
   }
 
   Future<void> upsertItem(InventoryItem item) async {
@@ -560,6 +644,7 @@ class CatalogService {
         metadata: {'assetId': item.assetId, 'name': item.name},
       );
     });
+    _invalidateItemCaches();
   }
 
   Future<void> deleteItem(String id) async {
@@ -570,6 +655,7 @@ class CatalogService {
         'delete',
       );
     });
+    _invalidateItemCaches();
   }
 
   /// Atomically reserves the next asset id (safe under concurrent creates).
@@ -900,11 +986,13 @@ class IssueService {
   }
 
   Future<void> resolveIssue(String id) async {
-    await _issues.doc(id).set({
+    await _issues.doc(id).update({
       'status': 'closed',
       'closedAt': FieldValue.serverTimestamp(),
+      'resolvedAt': FieldValue.serverTimestamp(),
+      'resolvedBy': FirebaseAuth.instance.currentUser?.uid,
       'updatedAt': FieldValue.serverTimestamp(),
-    }, SetOptions(merge: true));
+    });
   }
 
   Future<List<Issue>> getItemIssues(String itemId) async {
@@ -970,29 +1058,71 @@ class HistoryService {
   }
 
   Future<void> recordCheckIn(String itemId, String userId,
-      {String? notes, String? signatureUrl}) async {
-    await _history.add(HistoryEntry(
-      id: '',
-      itemId: itemId,
-      action: 'check_in',
-      actorId: userId,
-      notes: notes,
-      timestamp: DateTime.now(),
-      signatureUrl: signatureUrl,
-    ).toJson());
+      {String? notes, String? signatureUrl}) {
+    return _recordCheckInOut(itemId, userId,
+        checkOut: false, notes: notes, signatureUrl: signatureUrl);
   }
 
+  /// Throws [ItemStateException] when the item is already checked out.
   Future<void> recordCheckOut(String itemId, String userId,
-      {String? notes, String? signatureUrl}) async {
-    await _history.add(HistoryEntry(
+      {String? notes, String? signatureUrl}) {
+    return _recordCheckInOut(itemId, userId,
+        checkOut: true, notes: notes, signatureUrl: signatureUrl);
+  }
+
+  /// Checks an item in or out in one transaction: the item's own state
+  /// (`checkedOutBy`, `checkedOutAt`, `isAvailable`) and the history row are
+  /// written together, and a second check-out of the same item is refused.
+  Future<void> _recordCheckInOut(
+    String itemId,
+    String userId, {
+    required bool checkOut,
+    String? notes,
+    String? signatureUrl,
+  }) async {
+    final itemRef = _firestore.collection('items').doc(itemId);
+    final historyRef = _history.doc();
+    final entry = HistoryEntry(
       id: '',
       itemId: itemId,
-      action: 'check_out',
+      action: checkOut ? 'check_out' : 'check_in',
       actorId: userId,
       notes: notes,
       timestamp: DateTime.now(),
       signatureUrl: signatureUrl,
-    ).toJson());
+    ).toJson();
+
+    await _firestore.runTransaction((tx) async {
+      final snapshot = await tx.get(itemRef);
+      if (!snapshot.exists) {
+        throw const ItemStateException(
+            'This item no longer exists. It may have been deleted.');
+      }
+      final holder = snapshot.data()?['checkedOutBy'] as String?;
+      final isCheckedOut = holder != null && holder.isNotEmpty;
+      if (checkOut && isCheckedOut) {
+        throw const ItemStateException(
+            'This item is already checked out. Check it in first.');
+      }
+      tx.update(
+        itemRef,
+        checkOut
+            ? {
+                'checkedOutBy': userId,
+                'checkedOutAt': FieldValue.serverTimestamp(),
+                'isAvailable': false,
+                'updatedAt': FieldValue.serverTimestamp(),
+              }
+            : {
+                'checkedOutBy': FieldValue.delete(),
+                'checkedOutAt': FieldValue.delete(),
+                'isAvailable': true,
+                'updatedAt': FieldValue.serverTimestamp(),
+              },
+      );
+      tx.set(historyRef, entry);
+    });
+    CacheService.instance.remove(CacheKeys.items(null, null));
   }
 
   Future<void> recordFinanceEdit(
@@ -1201,11 +1331,10 @@ class UserService {
         .toList();
   }
 
-  Future<void> disableUser(String uid, {required bool disabled}) async {
-    await _users.doc(uid).set({
-      'isActive': !disabled, // Firestore uses 'isActive' (inverted)
-      'isDisabled': disabled, // Also update isDisabled for compatibility
-    }, SetOptions(merge: true));
+  /// Disables or re-enables an account. Runs server-side so the Firebase Auth
+  /// account is disabled and its sessions revoked, not just the profile flag.
+  Future<void> disableUser(String uid, {required bool disabled}) {
+    return _provisioning.setUserDisabled(uid: uid, disabled: disabled);
   }
 
   /// Creates Auth account + `users/{authUid}` via Cloud Function (admin only).
@@ -1261,11 +1390,13 @@ class UserService {
       updates['department'] = departmentId; // Firestore uses 'department'
       updates['departmentId'] = departmentId; // Also update departmentId for compatibility
     }
-    if (role != null) {
-      updates['roleId'] = role; // Firestore uses 'roleId'
-      updates['role'] = role; // Also update role for compatibility
-    }
     await _users.doc(userId).set(updates, SetOptions(merge: true));
+    if (role != null) {
+      // Role changes run server-side: the function recomputes the
+      // `permissions` array that security rules read and updates the admin
+      // claim. Writing `roleId` alone would change nothing.
+      await _provisioning.setUserRole(uid: userId, roleId: role);
+    }
   }
 }
 

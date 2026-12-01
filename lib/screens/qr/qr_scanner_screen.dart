@@ -50,27 +50,35 @@ class _QrScannerScreenState extends State<QrScannerScreen> {
         return;
       }
 
-      final items = await catalog.listItems(
-          searchQuery: assetId ?? code, limit: 10);
-      if (items.isNotEmpty && mounted) {
+      // Exact match on the asset ID. (The old fallback searched only the
+      // first 10 items by name and could open the wrong item on a partial
+      // match.)
+      final byAssetId = await catalog.findItemByAssetId(assetId ?? code);
+      if (byAssetId != null && mounted) {
         Navigator.of(context).pushReplacementNamed(
           AppRouter.itemDetailsRoute,
-          arguments: ItemDetailArgs(item: items.first),
+          arguments: ItemDetailArgs(item: byAssetId),
         );
       } else if (mounted) {
-        _showErrorDialog('Item not found', 'No item found with code: $code');
+        await _showErrorDialog(
+          'Item not found',
+          itemId != null
+              ? 'This label belongs to an item that no longer exists '
+                  '(${assetId ?? itemId}). It may have been deleted.'
+              : 'No item found with code: $code',
+        );
       }
     } catch (e) {
       if (mounted) {
-        _showErrorDialog('Error', 'Failed to load item: $e');
+        await _showErrorDialog('Error', 'Failed to load item: $e');
       }
     } finally {
       _isHandling = false;
     }
   }
 
-  void _showErrorDialog(String title, String message) {
-    showDialog(
+  Future<void> _showErrorDialog(String title, String message) {
+    return showDialog<void>(
       context: context,
       builder: (context) => AlertDialog(
         title: Text(title),

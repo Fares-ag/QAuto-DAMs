@@ -737,13 +737,14 @@ class _ActivityTrendChart extends StatelessWidget {
 
   final List<HistoryEntry> history;
 
+  static String _dayKey(DateTime date) =>
+      '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
+
   Map<String, int> _getDailyActivity() {
     final counts = <String, int>{};
     for (final entry in history) {
       if (entry.timestamp != null) {
-        final date = entry.timestamp!.toLocal();
-        final dateKey =
-            '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
+        final dateKey = _dayKey(entry.timestamp!.toLocal());
         counts[dateKey] = (counts[dateKey] ?? 0) + 1;
       }
     }
@@ -757,12 +758,19 @@ class _ActivityTrendChart extends StatelessWidget {
       return const SizedBox.shrink();
     }
 
-    final sortedDates = dailyActivity.keys.toList()..sort();
+    // The 7 calendar days ending today (local time), oldest first. Days with
+    // no activity plot as zero, instead of the chart showing every day that
+    // ever had activity.
+    final today = DateTime.now();
+    final sortedDates = <String>[
+      for (int offset = 6; offset >= 0; offset--)
+        _dayKey(DateTime(today.year, today.month, today.day - offset)),
+    ];
     // Pre-compute values and spots to reduce allocations
     final values = <double>[];
     final spots = <FlSpot>[];
     for (int i = 0; i < sortedDates.length; i++) {
-      final value = dailyActivity[sortedDates[i]]!.toDouble();
+      final value = (dailyActivity[sortedDates[i]] ?? 0).toDouble();
       values.add(value);
       spots.add(FlSpot(i.toDouble(), value));
     }

@@ -1,8 +1,10 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:provider/provider.dart';
 
 import '../../models/firestore_models.dart';
+import '../../models/item_status.dart';
 import '../../services/firebase_services.dart';
 import '../../services/permission_service.dart';
 import 'finance_edit_item_screen.dart';
@@ -84,6 +86,7 @@ class _EditItemScreenState extends State<EditItemScreen> {
         await deptService.listDepartments(includeInactive: false);
     final locations = await catalog.listLocations();
 
+    if (!mounted) return;
     setState(() {
       _categories = categories;
       _departments = departments;
@@ -136,16 +139,20 @@ class _EditItemScreenState extends State<EditItemScreen> {
         'name': _nameController.text.trim(),
         'categoryId': _selectedCategoryId!,
         'departmentId': _selectedDepartmentId!,
-        if (_descriptionController.text.trim().isNotEmpty)
-          'description': _descriptionController.text.trim(),
-        if (_quantityController.text.trim().isNotEmpty)
-          'quantity': int.tryParse(_quantityController.text.trim()),
+        // Text fields the user emptied are deleted, not silently kept.
+        'description': _descriptionController.text.trim().isNotEmpty
+            ? _descriptionController.text.trim()
+            : FieldValue.delete(),
+        'quantity': _quantityController.text.trim().isNotEmpty
+            ? int.tryParse(_quantityController.text.trim())
+            : FieldValue.delete(),
         if (_selectedStatus != null) 'status': _selectedStatus,
         if (_selectedLocationId != null) 'locationId': _selectedLocationId,
         if (_purchaseDate != null) 'purchaseDate': _purchaseDate,
         if (_warrantyExpiry != null) 'warrantyExpiry': _warrantyExpiry,
-        if (_assetNumberController.text.trim().isNotEmpty)
-          'assetNumber': _assetNumberController.text.trim(),
+        'assetNumber': _assetNumberController.text.trim().isNotEmpty
+            ? _assetNumberController.text.trim()
+            : FieldValue.delete(),
       };
 
       await catalog.updateItem(widget.item.id, updates);
@@ -346,10 +353,20 @@ class _EditItemScreenState extends State<EditItemScreen> {
                 labelText: 'Status',
                 border: OutlineInputBorder(),
               ),
-              items: const [
-                DropdownMenuItem(value: 'pending', child: Text('Pending')),
-                DropdownMenuItem(value: 'active', child: Text('Active')),
-                DropdownMenuItem(value: 'inactive', child: Text('Inactive')),
+              items: [
+                for (final status in ItemStatus.all)
+                  DropdownMenuItem(
+                    value: status,
+                    child: Text(ItemStatus.label(status)),
+                  ),
+                // Keep a legacy/unknown stored value selectable instead of
+                // crashing the dropdown.
+                if (_selectedStatus != null &&
+                    !ItemStatus.all.contains(_selectedStatus))
+                  DropdownMenuItem(
+                    value: _selectedStatus,
+                    child: Text(ItemStatus.label(_selectedStatus)),
+                  ),
               ],
               onChanged: (value) => setState(() => _selectedStatus = value),
             ),

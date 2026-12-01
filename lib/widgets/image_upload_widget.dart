@@ -1,4 +1,3 @@
-import 'dart:io';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
@@ -48,11 +47,20 @@ class _ImageUploadWidgetState extends State<ImageUploadWidget> {
 
       if (image == null) return;
 
+      if (!mounted) return;
       setState(() => _isUploading = true);
 
-      final imageFile = File(image.path);
+      // Read bytes instead of a dart:io File so this also works on web.
+      final bytes = await image.readAsBytes();
       final uploadService = ImageUploadService();
-      final downloadUrl = await uploadService.uploadItemImage(widget.itemId, imageFile);
+      final downloadUrl = await uploadService.uploadItemImage(
+        widget.itemId,
+        bytes,
+        contentType: ImageUploadService.contentTypeFor(
+          mimeType: image.mimeType,
+          fileName: image.name,
+        ),
+      );
 
       if (!mounted) return;
       if (widget.itemId != 'temp') {

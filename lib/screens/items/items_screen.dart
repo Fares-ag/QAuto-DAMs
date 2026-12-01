@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../models/firestore_models.dart';
+import '../../models/item_status.dart';
 import '../../providers/permission_providers.dart';
 import '../../services/firebase_services.dart';
 import '../../services/cache_service.dart';
@@ -122,7 +123,9 @@ class _ItemsScreenState extends ConsumerState<ItemsScreen> {
     setState(() {
       _selectedDeptId = cached['deptId'] as String?;
       _selectedCategoryId = cached['categoryId'] as String?;
-      _selectedStatus = cached['status'] as String?;
+      final cachedStatus = cached['status'] as String?;
+      _selectedStatus =
+          ItemStatus.all.contains(cachedStatus) ? cachedStatus : null;
       _sortBy = (cached['sortBy'] as String?) ?? _sortBy;
       _sortAscending = (cached['sortAscending'] as bool?) ?? _sortAscending;
       _isGridView = (cached['gridView'] as bool?) ?? _isGridView;
@@ -511,10 +514,13 @@ class _ItemsScreenState extends ConsumerState<ItemsScreen> {
       if (item.assignedTo != null && item.assignedTo!.isNotEmpty) {
         assigned++;
       }
-      final status = (item.status ?? '').toLowerCase();
-      if (status == 'available') {
+      // "Available" = in service and not assigned to anyone.
+      final status = ItemStatus.normalize(item.status);
+      final isAssigned =
+          item.assignedTo != null && item.assignedTo!.isNotEmpty;
+      if (status == ItemStatus.active && !isAssigned) {
         available++;
-      } else if (status == 'maintenance') {
+      } else if (status == ItemStatus.maintenance) {
         maintenance++;
       }
     }
@@ -1326,13 +1332,7 @@ class _EnhancedFiltersBar extends StatelessWidget {
   final void Function(String, bool) onSortChanged;
   final VoidCallback onClear;
 
-  static const _statusOptions = <String>[
-    '',
-    'available',
-    'assigned',
-    'maintenance',
-    'retired'
-  ];
+  static const _statusOptions = <String>['', ...ItemStatus.all];
   static const _sortOptions = <String>[
     'name',
     'assetId',
@@ -1478,7 +1478,7 @@ class _EnhancedFiltersBar extends StatelessWidget {
                                   value: s,
                                   child: Text(s.isEmpty
                                       ? 'All Statuses'
-                                      : s.toUpperCase()),
+                                      : ItemStatus.label(s)),
                                 ),
                               )
                               .toList(),

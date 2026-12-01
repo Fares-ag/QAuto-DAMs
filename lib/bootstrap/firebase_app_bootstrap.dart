@@ -29,13 +29,21 @@ Future<void> _activateAppCheck() async {
         );
         return;
       }
+      const siteKey = String.fromEnvironment(
+        'RECAPTCHA_SITE_KEY',
+        defaultValue: '',
+      );
+      if (siteKey.isEmpty) {
+        // Activating with an empty key makes every request fail once App
+        // Check enforcement is on. Build with
+        // --dart-define=RECAPTCHA_SITE_KEY=<key> to enable it.
+        debugPrint(
+          'App Check: RECAPTCHA_SITE_KEY not set — App Check is NOT active.',
+        );
+        return;
+      }
       await FirebaseAppCheck.instance.activate(
-        webProvider: ReCaptchaV3Provider(
-          const String.fromEnvironment(
-            'RECAPTCHA_SITE_KEY',
-            defaultValue: '',
-          ),
-        ),
+        webProvider: ReCaptchaV3Provider(siteKey),
       );
       return;
     }

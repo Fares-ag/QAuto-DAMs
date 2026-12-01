@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -44,7 +45,10 @@ Future<void> main() async {
               ),
               const SizedBox(height: 8),
               Text(
-                details.exceptionAsString(),
+                kDebugMode
+                    ? details.exceptionAsString()
+                    : 'Please go back and try again. If this keeps '
+                        'happening, contact your administrator.',
                 textAlign: TextAlign.center,
                 style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
               ),

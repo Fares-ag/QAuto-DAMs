@@ -26,7 +26,7 @@ class UserProvisioningException implements Exception {
   final String? code;
 
   @override
-  String toString() => 'UserProvisioningException: $message';
+  String toString() => message;
 }
 
 class UserProvisioningService {
@@ -65,6 +65,48 @@ class UserProvisioningService {
       debugPrint('createAppUser failed: ${e.code} ${e.message}');
       throw UserProvisioningException(
         e.message ?? 'Failed to create user account',
+        code: e.code,
+      );
+    }
+  }
+
+  /// Changes a user's role server-side so the `permissions` array read by
+  /// security rules and the admin claim are updated with it.
+  Future<void> setUserRole({required String uid, required String roleId}) {
+    return _callAdminFunction(
+      'setUserRole',
+      {'uid': uid, 'roleId': roleId},
+      fallbackMessage: 'Failed to change the role',
+    );
+  }
+
+  /// Disables or re-enables an account in Firebase Auth and its profile, and
+  /// revokes its sessions when disabling.
+  Future<void> setUserDisabled({required String uid, required bool disabled}) {
+    return _callAdminFunction(
+      'setUserDisabled',
+      {'uid': uid, 'disabled': disabled},
+      fallbackMessage: 'Failed to update the account status',
+    );
+  }
+
+  Future<void> _callAdminFunction(
+    String name,
+    Map<String, dynamic> payload, {
+    required String fallbackMessage,
+  }) async {
+    try {
+      final callable = _functions.httpsCallable(
+        name,
+        options: HttpsCallableOptions(timeout: const Duration(seconds: 60)),
+      );
+      await callable.call<dynamic>(payload);
+    } on FirebaseFunctionsException catch (e) {
+      debugPrint('$name failed: ${e.code} ${e.message}');
+      throw UserProvisioningException(
+        e.code == 'not-found' && (e.message ?? '').toLowerCase() == 'not_found'
+            ? '$fallbackMessage: the "$name" Cloud Function is not deployed.'
+            : (e.message ?? fallbackMessage),
         code: e.code,
       );
     }

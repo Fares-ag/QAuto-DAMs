@@ -15,6 +15,8 @@ class AssetReportService {
       pw.MultiPage(
         pageFormat: PdfPageFormat.a4,
         margin: const pw.EdgeInsets.all(24),
+        // Default is 20 pages (~650 rows); large inventories need more.
+        maxPages: 10000,
         build: (context) => [
           pw.Text('Inventory Summary',
               style: pw.TextStyle(
@@ -30,7 +32,10 @@ class AssetReportService {
                 fontWeight: pw.FontWeight.bold,
               )),
           pw.SizedBox(height: 12),
-          _buildItemsTable(items),
+          // Tables go straight into the MultiPage list so they can span pages.
+          // Wrapping them in a Column makes layout loop forever once a table
+          // is taller than one page.
+          ..._buildItemsTables(items),
         ],
       ),
     );
@@ -53,44 +58,40 @@ class AssetReportService {
     );
   }
 
-  pw.Widget _buildItemsTable(List<InventoryItem> items) {
+  List<pw.Widget> _buildItemsTables(List<InventoryItem> items) {
     const int chunkSize = 250;
-    final List<List<String>> data = [];
-    for (var i = 0; i < items.length; i += chunkSize) {
-      final chunk = items.skip(i).take(chunkSize);
-      data.addAll(chunk.map((item) => [
-            item.assetId,
-            item.name,
-            item.departmentId,
-            item.assignedTo ?? '-',
-            item.status ?? '-',
-          ]));
-    }
+    final List<List<String>> data = items
+        .map((item) => [
+              item.assetId,
+              item.name,
+              item.departmentId,
+              item.assignedTo ?? '-',
+              item.status ?? '-',
+            ])
+        .toList();
 
-    return pw.Column(
-      children: [
-        for (int i = 0; i < data.length; i += chunkSize)
-          pw.TableHelper.fromTextArray(
-            headers: const [
-              'Asset ID',
-              'Name',
-              'Department',
-              'Assigned To',
-              'Status'
-            ],
-            data: data.skip(i).take(chunkSize).toList(),
-            headerStyle: pw.TextStyle(fontWeight: pw.FontWeight.bold),
-            cellAlignment: pw.Alignment.centerLeft,
-            headerDecoration: const pw.BoxDecoration(color: PdfColors.grey300),
-            cellAlignments: const {
-              0: pw.Alignment.centerLeft,
-              1: pw.Alignment.centerLeft,
-              2: pw.Alignment.centerLeft,
-              3: pw.Alignment.centerLeft,
-              4: pw.Alignment.centerLeft,
-            },
-          ),
-      ],
-    );
+    return [
+      for (int i = 0; i < data.length; i += chunkSize)
+        pw.TableHelper.fromTextArray(
+          headers: const [
+            'Asset ID',
+            'Name',
+            'Department',
+            'Assigned To',
+            'Status'
+          ],
+          data: data.skip(i).take(chunkSize).toList(),
+          headerStyle: pw.TextStyle(fontWeight: pw.FontWeight.bold),
+          cellAlignment: pw.Alignment.centerLeft,
+          headerDecoration: const pw.BoxDecoration(color: PdfColors.grey300),
+          cellAlignments: const {
+            0: pw.Alignment.centerLeft,
+            1: pw.Alignment.centerLeft,
+            2: pw.Alignment.centerLeft,
+            3: pw.Alignment.centerLeft,
+            4: pw.Alignment.centerLeft,
+          },
+        ),
+    ];
   }
 }

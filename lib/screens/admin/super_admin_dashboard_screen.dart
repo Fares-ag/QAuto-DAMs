@@ -322,9 +322,19 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
                 // swaps back to LoginScreen on its own — pushing a second
                 // LoginScreen route on top left it stranded once the app
                 // stopped auto-navigating after a successful sign-in.
+                //
+                // When this dashboard was itself pushed (e.g. Settings ->
+                // Super Admin), unwind to the root route so the user lands on
+                // LoginScreen instead of a stale "Access Denied" stack. The
+                // navigator is captured first because this widget may be
+                // unmounted by the time sign-out completes.
+                final navigator = Navigator.of(context);
                 await signOutAndClearSession(
                   permissionService: context.read<PermissionService>(),
                 );
+                if (navigator.mounted) {
+                  navigator.popUntil((route) => route.isFirst);
+                }
               },
             ),
             IconButton(
@@ -345,13 +355,14 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
           future: _dashboardFuture,
           builder: (context, snapshot) {
             if (snapshot.connectionState == ConnectionState.waiting ||
-                snapshot.connectionState == ConnectionState.none ||
-                !snapshot.hasData) {
+                snapshot.connectionState == ConnectionState.none) {
               return const Padding(
                 padding: EdgeInsets.all(16),
                 child: SkeletonList(itemCount: 10, itemHeight: 72),
               );
             }
+            // Check the error before hasData: a failed load has no data, and
+            // testing !hasData first hid the retry UI behind a skeleton.
             if (snapshot.hasError) {
               final error = snapshot.error!;
               return NetworkUtils.isNetworkError(error)

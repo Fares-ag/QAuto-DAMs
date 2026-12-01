@@ -2,12 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
-import 'package:q_auto_inventory/models/firestore_models.dart';
 import 'package:q_auto_inventory/services/firebase_services.dart';
 import 'package:q_auto_inventory/services/permission_service.dart';
 import 'package:q_auto_inventory/services/offline_queue_service.dart';
 import 'package:q_auto_inventory/services/data_preloader_service.dart';
 import 'package:q_auto_inventory/theme/app_theme.dart';
+import 'package:q_auto_inventory/navigation/app_router.dart'
+    show ItemDetailArgs;
 import 'package:q_auto_inventory/navigation/permission_guard_wrapper.dart';
 import 'package:q_auto_inventory/screens/auth/login_screen.dart';
 import 'package:q_auto_inventory/screens/finance/finance_portal_shell.dart';
@@ -18,12 +19,18 @@ import 'package:q_auto_inventory/screens/qr/bulk_qr_print_screen.dart';
 import 'package:q_auto_inventory/screens/reports/reports_hub_screen.dart';
 import 'package:q_auto_inventory/screens/settings/settings_screen.dart';
 import 'package:q_auto_inventory/widgets/asset_preloader_widget.dart';
+import 'package:q_auto_inventory/widgets/portal_access_gate.dart';
 import 'package:q_auto_inventory/widgets/session_auth_gate.dart';
 
 class FinanceApp extends StatelessWidget {
   const FinanceApp({super.key, required this.bootstrapper});
 
   final FirebaseBootstrapper bootstrapper;
+
+  /// The app's route table, exposed so routing can be unit-tested.
+  @visibleForTesting
+  static Route<dynamic> generateRoute(RouteSettings settings) =>
+      _FinanceRouter.onGenerateRoute(settings);
 
   @override
   Widget build(BuildContext context) {
@@ -91,7 +98,18 @@ class _FinanceAuthWrapper extends StatelessWidget {
           user: user,
           bootstrapper: bootstrapper,
           permissionService: permissionService,
-          child: const AssetPreloaderWidget(child: FinancePortalShell()),
+          child: PortalAccessGate(
+            user: user,
+            bootstrapper: bootstrapper,
+            permissionService: permissionService,
+            portalName: 'Finance',
+            requiredPermissions: const [
+              'finance',
+              'edit_financial_fields',
+              'edit_asset_number',
+            ],
+            child: const AssetPreloaderWidget(child: FinancePortalShell()),
+          ),
         );
       },
     );
@@ -132,6 +150,9 @@ class _FinanceRouter {
       case '/login':
         return MaterialPageRoute(builder: (_) => const LoginScreen());
       default:
+        if ((settings.name ?? '').startsWith('/admin')) {
+          return _error('This section is only available in the Admin portal.');
+        }
         return _error('Route not found: ${settings.name}');
     }
   }
@@ -153,9 +174,4 @@ class _FinanceRouter {
           body: Center(child: Text(msg)),
         ),
       );
-}
-
-class ItemDetailArgs {
-  const ItemDetailArgs({required this.item});
-  final InventoryItem item;
 }
