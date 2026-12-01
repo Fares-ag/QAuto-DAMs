@@ -1,0 +1,685 @@
+{
+  "description": "Shared read contract for Firestore documents. Each case is a raw document and the fields both the Flutter models (lib/models/firestore_models.dart) and the Admin portal readers (admin-portal/src/data/schema) must produce from it. Run by test/contracts/contracts_test.dart and admin-portal/tests/unit/contracts.test.ts. Conventions: {\"$timestamp\": ISO} in `raw` is a Firestore Timestamp; dates in `expected` are ISO-8601 UTC; null, a missing field and an empty string are the same thing; only the fields listed in `expected` are checked.",
+  "cases": [
+    {
+      "model": "InventoryItem",
+      "name": "written by the add-item form",
+      "id": "item-001",
+      "raw": {
+        "assetId": "QA-2024-0042",
+        "name": "Hydraulic lift",
+        "categoryId": "cat-equipment",
+        "departmentId": "dept-workshop",
+        "description": "Two-post lift, bay 3",
+        "quantity": 1,
+        "status": "pending",
+        "locationId": "loc-main",
+        "assignedTo": "staff-ahmed",
+        "purchaseDate": { "$timestamp": "2024-03-05T09:30:00.000Z" },
+        "warrantyExpiry": { "$timestamp": "2027-03-05T00:00:00.000Z" },
+        "tags": ["workshop", "heavy"],
+        "thumbnailUrl": "https://example.test/items/item-001/1.jpg",
+        "qrCodeUrl": "https://example.test/items/qr_codes/item-001/1.png",
+        "customFields": { "currentValue": 9000, "condition": "Good" },
+        "supplier": "ACME Trading",
+        "vendor": "ACME Trading",
+        "purchasePrice": 12500.5,
+        "shelfLifeYears": 10,
+        "coCd": "1000",
+        "sapClass": "Z100",
+        "assetClassDesc": "Workshop equipment",
+        "apcAcct": "160100",
+        "licPlate": "123456",
+        "plnt": "Q001",
+        "owner": "Q-Auto",
+        "vehicleIdNumber": "VIN123",
+        "subDepartment": "Body shop",
+        "isAvailable": true,
+        "isTagged": false,
+        "isWrittenOff": false,
+        "itemType": "Equipment",
+        "modelCode": "HL-2",
+        "modelDesc": "Two post",
+        "modelYear": "2024",
+        "company": "Q-Auto",
+        "assetType": "Fixed",
+        "serialNumber": "SN-99",
+        "assetNumber": "100200300",
+        "createdAt": { "$timestamp": "2024-03-05T09:31:12.000Z" }
+      },
+      "expected": {
+        "id": "item-001",
+        "assetId": "QA-2024-0042",
+        "name": "Hydraulic lift",
+        "categoryId": "cat-equipment",
+        "departmentId": "dept-workshop",
+        "description": "Two-post lift, bay 3",
+        "quantity": 1,
+        "status": "pending",
+        "locationId": "loc-main",
+        "assignedTo": "staff-ahmed",
+        "purchaseDate": "2024-03-05T09:30:00.000Z",
+        "warrantyExpiry": "2027-03-05T00:00:00.000Z",
+        "lastServicedAt": null,
+        "tags": ["workshop", "heavy"],
+        "thumbnailUrl": "https://example.test/items/item-001/1.jpg",
+        "qrCodeUrl": "https://example.test/items/qr_codes/item-001/1.png",
+        "customFields": { "currentValue": 9000, "condition": "Good" },
+        "supplier": "ACME Trading",
+        "vendor": "ACME Trading",
+        "purchasePrice": 12500.5,
+        "shelfLifeYears": 10,
+        "coCd": "1000",
+        "sapClass": "Z100",
+        "assetClassDesc": "Workshop equipment",
+        "apcAccount": "160100",
+        "licensePlate": "123456",
+        "plant": "Q001",
+        "owner": "Q-Auto",
+        "vehicleId": "VIN123",
+        "subDepartment": "Body shop",
+        "isAvailable": true,
+        "isTagged": false,
+        "isWrittenOff": false,
+        "itemType": "Equipment",
+        "modelCode": "HL-2",
+        "modelDesc": "Two post",
+        "modelYear": "2024",
+        "company": "Q-Auto",
+        "assetType": "Fixed",
+        "serialNumber": "SN-99",
+        "assetNumber": "100200300",
+        "createdAt": "2024-03-05T09:31:12.000Z",
+        "updatedAt": null
+      }
+    },
+    {
+      "model": "InventoryItem",
+      "name": "legacy field names",
+      "id": "item-002",
+      "raw": {
+        "name": "Monitor",
+        "qrCodeId": "QR-42",
+        "category": "Peripherals",
+        "department": "Design",
+        "location": "Building A",
+        "assignedStaff": "user123",
+        "imageUrls": ["https://example.test/1.jpg", "https://example.test/2.jpg"],
+        "cocd": "2000",
+        "apcAccount": "170000",
+        "licensePlate": "998877",
+        "plant": "Q002",
+        "vehicleIdNo": "VIN-OLD"
+      },
+      "expected": {
+        "assetId": "QR-42",
+        "name": "Monitor",
+        "categoryId": "Peripherals",
+        "departmentId": "Design",
+        "locationId": "Building A",
+        "assignedTo": "user123",
+        "thumbnailUrl": "https://example.test/1.jpg",
+        "coCd": "2000",
+        "apcAccount": "170000",
+        "licensePlate": "998877",
+        "plant": "Q002",
+        "vehicleId": "VIN-OLD",
+        "status": null,
+        "tags": []
+      }
+    },
+    {
+      "model": "InventoryItem",
+      "name": "newer stored keys win over legacy ones",
+      "id": "item-003",
+      "raw": {
+        "assetId": "A-1",
+        "qrCodeId": "IGNORED",
+        "name": "Dual keys",
+        "categoryId": "cat-1",
+        "category": "ignored",
+        "departmentId": "dept-1",
+        "department": "ignored",
+        "apcAcct": "NEW",
+        "apcAccount": "OLD",
+        "licPlate": "NEW",
+        "licensePlate": "OLD",
+        "plnt": "NEW",
+        "plant": "OLD",
+        "vehicleIdNumber": "NEW",
+        "vehicleIdNo": "MID",
+        "vehicleId": "OLD",
+        "thumbnailUrl": "https://example.test/thumb.jpg",
+        "imageUrl": "https://example.test/ignored.jpg"
+      },
+      "expected": {
+        "assetId": "A-1",
+        "categoryId": "cat-1",
+        "departmentId": "dept-1",
+        "apcAccount": "NEW",
+        "licensePlate": "NEW",
+        "plant": "NEW",
+        "vehicleId": "NEW",
+        "thumbnailUrl": "https://example.test/thumb.jpg"
+      }
+    },
+    {
+      "model": "InventoryItem",
+      "name": "strings stored as maps",
+      "id": "item-004",
+      "raw": {
+        "assetId": "A-2",
+        "name": { "name": "Forklift" },
+        "departmentId": { "id": "dept-9", "name": "Operations" },
+        "categoryId": { "displayName": "Vehicles" },
+        "assignedTo": { "email": "driver@example.test" },
+        "locationId": { "id": "loc-7" },
+        "status": {},
+        "owner": { "unrelated": "value" }
+      },
+      "expected": {
+        "name": "Forklift",
+        "departmentId": "Operations",
+        "categoryId": "Vehicles",
+        "assignedTo": "driver@example.test",
+        "locationId": "loc-7",
+        "status": null,
+        "owner": null
+      }
+    },
+    {
+      "model": "InventoryItem",
+      "name": "created by the Excel vehicle import",
+      "id": "item-005",
+      "raw": {
+        "assetId": "123456",
+        "name": "Toyota Hilux",
+        "categoryId": "vehicles",
+        "departmentId": "fleet",
+        "status": "In Use",
+        "description": "Hilux 2.7 DC",
+        "assignedTo": "Ahmed",
+        "customFields": { "currentValue": 85000 },
+        "tags": ["123456"],
+        "id": "item-005",
+        "createdAt": { "$timestamp": "2025-01-10T06:00:00.000Z" }
+      },
+      "expected": {
+        "id": "item-005",
+        "assetId": "123456",
+        "name": "Toyota Hilux",
+        "categoryId": "vehicles",
+        "departmentId": "fleet",
+        "status": "In Use",
+        "description": "Hilux 2.7 DC",
+        "assignedTo": "Ahmed",
+        "customFields": { "currentValue": 85000 },
+        "tags": ["123456"],
+        "purchasePrice": null,
+        "createdAt": "2025-01-10T06:00:00.000Z"
+      }
+    },
+    {
+      "model": "InventoryItem",
+      "name": "empty document falls back to its id",
+      "id": "fallback-id",
+      "raw": {},
+      "expected": {
+        "id": "fallback-id",
+        "assetId": "fallback-id",
+        "name": "fallback-id",
+        "categoryId": "",
+        "departmentId": "",
+        "description": null,
+        "quantity": null,
+        "status": null,
+        "tags": [],
+        "customFields": null,
+        "isAvailable": null,
+        "isTagged": null,
+        "isWrittenOff": null,
+        "purchaseDate": null,
+        "createdAt": null
+      }
+    },
+    {
+      "model": "InventoryItem",
+      "name": "dates as ISO text and epoch milliseconds, numbers truncated",
+      "id": "item-006",
+      "raw": {
+        "assetId": "A-3",
+        "name": "Mixed dates",
+        "purchaseDate": "2023-11-20T08:00:00.000Z",
+        "warrantyExpiry": 1735689600000,
+        "lastServicedAt": { "$timestamp": "2024-06-01T12:00:00.000Z" },
+        "registrationDate": "not a date",
+        "quantity": 5.0,
+        "mileage": 120500.9,
+        "shelfLifeYears": 7.2,
+        "purchasePrice": 450
+      },
+      "expected": {
+        "purchaseDate": "2023-11-20T08:00:00.000Z",
+        "warrantyExpiry": "2025-01-01T00:00:00.000Z",
+        "lastServicedAt": "2024-06-01T12:00:00.000Z",
+        "registrationDate": null,
+        "quantity": 5,
+        "mileage": 120500,
+        "shelfLifeYears": 7,
+        "purchasePrice": 450
+      }
+    },
+    {
+      "model": "InventoryItem",
+      "name": "fields the finance form cleared are stored as null",
+      "id": "item-007",
+      "raw": {
+        "assetId": "A-4",
+        "name": "Cleared finance fields",
+        "assetNumber": null,
+        "purchasePrice": null,
+        "coCd": null,
+        "sapClass": null,
+        "apcAcct": null,
+        "assetClassDesc": null,
+        "description": ""
+      },
+      "expected": {
+        "assetNumber": null,
+        "purchasePrice": null,
+        "coCd": null,
+        "sapClass": null,
+        "apcAccount": null,
+        "assetClassDesc": null,
+        "description": null
+      }
+    },
+    {
+      "model": "Category",
+      "name": "all fields",
+      "id": "cat1",
+      "raw": {
+        "name": "Electronics",
+        "description": "Electronic devices",
+        "parentId": "root",
+        "sortOrder": 1,
+        "isActive": false
+      },
+      "expected": {
+        "id": "cat1",
+        "name": "Electronics",
+        "description": "Electronic devices",
+        "parentId": "root",
+        "sortOrder": 1,
+        "isActive": false
+      }
+    },
+    {
+      "model": "Category",
+      "name": "empty document",
+      "id": "auto-name",
+      "raw": {},
+      "expected": {
+        "name": "auto-name",
+        "description": null,
+        "parentId": null,
+        "sortOrder": null,
+        "isActive": true
+      }
+    },
+    {
+      "model": "Department",
+      "name": "written by the department screen",
+      "id": "d1",
+      "raw": {
+        "name": "Engineering",
+        "nameLower": "engineering",
+        "code": "ENG",
+        "description": "Engineering department",
+        "managerId": "mgr1",
+        "isActive": true,
+        "createdAt": { "$timestamp": "2024-01-02T03:04:05.000Z" },
+        "updatedAt": { "$timestamp": "2024-02-02T03:04:05.000Z" }
+      },
+      "expected": {
+        "id": "d1",
+        "name": "Engineering",
+        "code": "ENG",
+        "description": "Engineering department",
+        "managerId": "mgr1",
+        "parentDepartmentId": null,
+        "isActive": true,
+        "createdAt": "2024-01-02T03:04:05.000Z",
+        "updatedAt": "2024-02-02T03:04:05.000Z"
+      }
+    },
+    {
+      "model": "Department",
+      "name": "empty document",
+      "id": "fallback",
+      "raw": {},
+      "expected": { "name": "fallback", "isActive": true, "createdAt": null }
+    },
+    {
+      "model": "Location",
+      "name": "all fields",
+      "id": "loc1",
+      "raw": {
+        "name": "Warehouse A",
+        "address": "123 Main St",
+        "notes": "Gate 2",
+        "isPrimary": true
+      },
+      "expected": {
+        "id": "loc1",
+        "name": "Warehouse A",
+        "address": "123 Main St",
+        "notes": "Gate 2",
+        "parentLocationId": null,
+        "isPrimary": true
+      }
+    },
+    {
+      "model": "Location",
+      "name": "defaults",
+      "id": "loc2",
+      "raw": { "name": "Storage" },
+      "expected": { "name": "Storage", "address": null, "isPrimary": false }
+    },
+    {
+      "model": "PermissionSet",
+      "name": "permissions as a list",
+      "id": "ps1",
+      "raw": {
+        "name": "Admin",
+        "description": "Full access",
+        "permissions": ["admin", "manage_items", "*"]
+      },
+      "expected": {
+        "id": "ps1",
+        "name": "Admin",
+        "description": "Full access",
+        "permissions": ["admin", "manage_items", "*"]
+      }
+    },
+    {
+      "model": "PermissionSet",
+      "name": "permissions as a map of flags",
+      "id": "ps2",
+      "raw": {
+        "name": "Custom",
+        "permissions": { "view_items": true, "edit_items": false, "manage_staff": true }
+      },
+      "expected": { "name": "Custom", "permissions": ["view_items", "manage_staff"] }
+    },
+    {
+      "model": "PermissionSet",
+      "name": "no permissions",
+      "id": "ps3",
+      "raw": {},
+      "expected": { "name": "ps3", "description": null, "permissions": [] }
+    },
+    {
+      "model": "StaffMember",
+      "name": "all fields",
+      "id": "s1",
+      "raw": {
+        "displayName": "John Doe",
+        "email": "john@example.test",
+        "role": "Admin",
+        "phoneNumber": "+97450000000",
+        "departmentId": "d1",
+        "permissionSetId": "ps1",
+        "isActive": false,
+        "createdAt": { "$timestamp": "2024-05-06T07:08:09.000Z" }
+      },
+      "expected": {
+        "id": "s1",
+        "displayName": "John Doe",
+        "email": "john@example.test",
+        "role": "Admin",
+        "phoneNumber": "+97450000000",
+        "departmentId": "d1",
+        "permissionSetId": "ps1",
+        "isActive": false,
+        "photoUrl": null,
+        "createdAt": "2024-05-06T07:08:09.000Z",
+        "lastSignIn": null
+      }
+    },
+    {
+      "model": "StaffMember",
+      "name": "empty document",
+      "id": "uid123",
+      "raw": {},
+      "expected": { "displayName": "uid123", "email": "", "role": null, "isActive": true }
+    },
+    {
+      "model": "AppUser",
+      "name": "written by createAppUser",
+      "id": "u1",
+      "raw": {
+        "email": "user@example.test",
+        "name": "Test User",
+        "displayName": "Test User",
+        "department": "dept1",
+        "departmentId": "dept1",
+        "roleId": "ps1",
+        "role": "ps1",
+        "permissions": ["view_items", "manage_items"],
+        "isActive": true,
+        "isDisabled": false,
+        "createdAt": { "$timestamp": "2024-07-08T09:10:11.000Z" },
+        "createdBy": "admin-uid"
+      },
+      "expected": {
+        "id": "u1",
+        "email": "user@example.test",
+        "displayName": "Test User",
+        "departmentId": "dept1",
+        "permissionSetId": "ps1",
+        "isDisabled": false,
+        "createdAt": "2024-07-08T09:10:11.000Z"
+      }
+    },
+    {
+      "model": "AppUser",
+      "name": "older field names",
+      "id": "u2",
+      "raw": {
+        "email": "alt@example.test",
+        "displayName": "Alt User",
+        "departmentId": "Sales",
+        "permissionSetId": "role1",
+        "isDisabled": true
+      },
+      "expected": {
+        "displayName": "Alt User",
+        "departmentId": "Sales",
+        "permissionSetId": "role1",
+        "isDisabled": true
+      }
+    },
+    {
+      "model": "AppUser",
+      "name": "isActive decides when both flags are present",
+      "id": "u3",
+      "raw": {
+        "email": "both@example.test",
+        "name": "Preferred",
+        "displayName": "Ignored",
+        "department": "preferred-dept",
+        "departmentId": "ignored-dept",
+        "roleId": "preferred-role",
+        "role": "ignored-role",
+        "permissionSetId": "ignored-set",
+        "isActive": false,
+        "isDisabled": false
+      },
+      "expected": {
+        "displayName": "Preferred",
+        "departmentId": "preferred-dept",
+        "permissionSetId": "preferred-role",
+        "isDisabled": true
+      }
+    },
+    {
+      "model": "AppUser",
+      "name": "empty document",
+      "id": "u4",
+      "raw": {},
+      "expected": {
+        "email": "",
+        "displayName": "u4",
+        "departmentId": null,
+        "permissionSetId": null,
+        "isDisabled": false
+      }
+    },
+    {
+      "model": "HistoryEntry",
+      "name": "status change",
+      "id": "h1",
+      "raw": {
+        "itemId": "item1",
+        "action": "status_update",
+        "actorId": "user1",
+        "metadata": { "status": "active" },
+        "timestamp": { "$timestamp": "2024-08-09T10:11:12.000Z" }
+      },
+      "expected": {
+        "id": "h1",
+        "itemId": "item1",
+        "action": "status_update",
+        "actorId": "user1",
+        "notes": null,
+        "metadata": { "status": "active" },
+        "timestamp": "2024-08-09T10:11:12.000Z",
+        "signatureUrl": null
+      }
+    },
+    {
+      "model": "HistoryEntry",
+      "name": "check-out with signature",
+      "id": "h2",
+      "raw": {
+        "itemId": "item1",
+        "action": "check_out",
+        "actorId": "user1",
+        "notes": "Checked out for field work",
+        "signatureUrl": "https://example.test/signatures/item1/signature_1.png",
+        "timestamp": { "$timestamp": "2024-08-10T10:11:12.000Z" }
+      },
+      "expected": {
+        "action": "check_out",
+        "notes": "Checked out for field work",
+        "signatureUrl": "https://example.test/signatures/item1/signature_1.png",
+        "metadata": null
+      }
+    },
+    {
+      "model": "HistoryEntry",
+      "name": "defaults",
+      "id": "h3",
+      "raw": { "itemId": "x", "actorId": "y" },
+      "expected": { "itemId": "x", "action": "update", "actorId": "y", "timestamp": null }
+    },
+    {
+      "model": "Issue",
+      "name": "resolved issue",
+      "id": "i1",
+      "raw": {
+        "itemId": "item2",
+        "title": "Scratch",
+        "status": "closed",
+        "description": "Left door",
+        "priority": "high",
+        "reportedBy": "user1",
+        "createdAt": { "$timestamp": "2024-09-01T00:00:00.000Z" },
+        "closedAt": { "$timestamp": "2024-09-03T00:00:00.000Z" }
+      },
+      "expected": {
+        "id": "i1",
+        "itemId": "item2",
+        "title": "Scratch",
+        "status": "closed",
+        "description": "Left door",
+        "priority": "high",
+        "reportedBy": "user1",
+        "assignedTo": null,
+        "createdAt": "2024-09-01T00:00:00.000Z",
+        "updatedAt": null,
+        "closedAt": "2024-09-03T00:00:00.000Z"
+      }
+    },
+    {
+      "model": "Issue",
+      "name": "defaults",
+      "id": "i2",
+      "raw": { "itemId": "item1" },
+      "expected": { "title": "Issue", "status": "open", "priority": null }
+    },
+    {
+      "model": "Comment",
+      "name": "item comment",
+      "id": "c1",
+      "raw": {
+        "entityId": "item1",
+        "entityType": "item",
+        "authorId": "user1",
+        "content": "Looks good",
+        "createdAt": { "$timestamp": "2024-10-01T08:00:00.000Z" }
+      },
+      "expected": {
+        "id": "c1",
+        "entityId": "item1",
+        "entityType": "item",
+        "authorId": "user1",
+        "content": "Looks good",
+        "createdAt": "2024-10-01T08:00:00.000Z",
+        "updatedAt": null
+      }
+    },
+    {
+      "model": "Comment",
+      "name": "defaults",
+      "id": "c2",
+      "raw": {},
+      "expected": { "entityId": "", "entityType": "item", "authorId": "", "content": "" }
+    },
+    {
+      "model": "SystemSettings",
+      "name": "config document",
+      "id": "config",
+      "raw": {
+        "companyName": "Q Auto",
+        "defaultTimezone": "Asia/Qatar",
+        "qrPrefix": "QA",
+        "supportEmail": "support@example.test"
+      },
+      "expected": {
+        "companyName": "Q Auto",
+        "defaultTimezone": "Asia/Qatar",
+        "qrPrefix": "QA",
+        "supportEmail": "support@example.test",
+        "logoUrl": null,
+        "assetIdFormat": null,
+        "additional": null
+      }
+    },
+    {
+      "model": "AssetCounter",
+      "name": "counter document",
+      "id": "default",
+      "raw": { "prefix": "QA", "currentValue": 42 },
+      "expected": { "prefix": "QA", "currentValue": 42, "updatedBy": null }
+    },
+    {
+      "model": "AssetCounter",
+      "name": "defaults",
+      "id": "default",
+      "raw": {},
+      "expected": { "prefix": "ASSET", "currentValue": 0 }
+    }
+  ]
+}

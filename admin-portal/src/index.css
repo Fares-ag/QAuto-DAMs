@@ -1,0 +1,198 @@
+@import 'tailwindcss';
+@import 'tw-animate-css';
+
+@custom-variant dark (&:is(.dark *));
+
+/*
+ * Design tokens, ported from lib/theme/app_theme.dart ("premium monochrome":
+ * soft-black ink, a multi-stop neutral ramp, muted semantic colours).
+ * Names follow the shadcn/ui convention so the ui/ primitives pick them up.
+ */
+:root {
+  --radius: 0.625rem;
+
+  --background: #f9fafb; /* lightBg */
+  --foreground: #1c1c1e; /* lightText */
+  --card: #ffffff; /* lightSurface */
+  --card-foreground: #1c1c1e;
+  --popover: #ffffff;
+  --popover-foreground: #1c1c1e;
+  --primary: #0a0a0a; /* ink */
+  --primary-foreground: #ffffff;
+  --secondary: #f2f2f7; /* primaryContainer */
+  --secondary-foreground: #0a0a0a;
+  --muted: #f7f7f8; /* lightSurfaceVariant */
+  --muted-foreground: #6b6b70; /* lightTextSecondary */
+  --accent: #f2f2f7;
+  --accent-foreground: #0a0a0a;
+  --destructive: #991b1b; /* error */
+  --destructive-foreground: #ffffff;
+  --border: #dcdce0; /* lightBorder */
+  --input: #c7c7cc; /* lightBorderStrong */
+  --ring: #0a0a0a;
+
+  --success: #14532d;
+  --success-muted: #f0fdf4;
+  --warning: #78350f;
+  --warning-muted: #fffbeb;
+  --danger: #991b1b;
+  --danger-muted: #fef2f2;
+
+  /* Item status chips (text / background) */
+  --status-active: #14532d;
+  --status-active-bg: #f0fdf4;
+  --status-pending: #404040;
+  --status-pending-bg: #efefef;
+  --status-inactive: #6b6b70;
+  --status-inactive-bg: #f7f7f8;
+  --status-maintenance: #78350f;
+  --status-maintenance-bg: #fffbeb;
+  --status-retired: #8e8e93;
+  --status-retired-bg: #f7f7f7;
+  --status-rejected: #991b1b;
+  --status-rejected-bg: #fef2f2;
+
+  --sidebar: #ffffff;
+  --sidebar-foreground: #1c1c1e;
+  --sidebar-accent: #f2f2f7;
+  --sidebar-border: #dcdce0;
+
+  /* Chart ramp (AppTheme.chartColors) */
+  --chart-1: #0a0a0a;
+  --chart-2: #404040;
+  --chart-3: #737373;
+  --chart-4: #a3a3a3;
+  --chart-5: #d4d4d4;
+  --chart-6: #14532d;
+  --chart-7: #78350f;
+  --chart-8: #991b1b;
+}
+
+.dark {
+  --background: #050505; /* darkBg */
+  --foreground: #f5f5f5; /* darkText */
+  --card: #0f0f0f; /* darkSurface */
+  --card-foreground: #f5f5f5;
+  --popover: #141414; /* darkCard */
+  --popover-foreground: #f5f5f5;
+  --primary: #f5f5f5;
+  --primary-foreground: #0a0a0a;
+  --secondary: #1f1f1f;
+  --secondary-foreground: #f5f5f5;
+  --muted: #151515; /* darkSurfaceVariant */
+  --muted-foreground: #a3a3a3; /* darkTextSecondary */
+  --accent: #1f1f1f;
+  --accent-foreground: #f5f5f5;
+  --destructive: #f87171;
+  --destructive-foreground: #0a0a0a;
+  --border: #262626; /* darkBorder */
+  --input: #404040; /* darkBorderStrong */
+  --ring: #d4d4d4;
+
+  --success: #86efac;
+  --success-muted: #0d2616;
+  --warning: #fcd34d;
+  --warning-muted: #2a1c08;
+  --danger: #fca5a5;
+  --danger-muted: #2b1010;
+
+  --status-active: #86efac;
+  --status-active-bg: #0d2616;
+  --status-pending: #d4d4d4;
+  --status-pending-bg: #262626;
+  --status-inactive: #a3a3a3;
+  --status-inactive-bg: #1a1a1a;
+  --status-maintenance: #fcd34d;
+  --status-maintenance-bg: #2a1c08;
+  --status-retired: #8e8e8e;
+  --status-retired-bg: #1a1a1a;
+  --status-rejected: #fca5a5;
+  --status-rejected-bg: #2b1010;
+
+  --sidebar: #0a0a0a;
+  --sidebar-foreground: #f5f5f5;
+  --sidebar-accent: #1f1f1f;
+  --sidebar-border: #262626;
+
+  --chart-1: #f5f5f5;
+  --chart-2: #d4d4d4;
+  --chart-3: #a3a3a3;
+  --chart-4: #737373;
+  --chart-5: #404040;
+  --chart-6: #86efac;
+  --chart-7: #fcd34d;
+  --chart-8: #fca5a5;
+}
+
+@theme inline {
+  --font-sans:
+    'Montserrat Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --color-success: var(--success);
+  --color-success-muted: var(--success-muted);
+  --color-warning: var(--warning);
+  --color-warning-muted: var(--warning-muted);
+  --color-danger: var(--danger);
+  --color-danger-muted: var(--danger-muted);
+
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-border: var(--sidebar-border);
+
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-chart-6: var(--chart-6);
+  --color-chart-7: var(--chart-7);
+  --color-chart-8: var(--chart-8);
+
+  /* AppTheme.shadowSm / shadowMd */
+  --shadow-card: 0 2px 4px rgb(0 0 0 / 0.05), 0 4px 12px rgb(0 0 0 / 0.03);
+  --shadow-raised: 0 4px 8px rgb(0 0 0 / 0.04), 0 8px 20px rgb(0 0 0 / 0.025);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    @apply antialiased;
+  }
+  body {
+    @apply bg-background text-foreground font-sans;
+    font-feature-settings: 'tnum' 1;
+  }
+  h1,
+  h2,
+  h3 {
+    @apply tracking-tight;
+  }
+}

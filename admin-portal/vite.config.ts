@@ -1,0 +1,54 @@
+import tailwindcss from '@tailwindcss/vite'
+import { tanstackRouter } from '@tanstack/router-plugin/vite'
+import react from '@vitejs/plugin-react'
+import { defineConfig } from 'vitest/config'
+
+export default defineConfig({
+  plugins: [
+    // Must run before the React plugin: it generates src/routeTree.gen.ts
+    // from the files in src/routes.
+    tanstackRouter({ target: 'react', autoCodeSplitting: true }),
+    react(),
+    tailwindcss(),
+  ],
+  resolve: {
+    // "@/..." comes from tsconfig.app.json "paths".
+    tsconfigPaths: true,
+  },
+  server: { port: 5173, strictPort: true },
+  preview: { port: 4173, strictPort: true },
+  build: {
+    sourcemap: false,
+    target: 'es2023',
+    // The Firebase SDK alone is ~680 kB (about 200 kB gzipped) and cannot be
+    // split further; it sits in its own long-cached chunk.
+    chunkSizeWarningLimit: 800,
+    rolldownOptions: {
+      output: {
+        // Keep the big, rarely-changing libraries in their own files so a
+        // portal release does not make browsers download Firebase again.
+        codeSplitting: {
+          groups: [
+            {
+              name: 'firebase',
+              test: /node_modules[\\/](@firebase|firebase)[\\/]/,
+              priority: 30,
+            },
+            {
+              name: 'react',
+              test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/,
+              priority: 20,
+            },
+            { name: 'tanstack', test: /node_modules[\\/]@tanstack[\\/]/, priority: 10 },
+          ],
+        },
+      },
+    },
+  },
+  test: {
+    environment: 'jsdom',
+    include: ['tests/unit/**/*.test.{ts,tsx}'],
+    setupFiles: ['tests/unit/setup.ts'],
+    restoreMocks: true,
+  },
+})

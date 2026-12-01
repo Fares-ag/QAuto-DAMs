@@ -1,0 +1,80 @@
+import {
+  BarChart3Icon,
+  BoxesIcon,
+  Building2Icon,
+  ClipboardCheckIcon,
+  DatabaseIcon,
+  FileSpreadsheetIcon,
+  FileTextIcon,
+  IdCardIcon,
+  LayoutDashboardIcon,
+  MapPinIcon,
+  QrCodeIcon,
+  SettingsIcon,
+  ShieldCheckIcon,
+  TagsIcon,
+  UsersIcon,
+  type LucideIcon,
+} from 'lucide-react'
+
+export interface NavItem {
+  label: string
+  icon: LucideIcon
+  /**
+   * The route, once the page exists. Sections still being built have none:
+   * they are listed (so admins can see what is coming) but cannot be opened.
+   */
+  to?: '/' | '/assets'
+}
+
+export interface NavGroup {
+  label: string
+  items: NavItem[]
+}
+
+/** The sidebar. Mirrors the route list in the portal plan. */
+export const NAV_GROUPS: NavGroup[] = [
+  {
+    label: 'Overview',
+    items: [{ label: 'Dashboard', icon: LayoutDashboardIcon, to: '/' }],
+  },
+  {
+    label: 'Assets',
+    items: [
+      { label: 'All assets', icon: BoxesIcon, to: '/assets' },
+      { label: 'Approvals', icon: ClipboardCheckIcon },
+      { label: 'QR labels', icon: QrCodeIcon },
+      { label: 'Import', icon: FileSpreadsheetIcon },
+    ],
+  },
+  {
+    label: 'People & access',
+    items: [
+      { label: 'Users', icon: UsersIcon },
+      { label: 'Roles', icon: ShieldCheckIcon },
+      { label: 'Staff', icon: IdCardIcon },
+    ],
+  },
+  {
+    label: 'Organisation',
+    items: [
+      { label: 'Departments', icon: Building2Icon },
+      { label: 'Locations', icon: MapPinIcon },
+      { label: 'Categories', icon: TagsIcon },
+    ],
+  },
+  {
+    label: 'Insights',
+    items: [
+      { label: 'Reports', icon: FileTextIcon },
+      { label: 'Analytics', icon: BarChart3Icon },
+    ],
+  },
+  {
+    label: 'System',
+    items: [
+      { label: 'Data audit', icon: DatabaseIcon },
+      { label: 'Settings', icon: SettingsIcon },
+    ],
+  },
+]
