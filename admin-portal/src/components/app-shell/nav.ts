@@ -24,7 +24,17 @@ export interface NavItem {
    * The route, once the page exists. Sections still being built have none:
    * they are listed (so admins can see what is coming) but cannot be opened.
    */
-  to?: '/' | '/assets' | '/users' | '/roles' | '/staff'
+  to?:
+    | '/'
+    | '/assets'
+    | '/users'
+    | '/roles'
+    | '/staff'
+    | '/org/departments'
+    | '/org/locations'
+    | '/org/categories'
+    | '/audit'
+    | '/settings'
 }
 
 export interface NavGroup {
@@ -58,9 +68,9 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     label: 'Organisation',
     items: [
-      { label: 'Departments', icon: Building2Icon },
-      { label: 'Locations', icon: MapPinIcon },
-      { label: 'Categories', icon: TagsIcon },
+      { label: 'Departments', icon: Building2Icon, to: '/org/departments' },
+      { label: 'Locations', icon: MapPinIcon, to: '/org/locations' },
+      { label: 'Categories', icon: TagsIcon, to: '/org/categories' },
     ],
   },
   {
@@ -73,8 +83,8 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     label: 'System',
     items: [
-      { label: 'Data audit', icon: DatabaseIcon },
-      { label: 'Settings', icon: SettingsIcon },
+      { label: 'Data audit', icon: DatabaseIcon, to: '/audit' },
+      { label: 'Settings', icon: SettingsIcon, to: '/settings' },
     ],
   },
 ]

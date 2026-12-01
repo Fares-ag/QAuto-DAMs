@@ -14,9 +14,14 @@ import { Route as LoginRouteImport } from './routes/login'
 import { Route as NoAccessRouteImport } from './routes/no-access'
 import { Route as AppIndexRouteImport } from './routes/_app/index'
 import { Route as AppAssetsRouteImport } from './routes/_app/assets'
+import { Route as AppAuditRouteImport } from './routes/_app/audit'
 import { Route as AppRolesRouteImport } from './routes/_app/roles'
+import { Route as AppSettingsRouteImport } from './routes/_app/settings'
 import { Route as AppStaffRouteImport } from './routes/_app/staff'
 import { Route as AppUsersRouteImport } from './routes/_app/users'
+import { Route as AppOrgCategoriesRouteImport } from './routes/_app/org/categories'
+import { Route as AppOrgDepartmentsRouteImport } from './routes/_app/org/departments'
+import { Route as AppOrgLocationsRouteImport } from './routes/_app/org/locations'
 
 const AppRoute = AppRouteImport.update({
   id: '/_app',
@@ -42,9 +47,19 @@ const AppAssetsRoute = AppAssetsRouteImport.update({
   path: '/assets',
   getParentRoute: () => AppRoute,
 } as any)
+const AppAuditRoute = AppAuditRouteImport.update({
+  id: '/audit',
+  path: '/audit',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppRolesRoute = AppRolesRouteImport.update({
   id: '/roles',
   path: '/roles',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppSettingsRoute = AppSettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
   getParentRoute: () => AppRoute,
 } as any)
 const AppStaffRoute = AppStaffRouteImport.update({
@@ -57,24 +72,49 @@ const AppUsersRoute = AppUsersRouteImport.update({
   path: '/users',
   getParentRoute: () => AppRoute,
 } as any)
+const AppOrgCategoriesRoute = AppOrgCategoriesRouteImport.update({
+  id: '/org/categories',
+  path: '/org/categories',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppOrgDepartmentsRoute = AppOrgDepartmentsRouteImport.update({
+  id: '/org/departments',
+  path: '/org/departments',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppOrgLocationsRoute = AppOrgLocationsRouteImport.update({
+  id: '/org/locations',
+  path: '/org/locations',
+  getParentRoute: () => AppRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
   '/login': typeof LoginRoute
   '/no-access': typeof NoAccessRoute
   '/assets': typeof AppAssetsRoute
+  '/audit': typeof AppAuditRoute
   '/roles': typeof AppRolesRoute
+  '/settings': typeof AppSettingsRoute
   '/staff': typeof AppStaffRoute
   '/users': typeof AppUsersRoute
+  '/org/categories': typeof AppOrgCategoriesRoute
+  '/org/departments': typeof AppOrgDepartmentsRoute
+  '/org/locations': typeof AppOrgLocationsRoute
 }
 export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/no-access': typeof NoAccessRoute
   '/assets': typeof AppAssetsRoute
+  '/audit': typeof AppAuditRoute
   '/roles': typeof AppRolesRoute
+  '/settings': typeof AppSettingsRoute
   '/staff': typeof AppStaffRoute
   '/users': typeof AppUsersRoute
   '/': typeof AppIndexRoute
+  '/org/categories': typeof AppOrgCategoriesRoute
+  '/org/departments': typeof AppOrgDepartmentsRoute
+  '/org/locations': typeof AppOrgLocationsRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -82,27 +122,60 @@ export interface FileRoutesById {
   '/login': typeof LoginRoute
   '/no-access': typeof NoAccessRoute
   '/_app/assets': typeof AppAssetsRoute
+  '/_app/audit': typeof AppAuditRoute
   '/_app/roles': typeof AppRolesRoute
+  '/_app/settings': typeof AppSettingsRoute
   '/_app/staff': typeof AppStaffRoute
   '/_app/users': typeof AppUsersRoute
   '/_app/': typeof AppIndexRoute
+  '/_app/org/categories': typeof AppOrgCategoriesRoute
+  '/_app/org/departments': typeof AppOrgDepartmentsRoute
+  '/_app/org/locations': typeof AppOrgLocationsRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
-    '/' | '/login' | '/no-access' | '/assets' | '/roles' | '/staff' | '/users'
+    | '/'
+    | '/login'
+    | '/no-access'
+    | '/assets'
+    | '/audit'
+    | '/roles'
+    | '/settings'
+    | '/staff'
+    | '/users'
+    | '/org/categories'
+    | '/org/departments'
+    | '/org/locations'
   fileRoutesByTo: FileRoutesByTo
-  to: '/login' | '/no-access' | '/assets' | '/roles' | '/staff' | '/users' | '/'
+  to:
+    | '/login'
+    | '/no-access'
+    | '/assets'
+    | '/audit'
+    | '/roles'
+    | '/settings'
+    | '/staff'
+    | '/users'
+    | '/'
+    | '/org/categories'
+    | '/org/departments'
+    | '/org/locations'
   id:
     | '__root__'
     | '/_app'
     | '/login'
     | '/no-access'
     | '/_app/assets'
+    | '/_app/audit'
     | '/_app/roles'
+    | '/_app/settings'
     | '/_app/staff'
     | '/_app/users'
     | '/_app/'
+    | '/_app/org/categories'
+    | '/_app/org/departments'
+    | '/_app/org/locations'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -148,11 +221,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppAssetsRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/audit': {
+      id: '/_app/audit'
+      path: '/audit'
+      fullPath: '/audit'
+      preLoaderRoute: typeof AppAuditRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/roles': {
       id: '/_app/roles'
       path: '/roles'
       fullPath: '/roles'
       preLoaderRoute: typeof AppRolesRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/settings': {
+      id: '/_app/settings'
+      path: '/settings'
+      fullPath: '/settings'
+      preLoaderRoute: typeof AppSettingsRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/staff': {
@@ -169,23 +256,54 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppUsersRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/org/categories': {
+      id: '/_app/org/categories'
+      path: '/org/categories'
+      fullPath: '/org/categories'
+      preLoaderRoute: typeof AppOrgCategoriesRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/org/departments': {
+      id: '/_app/org/departments'
+      path: '/org/departments'
+      fullPath: '/org/departments'
+      preLoaderRoute: typeof AppOrgDepartmentsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/org/locations': {
+      id: '/_app/org/locations'
+      path: '/org/locations'
+      fullPath: '/org/locations'
+      preLoaderRoute: typeof AppOrgLocationsRouteImport
+      parentRoute: typeof AppRoute
+    }
   }
 }
 
 interface AppRouteChildren {
   AppAssetsRoute: typeof AppAssetsRoute
+  AppAuditRoute: typeof AppAuditRoute
   AppRolesRoute: typeof AppRolesRoute
+  AppSettingsRoute: typeof AppSettingsRoute
   AppStaffRoute: typeof AppStaffRoute
   AppUsersRoute: typeof AppUsersRoute
   AppIndexRoute: typeof AppIndexRoute
+  AppOrgCategoriesRoute: typeof AppOrgCategoriesRoute
+  AppOrgDepartmentsRoute: typeof AppOrgDepartmentsRoute
+  AppOrgLocationsRoute: typeof AppOrgLocationsRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
   AppAssetsRoute: AppAssetsRoute,
+  AppAuditRoute: AppAuditRoute,
   AppRolesRoute: AppRolesRoute,
+  AppSettingsRoute: AppSettingsRoute,
   AppStaffRoute: AppStaffRoute,
   AppUsersRoute: AppUsersRoute,
   AppIndexRoute: AppIndexRoute,
+  AppOrgCategoriesRoute: AppOrgCategoriesRoute,
+  AppOrgDepartmentsRoute: AppOrgDepartmentsRoute,
+  AppOrgLocationsRoute: AppOrgLocationsRoute,
 }
 
 const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)

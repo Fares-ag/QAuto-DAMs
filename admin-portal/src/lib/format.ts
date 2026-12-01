@@ -29,3 +29,8 @@ export function formatDateTime(date: Date | null | undefined, empty = '—'): st
 export function formatCount(value: number): string {
   return INTEGER.format(value)
 }
+
+/** "12 assets", "1 user": a count with its noun. */
+export function plural(count: number, one: string, many: string): string {
+  return `${formatCount(count)} ${count === 1 ? one : many}`
+}

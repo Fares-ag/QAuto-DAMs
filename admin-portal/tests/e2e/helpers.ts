@@ -21,6 +21,43 @@ export function emulatorAuth(): Auth {
   return getAuth(app)
 }
 
+/**
+ * The first document in `path` whose `field` equals `value`, once it
+ * satisfies `ready`. The page shows a write at once and the server gets it a
+ * moment later, so checks against Firestore have to wait for it.
+ */
+export async function waitForDoc(
+  path: string,
+  field: string,
+  value: string,
+  ready: (data: Record<string, unknown>) => boolean = () => true,
+) {
+  const db = emulatorDb()
+  let found: Record<string, unknown> | undefined
+  let id = ''
+  await expect
+    .poll(async () => {
+      const snapshot = await db.collection(path).where(field, '==', value).limit(1).get()
+      const document = snapshot.docs[0]
+      found = document?.data()
+      id = document?.id ?? ''
+      return found !== undefined && ready(found)
+    })
+    .toBe(true)
+  return { id, data: found ?? {} }
+}
+
+/** Waits until no document in `path` has `field` equal to `value`. */
+export async function waitForNoDoc(path: string, field: string, value: string) {
+  const db = emulatorDb()
+  await expect
+    .poll(
+      async () =>
+        (await db.collection(path).where(field, '==', value).limit(1).get()).size,
+    )
+    .toBe(0)
+}
+
 export async function signIn(page: Page, email: string, password: string = PASSWORD) {
   await page.getByLabel('Email').fill(email)
   await page.getByLabel('Password', { exact: true }).fill(password)

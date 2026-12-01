@@ -1,0 +1,128 @@
+// Guards for renaming and deleting organisation records, and the Data Audit
+// quality checks.
+import { describe, expect, it } from 'vitest'
+
+import { assetQualityFindings, countReferences, nameTaken } from '@/data/org-logic'
+import { parseItem } from '@/data/schema/item'
+
+const departments = [
+  { id: 'dept-fleet', name: 'Fleet' },
+  { id: 'dept-workshop', name: 'Workshop' },
+]
+const categories = [{ id: 'cat-vehicles', name: 'Vehicles' }]
+const locations = [{ id: 'loc-main', name: 'Main yard' }]
+
+describe('nameTaken', () => {
+  it('finds a clash whatever the case or spacing', () => {
+    expect(nameTaken(departments, '  fleet ', null)?.id).toBe('dept-fleet')
+  })
+
+  it('lets a record keep its own name', () => {
+    expect(nameTaken(departments, 'Fleet', 'dept-fleet')).toBeNull()
+  })
+
+  it('is free for a new or blank name', () => {
+    expect(nameTaken(departments, 'Paint shop', null)).toBeNull()
+    expect(nameTaken(departments, '   ', null)).toBeNull()
+  })
+})
+
+describe('countReferences', () => {
+  const items = [
+    parseItem('a', { departmentId: 'dept-fleet' }),
+    parseItem('b', { departmentId: 'fleet' }),
+    parseItem('c', { department: 'FLEET' }),
+    parseItem('d', { departmentId: 'dept-workshop' }),
+    parseItem('e', {}),
+  ]
+
+  it('counts references by id and by name', () => {
+    const fleet = departments[0]!
+    expect(countReferences(items, (item) => item.departmentId, departments, fleet)).toBe(
+      3,
+    )
+  })
+
+  it('does not count other records or empty references', () => {
+    const workshop = departments[1]!
+    expect(
+      countReferences(items, (item) => item.departmentId, departments, workshop),
+    ).toBe(1)
+  })
+})
+
+describe('assetQualityFindings', () => {
+  const find = (items: ReturnType<typeof parseItem>[]) =>
+    assetQualityFindings({ items, departments, categories, locations })
+  const ids = (items: ReturnType<typeof parseItem>[]) =>
+    find(items).map((finding) => finding.id)
+
+  const clean = parseItem('ok', {
+    assetId: 'A-1',
+    name: 'Clean asset',
+    departmentId: 'dept-fleet',
+    categoryId: 'cat-vehicles',
+    locationId: 'loc-main',
+    status: 'active',
+  })
+
+  it('finds nothing in tidy data', () => {
+    expect(find([clean])).toEqual([])
+  })
+
+  it('accepts legacy "available" as a real status', () => {
+    expect(ids([{ ...clean, status: 'available' }])).toEqual([])
+  })
+
+  it('flags asset IDs used more than once, ignoring case', () => {
+    const twin = { ...clean, id: 'ok2', assetId: 'a-1' }
+    const findings = find([clean, twin])
+    expect(findings.map((finding) => finding.id)).toEqual(['duplicate-asset-id'])
+    expect(findings[0]?.count).toBe(2)
+  })
+
+  it('flags missing names and asset IDs', () => {
+    expect(ids([parseItem('doc-1', { ...raw(), name: undefined })])).toContain(
+      'missing-name',
+    )
+    expect(ids([parseItem('doc-1', { ...raw(), assetId: undefined })])).toContain(
+      'missing-asset-id',
+    )
+  })
+
+  it('flags statuses that are not statuses, including a missing one', () => {
+    expect(ids([{ ...clean, status: 'In Use' }])).toEqual(['unrecognised-status'])
+    expect(ids([{ ...clean, status: null }])).toEqual(['unrecognised-status'])
+  })
+
+  it('tells a reference by name from one that points nowhere', () => {
+    expect(ids([{ ...clean, departmentId: 'fleet' }])).toEqual(['department-by-name'])
+    expect(ids([{ ...clean, departmentId: 'Marketing' }])).toEqual(['unknown-department'])
+    expect(ids([{ ...clean, departmentId: '' }])).toEqual(['missing-department'])
+    expect(ids([{ ...clean, categoryId: 'vehicles' }])).toEqual(['category-by-name'])
+    expect(ids([{ ...clean, categoryId: 'boats' }])).toEqual(['unknown-category'])
+    expect(ids([{ ...clean, locationId: 'Old depot' }])).toEqual(['unknown-location'])
+  })
+
+  it('gives a few example asset IDs, not all of them', () => {
+    const many = Array.from({ length: 8 }, (_, index) => ({
+      ...clean,
+      id: `i${index}`,
+      assetId: `A-${index}`,
+      status: 'In Use',
+    }))
+    const [finding] = find(many)
+    expect(finding?.count).toBe(8)
+    expect(finding?.examples).toHaveLength(5)
+  })
+})
+
+function raw(): Record<string, unknown> {
+  return {
+    assetId: 'A-9',
+    name: 'Named',
+    departmentId: 'dept-fleet',
+    categoryId: 'cat-vehicles',
+    status: 'active',
+  }
+}

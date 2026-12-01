@@ -4,7 +4,14 @@
 import { expect, test, type Page } from '@playwright/test'
 
 import { FINANCE_PERMISSIONS, OPERATOR_PERMISSIONS } from '../../scripts/seed-data.mjs'
-import { accounts, emulatorAuth, emulatorDb, signInAsAdmin } from './helpers'
+import {
+  accounts,
+  emulatorAuth,
+  emulatorDb,
+  signInAsAdmin,
+  waitForDoc,
+  waitForNoDoc,
+} from './helpers'
 
 const db = emulatorDb()
 const auth = emulatorAuth()
@@ -218,13 +225,8 @@ test.describe('staff', () => {
     await expect(row.getByRole('cell', { name: 'Workshop', exact: true })).toBeVisible()
     await expect(row.getByText('Active')).toBeVisible()
 
-    const found = await db
-      .collection('staff')
-      .where('displayName', '==', 'Tariq Temp')
-      .get()
-    expect(found.size).toBe(1)
-    const ref = found.docs[0].ref
-    expect(found.docs[0].data()).toMatchObject({
+    const created = await waitForDoc('staff', 'displayName', 'Tariq Temp')
+    expect(created.data).toMatchObject({
       displayName: 'Tariq Temp',
       departmentId: 'dept-workshop',
       isActive: true,
@@ -240,13 +242,18 @@ test.describe('staff', () => {
     await page.getByRole('menuitem', { name: 'Mark inactive' }).click()
     await page.getByRole('button', { name: 'Mark inactive' }).click()
     await expect(row.getByText('Inactive')).toBeVisible()
-    expect((await ref.get()).data()?.isActive).toBe(false)
+    await waitForDoc(
+      'staff',
+      'displayName',
+      'Tariq Temp',
+      (data) => data.isActive === false,
+    )
 
     await page.getByRole('button', { name: 'Actions for Tariq Temp' }).click()
     await page.getByRole('menuitem', { name: 'Delete' }).click()
     await page.getByRole('button', { name: 'Delete staff member' }).click()
     await expect(row).toHaveCount(0)
-    expect((await ref.get()).exists).toBe(false)
+    await waitForNoDoc('staff', 'displayName', 'Tariq Temp')
   })
 
   test('can create a sign-in account along with the staff record', async ({ page }) => {
