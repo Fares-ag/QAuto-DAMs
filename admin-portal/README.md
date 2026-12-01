@@ -8,10 +8,12 @@ It is replacing `apps/super_admin` (the Flutter-web admin portal). Until it
 reaches parity, both exist. The plan and the phase list are in
 [docs/PLAN.md](docs/PLAN.md).
 
-**Status: Phases 0 and 1.** Sign-in and the access gate, the app shell, the
-data layer, a live dashboard, a read-only asset list, and people and access
-(users, roles, staff) work. Everything marked "Soon" in the sidebar is still
-to come.
+**Status: feature-complete (Phases 0 to 4), live at
+<https://qauto-dam-admin.web.app>.** Sign-in and the access gate, dashboard,
+assets (list, add, edit, check-out and check-in, approvals, QR labels), people
+and access (users, roles, staff), organisation (departments, locations,
+categories), reports, analytics, Excel import, data audit and settings.
+`apps/super_admin` has not been retired yet (Phase 5).
 
 ## How it fits with the rest of the repo
 
@@ -75,6 +77,15 @@ npm run e2e            # browser tests against the emulators (Playwright)
 `npm run e2e` starts the emulators, seeds them, starts the dev server and runs
 the tests. It needs a browser: either `npx playwright install chromium` once,
 or set `PW_CHANNEL=chrome` (or `msedge`) to use one already installed.
+
+Before a release, also run the browser tests against a production build
+served under the live site's security headers. The dev server sends none, and
+a header can block things the tests would otherwise never notice (it did with
+PDF generation):
+
+```sh
+npx vite build --mode development && CSP_CHECK=1 npm run e2e
+```
 
 The shared contract also has a Dart half. From the repo root:
 

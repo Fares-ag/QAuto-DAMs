@@ -5,15 +5,15 @@
 Approved 2026-12-01. This file is the plan as approved; the notes here track
 what has been built and where the build departed from it.
 
-| Phase                                   | State                                 |
-| --------------------------------------- | ------------------------------------- |
-| Track A, Phase 0: foundations           | Built, verified locally. Not deployed |
-| Track A, Phase 1: people and access     | Built, verified locally. Not deployed |
-| Track A, Phase 2: organisation          | Not started                           |
-| Track A, Phase 3: assets                | Not started (read-only list exists)   |
-| Track A, Phase 4: insight and import    | Not started (basic dashboard exists)  |
-| Track A, Phase 5: cutover               | Not started                           |
-| Track B: admin mode in the Operator app | Not started                           |
+| Phase                                   | State                     |
+| --------------------------------------- | ------------------------- |
+| Track A, Phase 0: foundations           | Built, verified, deployed |
+| Track A, Phase 1: people and access     | Built, verified, deployed |
+| Track A, Phase 2: organisation          | Built, verified, deployed |
+| Track A, Phase 3: assets                | Built, verified, deployed |
+| Track A, Phase 4: insight and import    | Built, verified, deployed |
+| Track A, Phase 5: cutover               | Not started               |
+| Track B: admin mode in the Operator app | Not started               |
 
 Where Phase 0 differs from the text below:
 
@@ -55,6 +55,33 @@ Where Phase 1 differs from the text below:
   from the role you hold yourself (checked in the portal and in the function).
 - **`syncRoleHolders` must be deployed** (`firebase deploy --only functions`)
   before the Roles page is used against production.
+
+Where Phases 2 to 4 differ from the text below:
+
+- **One edit form covers the Flutter detail dialogs.** Shelf life, condition,
+  warranty, maintenance and the SAP code are fields on the asset form, written
+  to the same `customFields.*` paths, instead of six separate dialogs.
+  Reminders are shown on the asset page; adding one from the portal is not
+  built yet (`addReminder` exists in `src/data/item-activity.ts`).
+- **A finance edit is part of the normal edit.** Changing any finance field
+  asks for a signature and writes a `finance_edit` history row as well as the
+  `update` row, as the Flutter finance form does.
+- **Saving an asset repairs references stored by name** (`fleet` becomes the
+  Fleet department's id), and records those fields as changed.
+- **Excel import** lets the admin choose the department, category and status,
+  writes each asset with its history row in one batch, and advances the asset
+  counter. Uploading a real spreadsheet has unit tests but no browser test.
+- **Analytics**: average value is over assets that have a price; the "Active
+  staff" tile became "Current value"; ranges longer than 90 days show only
+  the monthly chart; a range is capped at 20,000 history rows with a notice.
+- **Reports**: department and category match by id or name everywhere; the
+  PDFs keep Arabic text; very large inventories (around 10,000 assets) take
+  10 to 20 seconds to render and block the tab while they do.
+- **QR labels**: codes are vector and 19 mm (what the Flutter layout actually
+  prints inside its 22 mm frame); names are capped at two lines.
+- **The security headers allow WebAssembly** (`'wasm-unsafe-eval'`) because
+  the PDF engine needs it. Found by running the browser tests under the live
+  headers; see the README.
 
 Things that changed in the Flutter apps after the plan was written, which
 later phases need to pick up:

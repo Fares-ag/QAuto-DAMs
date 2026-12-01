@@ -51,7 +51,7 @@ pick another and use it everywhere below.
         "headers": [
           {
             "key": "Content-Security-Policy",
-            "value": "default-src 'self'; script-src 'self' https://www.google.com/recaptcha/ https://www.gstatic.com/recaptcha/; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://firebasestorage.googleapis.com https://*.firebasestorage.app; font-src 'self'; connect-src 'self' https://*.googleapis.com https://*.cloudfunctions.net https://*.firebasestorage.app https://www.google.com/recaptcha/; frame-src https://www.google.com/recaptcha/ https://recaptcha.google.com/recaptcha/; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'"
+            "value": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://www.google.com/recaptcha/ https://www.gstatic.com/recaptcha/; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://firebasestorage.googleapis.com https://*.firebasestorage.app; font-src 'self'; connect-src 'self' data: https://*.googleapis.com https://*.cloudfunctions.net https://*.firebasestorage.app https://www.google.com/recaptcha/; frame-src https://www.google.com/recaptcha/ https://recaptcha.google.com/recaptcha/; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'"
           },
           { "key": "X-Content-Type-Options", "value": "nosniff" },
           { "key": "X-Frame-Options", "value": "DENY" },
@@ -82,6 +82,10 @@ What the headers do:
   `style-src 'unsafe-inline'` is needed for inline `style` attributes (the
   table's row positions, toasts). `frame-ancestors 'none'` stops the portal
   being framed by another site.
+- `'wasm-unsafe-eval'` and `data:` in `connect-src` are for the PDF engine
+  (reports and QR labels): its layout code is WebAssembly, loaded from an
+  embedded `data:` URL. This allows WebAssembly to compile; it does not allow
+  JavaScript `eval`.
 - `index.html` is never cached, so a release is picked up on the next load.
   Files under `/assets/` have content hashes in their names and are cached
   for a year.

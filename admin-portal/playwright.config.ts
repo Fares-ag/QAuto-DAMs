@@ -9,6 +9,12 @@ import { defineConfig, devices } from '@playwright/test'
 // of Playwright's downloaded Chromium.
 const channel = process.env.PW_CHANNEL
 
+// CSP_CHECK=1 serves the build in dist/ under the live site's security
+// headers instead of the dev server. Build it for the emulators first:
+//   npx vite build --mode development && CSP_CHECK=1 npm run e2e
+const cspCheck = Boolean(process.env.CSP_CHECK)
+const origin = cspCheck ? 'http://127.0.0.1:4173' : 'http://127.0.0.1:5173'
+
 export default defineConfig({
   testDir: 'tests/e2e',
   // One emulator, one data set: tests that change data must not overlap.
@@ -20,7 +26,7 @@ export default defineConfig({
   timeout: 30_000,
   expect: { timeout: 10_000 },
   use: {
-    baseURL: 'http://127.0.0.1:5173',
+    baseURL: origin,
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
   },
@@ -31,9 +37,12 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: 'npm run dev -- --host 127.0.0.1',
-    url: 'http://127.0.0.1:5173',
-    reuseExistingServer: !process.env.CI,
-    timeout: 60_000,
+    command: cspCheck
+      ? 'npx vite preview --host 127.0.0.1'
+      : 'npm run dev -- --host 127.0.0.1',
+    url: origin,
+    // Never reuse a preview server: it may be serving older headers.
+    reuseExistingServer: !cspCheck && !process.env.CI,
+    timeout: 120_000,
   },
 })

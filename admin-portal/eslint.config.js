@@ -68,7 +68,7 @@ export default defineConfig([
     rules: { '@typescript-eslint/consistent-type-imports': 'off' },
   },
   {
-    files: ['tests/e2e/**/*.ts', 'playwright.config.ts'],
+    files: ['tests/e2e/**/*.ts', 'playwright.config.ts', 'vite.config.ts'],
     extends: [js.configs.recommended, tseslint.configs.recommendedTypeChecked],
     languageOptions: {
       ecmaVersion: 2023,
@@ -78,7 +78,7 @@ export default defineConfig([
     rules: { '@typescript-eslint/no-floating-promises': 'error' },
   },
   {
-    files: ['scripts/**/*.mjs', 'vite.config.ts', 'eslint.config.js'],
+    files: ['scripts/**/*.mjs', 'eslint.config.js'],
     extends: [js.configs.recommended],
     languageOptions: { ecmaVersion: 2023, globals: globals.node },
   },

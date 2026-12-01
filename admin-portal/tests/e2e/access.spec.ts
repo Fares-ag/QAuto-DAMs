@@ -118,11 +118,11 @@ test.describe('sign-in and access', () => {
     await expect(page).toHaveURL(/\/assets\?status=pending/)
   })
 
-  test('a redirect to another site is ignored', async ({ page }) => {
+  test('a redirect to another site is ignored', async ({ page, baseURL }) => {
     await page.goto('/login?redirect=https%3A%2F%2Fevil.example%2F')
     await signIn(page, accounts.admin.email)
     await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible()
-    expect(new URL(page.url()).origin).toBe('http://127.0.0.1:5173')
+    expect(new URL(page.url()).origin).toBe(new URL(baseURL ?? '').origin)
   })
 
   test('forgot password asks for the email first, then answers neutrally', async ({
