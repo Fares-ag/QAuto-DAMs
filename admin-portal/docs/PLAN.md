@@ -5,15 +5,15 @@
 Approved 2026-12-01. This file is the plan as approved; the notes here track
 what has been built and where the build departed from it.
 
-| Phase                                 | State                                 |
-| ------------------------------------- | ------------------------------------- |
-| Track A, Phase 0: foundations         | Built, verified locally. Not deployed |
-| Track A, Phase 1: people and access   | Built, verified locally. Not deployed |
-| Track A, Phase 2: organisation        | Not started                           |
-| Track A, Phase 3: assets              | Not started (read-only list exists)   |
-| Track A, Phase 4: insight and import  | Not started (basic dashboard exists)  |
-| Track A, Phase 5: cutover             | Not started                           |
-| Track B: admin mode in the Operator app | Not started                         |
+| Phase                                   | State                                 |
+| --------------------------------------- | ------------------------------------- |
+| Track A, Phase 0: foundations           | Built, verified locally. Not deployed |
+| Track A, Phase 1: people and access     | Built, verified locally. Not deployed |
+| Track A, Phase 2: organisation          | Not started                           |
+| Track A, Phase 3: assets                | Not started (read-only list exists)   |
+| Track A, Phase 4: insight and import    | Not started (basic dashboard exists)  |
+| Track A, Phase 5: cutover               | Not started                           |
+| Track B: admin mode in the Operator app | Not started                           |
 
 Where Phase 0 differs from the text below:
 
