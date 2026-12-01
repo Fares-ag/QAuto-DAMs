@@ -281,6 +281,27 @@ class HistoryEntry extends FirestoreModel {
   }
 }
 
+const _monthAbbreviations = [
+  'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+  'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+];
+
+/// "5 Dec 2026". Kept here so models need no formatting dependency.
+String formatShortDate(DateTime date) =>
+    '${date.day} ${_monthAbbreviations[date.month - 1]} ${date.year}';
+
+/// Who an item is handed to at check-out: a staff record, or a typed name
+/// for someone who is not in the staff list.
+class CheckoutParty {
+  const CheckoutParty({this.staffId, required this.name});
+
+  factory CheckoutParty.staff(StaffMember staff) =>
+      CheckoutParty(staffId: staff.id, name: staff.displayName);
+
+  final String? staffId;
+  final String name;
+}
+
 List<String>? _fieldKeysFromHistoryMetadata(Map<String, dynamic>? m) {
   if (m == null) return null;
   final fields = m['fields'];
@@ -318,9 +339,11 @@ extension HistoryEntryDisplay on HistoryEntry {
       case 'status_update':
         return 'Status changed';
       case 'check_in':
-        return 'Checked in';
+        final from = staffName;
+        return from == null ? 'Checked in' : 'Returned by $from';
       case 'check_out':
-        return 'Checked out';
+        final to = staffName;
+        return to == null ? 'Checked out' : 'Checked out to $to';
       case 'finance_edit':
         return 'Finance edit';
       default:
@@ -330,8 +353,40 @@ extension HistoryEntryDisplay on HistoryEntry {
     }
   }
 
+  /// Person the item was handed to (check-out) or who returned it
+  /// (check-in), when the entry recorded one.
+  String? get staffName {
+    final m = metadata;
+    if (m == null) return null;
+    final returnedBy = m['returnedByName'];
+    if (returnedBy != null && returnedBy.toString().trim().isNotEmpty) {
+      return returnedBy.toString().trim();
+    }
+    final name = m['staffName'];
+    if (name != null && name.toString().trim().isNotEmpty) {
+      return name.toString().trim();
+    }
+    return null;
+  }
+
+  /// Due-back date recorded with a check-out, if any.
+  DateTime? get dueBackAt => _parseTimestamp(metadata?['dueBackAt']);
+
   /// Second line for list tiles: notes, field list, asset name, etc.
   String? get displaySubtitle {
+    final a = action.toLowerCase().trim();
+    if (a == 'check_out' || a == 'check_in') {
+      final parts = <String>[];
+      final due = dueBackAt;
+      if (a == 'check_out' && due != null) {
+        parts.add('Due back ${formatShortDate(due)}');
+      }
+      if (a == 'check_in' && metadata?['wasOverdue'] == true) {
+        parts.add('Returned late');
+      }
+      if (notes != null && notes!.trim().isNotEmpty) parts.add(notes!.trim());
+      return parts.isEmpty ? null : parts.join(' · ');
+    }
     if (notes != null && notes!.trim().isNotEmpty) return notes!.trim();
     final keys = _fieldKeysFromHistoryMetadata(metadata);
     if (keys != null && keys.isNotEmpty) {
@@ -477,6 +532,11 @@ class InventoryItem extends FirestoreModel {
     this.assetNumber,
     this.createdAt,
     this.updatedAt,
+    this.checkedOutBy,
+    this.checkedOutAt,
+    this.checkedOutToId,
+    this.checkedOutToName,
+    this.dueBackAt,
   });
 
   final String assetId;
@@ -528,6 +588,36 @@ class InventoryItem extends FirestoreModel {
   final String? assetNumber;
   final DateTime? createdAt;
   final DateTime? updatedAt;
+
+  // Check-out state. Written only by HistoryService in a transaction, so
+  // these are read here and deliberately left out of [toJson].
+  /// Uid of the operator who handed the item over.
+  final String? checkedOutBy;
+  final DateTime? checkedOutAt;
+
+  /// Staff record the item was handed to (null for a free-text name or for
+  /// check-outs made before staff hand-over existed).
+  final String? checkedOutToId;
+  final String? checkedOutToName;
+
+  /// When the item is expected back (end of the chosen day), if a date was set.
+  final DateTime? dueBackAt;
+
+  bool get isCheckedOut => checkedOutBy != null && checkedOutBy!.isNotEmpty;
+
+  bool isOverdueAt(DateTime now) =>
+      isCheckedOut && dueBackAt != null && dueBackAt!.isBefore(now);
+
+  bool get isOverdue => isOverdueAt(DateTime.now());
+
+  /// Whole days until the item is due (negative when overdue), or null when
+  /// it is not checked out or has no due date.
+  int? daysUntilDue(DateTime now) {
+    if (!isCheckedOut || dueBackAt == null) return null;
+    final today = DateTime(now.year, now.month, now.day);
+    final due = DateTime(dueBackAt!.year, dueBackAt!.month, dueBackAt!.day);
+    return due.difference(today).inDays;
+  }
 
   factory InventoryItem.fromJson(String id, Map<String, dynamic> json) {
     return InventoryItem(
@@ -588,6 +678,11 @@ class InventoryItem extends FirestoreModel {
       assetNumber: _stringFromUnknown(json['assetNumber']),
       createdAt: _parseTimestamp(json['createdAt']),
       updatedAt: _parseTimestamp(json['updatedAt']),
+      checkedOutBy: _stringFromUnknown(json['checkedOutBy']),
+      checkedOutAt: _parseTimestamp(json['checkedOutAt']),
+      checkedOutToId: _stringFromUnknown(json['checkedOutToId']),
+      checkedOutToName: _stringFromUnknown(json['checkedOutToName']),
+      dueBackAt: _parseTimestamp(json['dueBackAt']),
     );
   }
 
@@ -647,6 +742,21 @@ class InventoryItem extends FirestoreModel {
       if (assetNumber != null) 'assetNumber': assetNumber,
       if (createdAt != null) 'createdAt': Timestamp.fromDate(createdAt!),
       if (updatedAt != null) 'updatedAt': Timestamp.fromDate(updatedAt!),
+    };
+  }
+
+  /// [toJson] plus the check-out state, for the on-device list cache only.
+  /// Never write this to Firestore: check-out state belongs to the
+  /// check-in/out transaction.
+  Map<String, dynamic> toCacheJson() {
+    return {
+      ...toJson(),
+      if (checkedOutBy != null) 'checkedOutBy': checkedOutBy,
+      if (checkedOutAt != null)
+        'checkedOutAt': Timestamp.fromDate(checkedOutAt!),
+      if (checkedOutToId != null) 'checkedOutToId': checkedOutToId,
+      if (checkedOutToName != null) 'checkedOutToName': checkedOutToName,
+      if (dueBackAt != null) 'dueBackAt': Timestamp.fromDate(dueBackAt!),
     };
   }
 }

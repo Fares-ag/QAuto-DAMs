@@ -4,6 +4,9 @@ import 'package:flutter/material.dart';
 import '../services/auth_session_service.dart';
 import '../services/firebase_services.dart';
 import '../services/permission_service.dart';
+import '../theme/app_theme.dart';
+import 'porcelain.dart';
+import 'porcelain_layout.dart';
 
 /// Decides whether the signed-in account may use this portal before any of
 /// its screens are built.
@@ -110,48 +113,80 @@ class _PortalAccessGateState extends State<PortalAccessGate> {
         return widget.child;
       case _PortalAccess.checking:
         return const Scaffold(
-          body: Center(child: CircularProgressIndicator()),
+          backgroundColor: AppTheme.lightBg,
+          body: Center(
+            child: SizedBox(
+              width: 26,
+              height: 26,
+              child: CircularProgressIndicator(strokeWidth: 2.5),
+            ),
+          ),
         );
       case _PortalAccess.denied:
-        final theme = Theme.of(context);
         return Scaffold(
+          backgroundColor: AppTheme.lightBg,
           body: SafeArea(
             child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 420),
-                child: Padding(
-                  padding: const EdgeInsets.all(24),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.lock_outline,
-                          size: 56, color: theme.colorScheme.error),
-                      const SizedBox(height: 16),
-                      Text(
-                        'No access to the ${widget.portalName} portal',
-                        style: theme.textTheme.titleLarge,
-                        textAlign: TextAlign.center,
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        '${widget.user.email ?? 'This account'} is not set up '
-                        'for this portal. Sign in with a different account, '
-                        'or ask an administrator to grant access.',
-                        style: theme.textTheme.bodyMedium,
-                        textAlign: TextAlign.center,
-                      ),
-                      const SizedBox(height: 24),
-                      FilledButton.icon(
-                        onPressed: _signOut,
-                        icon: const Icon(Icons.logout),
-                        label: const Text('Sign out'),
-                      ),
-                      const SizedBox(height: 8),
-                      TextButton(
-                        onPressed: _retry,
-                        child: const Text('Check again'),
-                      ),
-                    ],
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(22),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 420),
+                  child: PorcelainCard(
+                    padding: const EdgeInsets.fromLTRB(24, 30, 24, 18),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Center(
+                          child: Container(
+                            width: 64,
+                            height: 64,
+                            decoration: const BoxDecoration(
+                              color: AppTheme.lightSurfaceVariant,
+                              shape: BoxShape.circle,
+                            ),
+                            child: const Icon(Icons.lock_outline_rounded,
+                                size: 28, color: AppTheme.primary),
+                          ),
+                        ),
+                        const SizedBox(height: 20),
+                        Text(
+                          'No access to the ${widget.portalName} portal',
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            fontSize: 22,
+                            height: 1.2,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: -0.6,
+                            color: AppTheme.primary,
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        Text(
+                          '${widget.user.email ?? 'This account'} is not set up '
+                          'for this portal. Sign in with a different account, '
+                          'or ask an administrator to grant access.',
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            fontSize: 14,
+                            height: 1.5,
+                            fontWeight: FontWeight.w500,
+                            color: AppTheme.lightTextSecondary,
+                          ),
+                        ),
+                        const SizedBox(height: 26),
+                        PorcelainPrimaryButton(
+                          label: 'Sign out',
+                          icon: Icons.logout_rounded,
+                          onPressed: _signOut,
+                        ),
+                        const SizedBox(height: 4),
+                        TextButton(
+                          onPressed: _retry,
+                          child: const Text('Check again'),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),

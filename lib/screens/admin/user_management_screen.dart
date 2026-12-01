@@ -5,10 +5,12 @@ import 'package:provider/provider.dart';
 import '../../models/firestore_models.dart';
 import '../../services/firebase_services.dart';
 import '../../services/user_provisioning_service.dart';
+import '../../theme/app_theme.dart';
+import '../../widgets/admin_porcelain.dart';
 import '../../widgets/permission_guard.dart';
+import '../../widgets/porcelain.dart';
 import '../../widgets/provisioned_user_result_dialog.dart';
 import '../../widgets/skeleton_list.dart';
-import '../../widgets/styled_action_dialog.dart';
 
 class UserManagementScreen extends StatefulWidget {
   const UserManagementScreen({super.key});
@@ -57,97 +59,115 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
 
     if (!mounted) return;
 
-    final confirmed = await StyledActionDialog.show<bool>(
+    final confirmed = await showAdminDialog<bool>(
       context: context,
-      title: 'Add User',
-      content: Form(
+      title: 'Add user',
+      message: 'They can sign in as soon as the account is created.',
+      builder: (dialogContext) => Form(
         key: formKey,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            TextFormField(
-              controller: nameCtrl,
-              decoration:
-                  StyledActionDialog.fieldDecoration(labelText: 'Name *'),
-              textInputAction: TextInputAction.next,
-              validator: (value) {
-                if (value == null || value.trim().isEmpty) {
-                  return 'Name is required';
-                }
-                return null;
-              },
-            ),
-            const SizedBox(height: 12),
-            TextFormField(
-              controller: emailCtrl,
-              decoration:
-                  StyledActionDialog.fieldDecoration(labelText: 'Email *'),
-              keyboardType: TextInputType.emailAddress,
-              textInputAction: TextInputAction.next,
-              validator: (value) {
-                if (value == null || value.trim().isEmpty) {
-                  return 'Email is required';
-                }
-                if (!value.contains('@')) {
-                  return 'Enter a valid email';
-                }
-                return null;
-              },
-            ),
-            const SizedBox(height: 12),
-            TextFormField(
-              controller: passwordCtrl,
-              decoration: StyledActionDialog.fieldDecoration(
-                labelText: 'Password (optional)',
-                helperText:
-                    'Leave blank to auto-generate a temporary password',
+            AdminField(
+              label: 'Name',
+              child: TextFormField(
+                controller: nameCtrl,
+                decoration: adminFieldDecoration(hintText: 'Full name'),
+                textCapitalization: TextCapitalization.words,
+                textInputAction: TextInputAction.next,
+                validator: (value) {
+                  if (value == null || value.trim().isEmpty) {
+                    return 'Name is required';
+                  }
+                  return null;
+                },
               ),
-              obscureText: true,
-              textInputAction: TextInputAction.done,
-              validator: (value) {
-                if (value != null && value.isNotEmpty && value.length < 8) {
-                  return 'Password must be at least 8 characters';
-                }
-                return null;
-              },
             ),
-            const SizedBox(height: 12),
-            DropdownButtonFormField<String>(
-              decoration:
-                  StyledActionDialog.fieldDecoration(labelText: 'Department'),
-              items: departmentsList
-                  .map((d) =>
-                      DropdownMenuItem(value: d.id, child: Text(d.name)))
-                  .toList(),
-              onChanged: (value) => deptId = value,
+            const SizedBox(height: 14),
+            AdminField(
+              label: 'Email',
+              child: TextFormField(
+                controller: emailCtrl,
+                decoration: adminFieldDecoration(hintText: 'name@company.com'),
+                keyboardType: TextInputType.emailAddress,
+                textInputAction: TextInputAction.next,
+                validator: (value) {
+                  if (value == null || value.trim().isEmpty) {
+                    return 'Email is required';
+                  }
+                  if (!value.contains('@')) {
+                    return 'Enter a valid email';
+                  }
+                  return null;
+                },
+              ),
             ),
-            const SizedBox(height: 12),
-            DropdownButtonFormField<String>(
-              decoration:
-                  StyledActionDialog.fieldDecoration(labelText: 'Role *'),
-              items: permissionList
-                  .map((p) =>
-                      DropdownMenuItem(value: p.id, child: Text(p.name)))
-                  .toList(),
-              validator: (value) =>
-                  value == null || value.isEmpty ? 'Select a role' : null,
-              onChanged: (value) => roleId = value,
+            const SizedBox(height: 14),
+            AdminField(
+              label: 'Password (optional)',
+              child: TextFormField(
+                controller: passwordCtrl,
+                decoration: adminFieldDecoration(
+                  helperText:
+                      'Leave blank to auto-generate a temporary password',
+                ),
+                obscureText: true,
+                textInputAction: TextInputAction.done,
+                validator: (value) {
+                  if (value != null && value.isNotEmpty && value.length < 8) {
+                    return 'Password must be at least 8 characters';
+                  }
+                  return null;
+                },
+              ),
+            ),
+            const SizedBox(height: 14),
+            AdminField(
+              label: 'Department',
+              child: DropdownButtonFormField<String>(
+                isExpanded: true,
+                borderRadius: BorderRadius.circular(18),
+                decoration:
+                    adminFieldDecoration(hintText: 'None', pill: true),
+                items: departmentsList
+                    .map((d) =>
+                        DropdownMenuItem(value: d.id, child: Text(d.name)))
+                    .toList(),
+                onChanged: (value) => deptId = value,
+              ),
+            ),
+            const SizedBox(height: 14),
+            AdminField(
+              label: 'Role',
+              child: DropdownButtonFormField<String>(
+                isExpanded: true,
+                borderRadius: BorderRadius.circular(18),
+                decoration:
+                    adminFieldDecoration(hintText: 'Select a role', pill: true),
+                items: permissionList
+                    .map((p) =>
+                        DropdownMenuItem(value: p.id, child: Text(p.name)))
+                    .toList(),
+                validator: (value) =>
+                    value == null || value.isEmpty ? 'Select a role' : null,
+                onChanged: (value) => roleId = value,
+              ),
             ),
           ],
         ),
       ),
-      actions: [
-        OutlinedButton(
-          onPressed: () => Navigator.pop(context, false),
+      actions: (dialogContext) => [
+        TextButton(
+          onPressed: () => Navigator.pop(dialogContext, false),
           child: const Text('Cancel'),
         ),
-        ElevatedButton(
+        AdminPrimaryButton(
+          label: 'Create account',
           onPressed: () {
             if (formKey.currentState?.validate() ?? false) {
-              Navigator.pop(context, true);
+              Navigator.pop(dialogContext, true);
             }
           },
-          child: const Text('Create account'),
         ),
       ],
     );
@@ -258,81 +278,95 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
       }
     }
 
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showAdminDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Edit User'),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: nameCtrl,
-                decoration: const InputDecoration(labelText: 'Name'),
-              ),
-              TextField(
-                controller: emailCtrl,
-                decoration: const InputDecoration(labelText: 'Email'),
-                keyboardType: TextInputType.emailAddress,
-              ),
-              const SizedBox(height: 12),
-              DropdownButtonFormField<String>(
-                initialValue: validDeptId,
-                decoration: const InputDecoration(labelText: 'Department'),
-                items: departmentsList
-                    .map((d) =>
-                        DropdownMenuItem(value: d.id, child: Text(d.name)))
-                    .toList(),
-                onChanged: (value) => deptId = value,
-              ),
-              const SizedBox(height: 12),
-              DropdownButtonFormField<String?>(
-                initialValue: validRoleId != null &&
-                        permissionList.any((p) => p.id == validRoleId)
-                    ? validRoleId
-                    : null,
-                decoration: InputDecoration(
-                  labelText: 'Role',
-                  helperText: isSelf
-                      ? 'You cannot change your own role.'
-                      : null,
-                ),
-                items: [
-                  const DropdownMenuItem<String?>(
-                    value: null,
-                    child: Text('Select Role'),
-                  ),
-                  ...permissionList.map((p) => DropdownMenuItem<String?>(
-                        value: p.id,
-                        child: Text(p.name),
-                      )),
-                  // If the current roleId isn't in permissionList, show it so user can see/edit
-                  if (validRoleId == null && roleId != null) ...[
-                    if (roleId!.isNotEmpty &&
-                        !permissionList.any((p) {
-                          return p.id == roleId ||
-                              p.name.toLowerCase() == roleId!.toLowerCase();
-                        }))
-                      DropdownMenuItem<String?>(
-                        value: roleId,
-                        child: Text(roleId!),
-                      ),
-                  ],
-                ],
-                onChanged: isSelf ? null : (value) => roleId = value,
-              ),
-            ],
+      title: 'Edit user',
+      builder: (dialogContext) => Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          AdminField(
+            label: 'Name',
+            child: TextField(
+              controller: nameCtrl,
+              decoration: adminFieldDecoration(hintText: 'Full name'),
+              textCapitalization: TextCapitalization.words,
+            ),
           ),
-        ),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: const Text('Cancel')),
-          ElevatedButton(
-              onPressed: () => Navigator.pop(context, true),
-              child: const Text('Save')),
+          const SizedBox(height: 14),
+          AdminField(
+            label: 'Email',
+            child: TextField(
+              controller: emailCtrl,
+              decoration: adminFieldDecoration(hintText: 'name@company.com'),
+              keyboardType: TextInputType.emailAddress,
+            ),
+          ),
+          const SizedBox(height: 14),
+          AdminField(
+            label: 'Department',
+            child: DropdownButtonFormField<String>(
+              initialValue: validDeptId,
+              isExpanded: true,
+              borderRadius: BorderRadius.circular(18),
+              decoration: adminFieldDecoration(hintText: 'None', pill: true),
+              items: departmentsList
+                  .map((d) =>
+                      DropdownMenuItem(value: d.id, child: Text(d.name)))
+                  .toList(),
+              onChanged: (value) => deptId = value,
+            ),
+          ),
+          const SizedBox(height: 14),
+          AdminField(
+            label: 'Role',
+            child: DropdownButtonFormField<String?>(
+              initialValue: validRoleId != null &&
+                      permissionList.any((p) => p.id == validRoleId)
+                  ? validRoleId
+                  : null,
+              isExpanded: true,
+              borderRadius: BorderRadius.circular(18),
+              decoration: adminFieldDecoration(
+                pill: true,
+                helperText: isSelf ? 'You cannot change your own role.' : null,
+              ),
+              items: [
+                const DropdownMenuItem<String?>(
+                  value: null,
+                  child: Text('Select Role'),
+                ),
+                ...permissionList.map((p) => DropdownMenuItem<String?>(
+                      value: p.id,
+                      child: Text(p.name),
+                    )),
+                // If the current roleId isn't in permissionList, show it so user can see/edit
+                if (validRoleId == null && roleId != null) ...[
+                  if (roleId!.isNotEmpty &&
+                      !permissionList.any((p) {
+                        return p.id == roleId ||
+                            p.name.toLowerCase() == roleId!.toLowerCase();
+                      }))
+                    DropdownMenuItem<String?>(
+                      value: roleId,
+                      child: Text(roleId!),
+                    ),
+                ],
+              ],
+              onChanged: isSelf ? null : (value) => roleId = value,
+            ),
+          ),
         ],
       ),
+      actions: (dialogContext) => [
+        TextButton(
+          onPressed: () => Navigator.pop(dialogContext, false),
+          child: const Text('Cancel'),
+        ),
+        AdminPrimaryButton(
+          label: 'Save',
+          onPressed: () => Navigator.pop(dialogContext, true),
+        ),
+      ],
     );
 
     if (confirmed == true) {
@@ -378,28 +412,17 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
   Future<void> _setUserEnabled(AppUser user, {required bool enabled}) async {
     final userService = context.read<UserService>();
     if (!enabled) {
-      final confirmed = await showDialog<bool>(
+      final confirmed = await showAdminConfirm(
         context: context,
-        builder: (context) => AlertDialog(
-          title: const Text('Disable account?'),
-          content: Text(
+        title: 'Disable account?',
+        message:
             '${user.displayName.isNotEmpty ? user.displayName : user.email} '
             'will be signed out and will not be able to sign in again until '
             'the account is re-enabled.',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(context, true),
-              child: const Text('Disable'),
-            ),
-          ],
-        ),
+        confirmLabel: 'Disable',
+        destructive: true,
       );
-      if (confirmed != true) return;
+      if (!confirmed) return;
     }
     try {
       await userService.disableUser(user.id, disabled: !enabled);
@@ -424,104 +447,143 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
   Widget build(BuildContext context) {
     final currentUid = FirebaseAuth.instance.currentUser?.uid;
     final departmentService = context.read<DepartmentService>();
-    return Scaffold(
-      appBar: AppBar(title: const Text('User Management')),
-      body: AdminOnly(
-        showError: true,
-        child: FutureBuilder<List<AppUser>>(
-          future: _usersFuture,
-          builder: (context, snapshot) {
-            if (snapshot.connectionState == ConnectionState.waiting) {
-              return const Padding(
-                padding: EdgeInsets.all(16),
-                child: SkeletonList(itemCount: 10, itemHeight: 72),
-              );
-            }
-            if (snapshot.hasError) {
-              return Center(
-                  child: Text('Failed to load users: ${snapshot.error}'));
-            }
-            final users = snapshot.data ?? const [];
-            if (users.isEmpty) {
-              return const Center(child: Text('No users available.'));
-            }
-            return RefreshIndicator(
-              onRefresh: _refresh,
-              child: FutureBuilder<List<Department>>(
-                future: departmentService.listDepartments(includeInactive: true),
-                builder: (context, deptSnapshot) {
-                  final departments = deptSnapshot.data ?? [];
-                  final deptMap = {for (var d in departments) d.id: d.name};
+    return FutureBuilder<List<AppUser>>(
+      future: _usersFuture,
+      builder: (context, snapshot) {
+        final loading = snapshot.connectionState == ConnectionState.waiting;
+        final users = snapshot.data ?? const <AppUser>[];
 
-                  return ListView.builder(
-                    padding: const EdgeInsets.all(16),
-                    itemCount: users.length,
-                    itemBuilder: (context, index) {
-                      final user = users[index];
-                      final deptName = user.departmentId != null
-                          ? deptMap[user.departmentId] ?? user.departmentId
-                          : 'N/A';
-                      return Card(
-                        margin: const EdgeInsets.symmetric(vertical: 8),
-                        child: ListTile(
-                          leading: CircleAvatar(
-                              child: Text(user.displayName.isNotEmpty
-                                  ? user.displayName[0].toUpperCase()
-                                  : '?')),
-                          title: Text(user.displayName),
-                          subtitle: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text('Email: ${user.email}'),
-                              Text('Department: $deptName'),
-                              if (user.permissionSetId != null)
-                                Text('Role: ${user.permissionSetId}'),
-                            ],
+        Widget body;
+        if (loading) {
+          body = Padding(
+            padding: adminListPadding(context),
+            child: const SkeletonList(itemCount: 10, itemHeight: 72),
+          );
+        } else if (snapshot.hasError) {
+          body = AdminMessage(
+            icon: Icons.wifi_off_rounded,
+            title: 'Could not load users',
+            message: 'Failed to load users: ${snapshot.error}',
+            action: AdminPrimaryButton(
+              label: 'Try again',
+              icon: Icons.refresh_rounded,
+              onPressed: _refresh,
+            ),
+          );
+        } else if (users.isEmpty) {
+          body = const AdminMessage(
+            icon: Icons.people_outline_rounded,
+            title: 'No users yet',
+            message: 'No users available. Add the first account to get '
+                'started.',
+          );
+        } else {
+          body = RefreshIndicator(
+            onRefresh: _refresh,
+            child: FutureBuilder<List<Department>>(
+              future: departmentService.listDepartments(includeInactive: true),
+              builder: (context, deptSnapshot) {
+                final departments = deptSnapshot.data ?? [];
+                final deptMap = {for (var d in departments) d.id: d.name};
+
+                return ListView(
+                  padding: adminListPadding(context),
+                  children: [
+                    AdminListCard(
+                      children: [
+                        for (final user in users)
+                          _UserRow(
+                            user: user,
+                            isSelf: user.id == currentUid,
+                            department: user.departmentId != null
+                                ? deptMap[user.departmentId] ??
+                                    user.departmentId!
+                                : null,
+                            onEdit: () => _showEditUserDialog(user),
+                            onToggle: (value) =>
+                                _setUserEnabled(user, enabled: value),
                           ),
-                          trailing: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Tooltip(
-                                message: user.id == currentUid
-                                    ? 'You cannot disable your own account'
-                                    : (user.isDisabled
-                                        ? 'Enable account'
-                                        : 'Disable account'),
-                                child: Switch(
-                                  value: !user.isDisabled,
-                                  // Never let an admin lock themselves out.
-                                  onChanged: user.id == currentUid
-                                      ? null
-                                      : (value) =>
-                                          _setUserEnabled(user, enabled: value),
-                                ),
-                              ),
-                              IconButton(
-                                icon: const Icon(Icons.edit_outlined),
-                                onPressed: () => _showEditUserDialog(user),
-                              ),
-                            ],
-                          ),
-                          onTap: () => _showEditUserDialog(user),
-                        ),
-                      );
-                    },
-                  );
-                },
+                      ],
+                    ),
+                  ],
+                );
+              },
+            ),
+          );
+        }
+
+        return AdminPage(
+          title: 'Users',
+          eyebrow: loading || snapshot.hasError
+              ? 'User management'
+              : adminCountLabel(users.length, 'user'),
+          actions: [
+            AdminOnly(
+              child: AdminAddButton(
+                label: 'Add user',
+                icon: Icons.person_add_alt_1_rounded,
+                busy: _adding,
+                onPressed: _showAddUserDialog,
               ),
-            );
-          },
-        ),
-      ),
-      floatingActionButton: AdminOnly(
-        child: FloatingActionButton(
-          onPressed: _adding ? null : _showAddUserDialog,
-          child: _adding
-              ? const CircularProgressIndicator()
-              : const Icon(Icons.person_add_alt_1),
-        ),
-      ),
+            ),
+          ],
+          body: AdminOnly(showError: true, child: body),
+        );
+      },
     );
   }
 }
 
+class _UserRow extends StatelessWidget {
+  const _UserRow({
+    required this.user,
+    required this.isSelf,
+    required this.department,
+    required this.onEdit,
+    required this.onToggle,
+  });
+
+  final AppUser user;
+  final bool isSelf;
+  final String? department;
+  final VoidCallback onEdit;
+  final ValueChanged<bool> onToggle;
+
+  @override
+  Widget build(BuildContext context) {
+    final name = user.displayName.isNotEmpty ? user.displayName : user.email;
+    final meta = [
+      if (user.permissionSetId != null && user.permissionSetId!.isNotEmpty)
+        user.permissionSetId!,
+      if (department != null && department!.isNotEmpty) department!,
+    ].join(' \u00b7 ');
+    return AdminRow(
+      leading: PorcelainAvatar(name: name, solid: isSelf),
+      title: isSelf ? '$name (you)' : name,
+      lines: [user.email, meta],
+      status: AdminStatusPill(
+        active: !user.isDisabled,
+        inactiveLabel: 'Disabled',
+      ),
+      trailing: [
+        Tooltip(
+          message: isSelf
+              ? 'You cannot disable your own account'
+              : (user.isDisabled ? 'Enable account' : 'Disable account'),
+          child: Switch(
+            value: !user.isDisabled,
+            activeTrackColor: AppTheme.primary,
+            // Never let an admin lock themselves out.
+            onChanged: isSelf ? null : onToggle,
+          ),
+        ),
+        AdminRowButton(
+          icon: Icons.edit_outlined,
+          tooltip: 'Edit user',
+          onPressed: onEdit,
+        ),
+      ],
+      onTap: onEdit,
+    );
+  }
+}

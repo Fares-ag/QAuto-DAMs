@@ -8,13 +8,14 @@ import '../../services/auth_session_service.dart';
 import '../../services/firebase_services.dart';
 import '../../services/permission_service.dart';
 import '../../theme/app_theme.dart';
-import '../../utils/app_spacing.dart';
 import '../../utils/network_utils.dart';
 import '../../widgets/error_retry_widget.dart';
 import '../../widgets/network_error_widget.dart';
-import '../../utils/responsive_helper.dart';
 import '../../widgets/charts/enhanced_dashboard_charts.dart';
-import '../../widgets/permission_guard.dart';
+import '../../widgets/porcelain.dart';
+import '../../widgets/porcelain_dashboard.dart';
+import '../../widgets/porcelain_item_row.dart';
+import '../../widgets/porcelain_menu_grid.dart';
 import '../../widgets/skeleton_list.dart';
 import '../items/item_detail_screen.dart';
 
@@ -26,78 +27,107 @@ class SuperAdminDashboardScreen extends StatefulWidget {
       _SuperAdminDashboardScreenState();
 }
 
-// Static shortcuts list - created once, reused
-// Note: Using final instead of const to allow hot reload compatibility
-final _shortcuts = <_ShortcutAction>[
+// Static shortcuts list - created once, reused.
+// `permission` mirrors the guards the buttons used to be wrapped in
+// (AdminOnly = 'admin', ItemManagementOnly = 'manage_items', ...).
+const _shortcuts = <_ShortcutAction>[
   _ShortcutAction(
     label: 'Departments',
-    icon: Icons.apartment,
+    description: 'Departments and sub-departments',
+    icon: Icons.apartment_outlined,
     route: '/admin/departments',
+    permission: 'manage_departments',
   ),
   _ShortcutAction(
     label: 'Categories',
-    icon: Icons.category,
+    description: 'Item categories',
+    icon: Icons.category_outlined,
     route: '/admin/categories',
+    permission: 'manage_items',
   ),
   _ShortcutAction(
     label: 'Permissions',
+    description: 'Roles and what they can do',
     icon: Icons.shield_outlined,
     route: '/admin/permissions',
+    permission: 'admin',
   ),
   _ShortcutAction(
     label: 'Staff',
+    description: 'People who receive items',
     icon: Icons.group_outlined,
     route: '/admin/staff',
+    permission: 'manage_staff',
   ),
   _ShortcutAction(
     label: 'User Management',
+    description: 'Accounts, roles and access',
     icon: Icons.people_outlined,
     route: '/admin/users',
+    permission: 'admin',
   ),
   _ShortcutAction(
     label: 'Approvals',
-    icon: Icons.approval,
+    description: 'Review pending items',
+    icon: Icons.approval_outlined,
     route: '/approvals',
+    permission: 'manage_items',
   ),
   _ShortcutAction(
     label: 'Analytics',
+    description: 'Trends, values and activity',
     icon: Icons.analytics_outlined,
     route: '/admin/analytics',
+    permission: 'admin',
   ),
   _ShortcutAction(
     label: 'Reports',
-    icon: Icons.bar_chart,
+    description: 'Reports and exports',
+    icon: Icons.bar_chart_rounded,
     route: '/reports',
+    permission: 'view_reports',
   ),
   _ShortcutAction(
     label: 'Import Excel',
-    icon: Icons.upload_file,
+    description: 'Add items from a spreadsheet',
+    icon: Icons.upload_file_outlined,
     route: '/admin/import',
+    permission: 'manage_items',
   ),
   _ShortcutAction(
     label: 'Data Audit',
+    description: 'Document counts per collection',
     icon: Icons.query_stats_outlined,
     route: '/admin/data-audit',
+    permission: 'admin',
   ),
   _ShortcutAction(
     label: 'Locations',
+    description: 'Sites, stores and bays',
     icon: Icons.place_outlined,
     route: '/admin/locations',
+    permission: 'manage_departments',
   ),
   _ShortcutAction(
     label: 'System Settings',
+    description: 'Company and app settings',
     icon: Icons.tune_outlined,
     route: '/admin/system-settings',
+    permission: 'admin',
   ),
   _ShortcutAction(
     label: 'Vehicle Check-outs',
+    description: 'Vehicles currently out',
     icon: Icons.directions_car_outlined,
     route: '/admin/vehicle-checkouts',
+    permission: 'admin',
   ),
   _ShortcutAction(
     label: 'Vehicle Maintenance',
+    description: 'Service records and schedules',
     icon: Icons.build_outlined,
     route: '/admin/vehicle-maintenance',
+    permission: 'admin',
   ),
 ];
 
@@ -307,81 +337,104 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
     return unique;
   }
 
+  Future<void> _signOut() async {
+    // No manual navigation to the login screen here: the top-level
+    // AuthWrapper's StreamBuilder already reacts to auth state changes and
+    // swaps back to LoginScreen on its own.
+    //
+    // When this dashboard was itself pushed (e.g. Settings -> Super Admin),
+    // unwind to the root route so the user lands on LoginScreen instead of a
+    // stale "Access Denied" stack. The navigator is captured first because
+    // this widget may be unmounted by the time sign-out completes.
+    final navigator = Navigator.of(context);
+    await signOutAndClearSession(
+      permissionService: context.read<PermissionService>(),
+    );
+    if (navigator.mounted) {
+      navigator.popUntil((route) => route.isFirst);
+    }
+  }
+
+  void _reload() {
+    setState(() {
+      _dashboardFuture = _loadDashboardData();
+    });
+  }
+
+  Widget _header(BuildContext context) {
+    final navigator = Navigator.of(context);
+    return PorcelainPageHeader(
+      eyebrow: 'Q-Auto administration',
+      title: 'Super Admin',
+      leading: navigator.canPop()
+          ? PorcelainIconButton(
+              icon: Icons.arrow_back_rounded,
+              tooltip: 'Back',
+              onPressed: navigator.maybePop,
+            )
+          : null,
+      actions: [
+        PorcelainIconButton(
+          icon: Icons.query_stats_outlined,
+          tooltip: 'Data Audit',
+          onPressed: () => navigator.pushNamed('/admin/data-audit'),
+        ),
+        PorcelainIconButton(
+          icon: Icons.settings_outlined,
+          tooltip: 'Settings',
+          onPressed: () => navigator.pushNamed('/settings'),
+        ),
+        PorcelainIconButton(
+          icon: Icons.logout_rounded,
+          tooltip: 'Logout',
+          onPressed: _signOut,
+        ),
+      ],
+    );
+  }
+
+  /// Page scaffold shared by the loading, error and loaded states so the
+  /// header never jumps.
+  Widget _page(BuildContext context, List<Widget> children) {
+    final side = porcelainPagePadding(MediaQuery.sizeOf(context).width);
+    return PorcelainPageFrame(
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: EdgeInsets.fromLTRB(side, 20, side, 48),
+        children: [_header(context), const SizedBox(height: 28), ...children],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-        appBar: AppBar(
-          title: const Text('Super Admin Dashboard'),
-          actions: [
-            IconButton(
-              tooltip: 'Logout',
-              icon: const Icon(Icons.logout),
-              onPressed: () async {
-                // No manual navigation here: the top-level AuthWrapper's
-                // StreamBuilder already reacts to auth state changes and
-                // swaps back to LoginScreen on its own — pushing a second
-                // LoginScreen route on top left it stranded once the app
-                // stopped auto-navigating after a successful sign-in.
-                //
-                // When this dashboard was itself pushed (e.g. Settings ->
-                // Super Admin), unwind to the root route so the user lands on
-                // LoginScreen instead of a stale "Access Denied" stack. The
-                // navigator is captured first because this widget may be
-                // unmounted by the time sign-out completes.
-                final navigator = Navigator.of(context);
-                await signOutAndClearSession(
-                  permissionService: context.read<PermissionService>(),
-                );
-                if (navigator.mounted) {
-                  navigator.popUntil((route) => route.isFirst);
-                }
-              },
-            ),
-            IconButton(
-              tooltip: 'Data Audit',
-              icon: const Icon(Icons.query_stats_outlined),
-              onPressed: () =>
-                  Navigator.of(context).pushNamed('/admin/data-audit'),
-            ),
-            IconButton(
-              tooltip: 'Settings',
-              icon: const Icon(Icons.settings_outlined),
-              onPressed: () => Navigator.of(context).pushNamed('/settings'),
-            ),
-          ],
-        ),
-        body: FutureBuilder<_SuperAdminData>(
+      body: SafeArea(
+        child: FutureBuilder<_SuperAdminData>(
           // Never pass a completed empty future — show skeleton while null.
           future: _dashboardFuture,
           builder: (context, snapshot) {
             if (snapshot.connectionState == ConnectionState.waiting ||
                 snapshot.connectionState == ConnectionState.none) {
-              return const Padding(
-                padding: EdgeInsets.all(16),
-                child: SkeletonList(itemCount: 10, itemHeight: 72),
-              );
+              return _page(context, const [
+                SkeletonList(itemCount: 8, itemHeight: 72),
+              ]);
             }
             // Check the error before hasData: a failed load has no data, and
             // testing !hasData first hid the retry UI behind a skeleton.
             if (snapshot.hasError) {
               final error = snapshot.error!;
-              return NetworkUtils.isNetworkError(error)
-                  ? NetworkErrorWidget(
-                      error: error,
-                      onRetry: () {
-                        setState(() {
-                          _dashboardFuture = _loadDashboardData();
-                        });
-                      },
-                    )
-                  : ErrorRetryWidget(
-                      message: NetworkUtils.getErrorMessage(error),
-                      onRetry: () {
-                        setState(() {
-                          _dashboardFuture = _loadDashboardData();
-                        });
-                      },
-                    );
+              return _page(context, [
+                SizedBox(
+                  height: 420,
+                  child: NetworkUtils.isNetworkError(error)
+                      ? NetworkErrorWidget(error: error, onRetry: _reload)
+                      : ErrorRetryWidget(
+                          message: NetworkUtils.getErrorMessage(error),
+                          onRetry: _reload,
+                        ),
+                ),
+              ]);
             }
             final data = snapshot.data!;
 
@@ -389,11 +442,6 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
             final filteredItems = _getFilteredItems(data);
             final uniqueDepartments = _getUniqueDepartments(data);
             final uniqueStaff = _getUniqueStaff(data);
-
-            // Use responsive helper for consistent breakpoints
-
-            // Use static shortcuts list - routes are bound in build method
-            final shortcuts = _shortcuts;
 
             return RefreshIndicator(
               onRefresh: () async {
@@ -407,287 +455,228 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen> {
                 });
                 await _dashboardFuture;
               },
-              child: ResponsiveHelper.responsiveContainer(
-                context,
-                ListView(
-                  padding: ResponsiveHelper.responsivePadding(context),
-                  children: [
-                    Text('Management',
-                        style: Theme.of(context)
-                            .textTheme
-                            .titleMedium
-                            ?.copyWith(fontWeight: FontWeight.bold)),
-                    SizedBox(
-                        height: ResponsiveHelper.responsiveSpacing(context)),
-                    Wrap(
-                      spacing: ResponsiveHelper.responsiveSpacing(context),
-                      runSpacing: ResponsiveHelper.responsiveSpacing(context),
-                      children: shortcuts.map((action) {
-                        final btn = SizedBox(
-                          width: ResponsiveHelper.shortcutButtonWidth(context),
-                          height: ResponsiveHelper.isMobile(context) ? 72 : 80,
-                          child: OutlinedButton.icon(
-                            onPressed: () => _openRoute(action.route),
-                            icon: Icon(action.icon),
-                            label: Text(
-                              action.label,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              textAlign: TextAlign.center,
-                            ),
-                            style: OutlinedButton.styleFrom(
-                              padding: EdgeInsets.symmetric(
-                                vertical: ResponsiveHelper.isMobile(context)
-                                    ? 8
-                                    : 12,
-                                horizontal:
-                                    ResponsiveHelper.isMobile(context) ? 8 : 12,
-                              ),
-                            ),
-                          ),
-                        );
-                        // Guard shortcuts by area
-                        if (action.label == 'Analytics') {
-                          return AdminOnly(child: btn);
-                        }
-                        if (action.label == 'Reports') {
-                          return ReportsOnly(child: btn);
-                        }
-                        if (action.label == 'Import Excel') {
-                          return ItemManagementOnly(child: btn);
-                        }
-                        if (action.label == 'Departments') {
-                          return DepartmentManagementOnly(child: btn);
-                        }
-                        if (action.label == 'Staff') {
-                          return StaffManagementOnly(child: btn);
-                        }
-                        if (action.label == 'User Management') {
-                          return AdminOnly(child: btn);
-                        }
-                        if (action.label == 'Permissions') {
-                          return AdminOnly(child: btn);
-                        }
-                        if (action.label == 'Approvals') {
-                          return ItemManagementOnly(child: btn);
-                        }
-                        if (action.label == 'Categories') {
-                          return ItemManagementOnly(child: btn);
-                        }
-                        if (action.label == 'Data Audit') {
-                          return AdminOnly(child: btn);
-                        }
-                        if (action.label == 'Locations') {
-                          return DepartmentManagementOnly(child: btn);
-                        }
-                        if (action.label == 'System Settings') {
-                          return AdminOnly(child: btn);
-                        }
-                        if (action.label == 'Vehicle Check-outs') {
-                          return AdminOnly(child: btn);
-                        }
-                        if (action.label == 'Vehicle Maintenance') {
-                          return AdminOnly(child: btn);
-                        }
-                        return btn;
-                      }).toList(),
-                    ),
-                    SizedBox(
-                        height:
-                            ResponsiveHelper.responsiveSpacing(context) * 2),
-                    Text('Application Insights',
-                        style: Theme.of(context)
-                            .textTheme
-                            .titleMedium
-                            ?.copyWith(fontWeight: FontWeight.bold)),
-                    SizedBox(
-                        height: ResponsiveHelper.responsiveSpacing(context)),
-                    _StatsGrid(data: data),
-                    SizedBox(
-                        height:
-                            ResponsiveHelper.responsiveSpacing(context) * 2),
-                    LayoutBuilder(
-                      builder: (context, constraints) {
-                        final isSmall = constraints.maxWidth < 400;
-                        return Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Flexible(
-                              child: Text('Visual Analytics',
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .titleMedium
-                                      ?.copyWith(fontWeight: FontWeight.bold)),
-                            ),
-                            if (!isSmall)
-                              TextButton.icon(
-                                onPressed: () => Navigator.of(context)
-                                    .pushNamed('/admin/analytics'),
-                                icon: Icon(
-                                  Icons.analytics_outlined,
-                                  size: ResponsiveHelper.iconSize(context,
-                                      baseSize: 18),
-                                ),
-                                label: const Text('View Full Analytics'),
-                              ),
-                          ],
-                        );
-                      },
-                    ),
-                    SizedBox(
-                        height: ResponsiveHelper.responsiveSpacing(context)),
-                    RepaintBoundary(
-                      child: EnhancedDashboardCharts(
-                        items: data.items,
-                        departments: data.departments,
-                        categories: data.categories,
-                        history: data.history,
+              child: _page(context, [
+                _StatsGrid(data: data),
+                const SizedBox(height: 36),
+                const PorcelainDashboardSection(
+                  title: 'Manage',
+                  subtitle: 'Set up the catalogue, people and access.',
+                ),
+                const SizedBox(height: 14),
+                PorcelainMenuGrid(
+                  entries: [
+                    for (final action in _shortcuts)
+                      PorcelainMenuEntry(
+                        icon: action.icon,
+                        label: action.label,
+                        description: action.description,
+                        permission: action.permission,
+                        onTap: () => _openRoute(action.route),
                       ),
-                    ),
-                    SizedBox(
-                        height:
-                            ResponsiveHelper.responsiveSpacing(context) * 2),
-                    Text('Filter & View Assets',
-                        style: Theme.of(context)
-                            .textTheme
-                            .titleMedium
-                            ?.copyWith(fontWeight: FontWeight.bold)),
-                    SizedBox(
-                        height: ResponsiveHelper.responsiveSpacing(context)),
-                    Card(
-                      shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(
-                              ResponsiveHelper.borderRadius(context))),
-                      child: Padding(
-                        padding: ResponsiveHelper.cardPadding(context),
-                        child: Column(
-                          children: [
-                            ResponsiveHelper.isMobile(context)
-                                ? Column(
-                                    children: [
-                                      DropdownButtonFormField<String>(
-                                        isExpanded: true,
-                                        initialValue:
-                                            _selectedDepartment ?? 'All',
-                                        items: uniqueDepartments
-                                            .map((dept) =>
-                                                DropdownMenuItem<String>(
-                                                    value: dept,
-                                                    child: Text(dept)))
-                                            .toList(),
-                                        onChanged: (value) {
-                                          setState(() {
-                                            _selectedDepartment = value;
-                                            _cachedFilteredItems = null;
-                                          });
-                                        },
-                                        decoration: const InputDecoration(
-                                            labelText: 'Department'),
-                                      ),
-                                      SizedBox(
-                                          height: ResponsiveHelper
-                                              .responsiveSpacing(context)),
-                                      DropdownButtonFormField<String>(
-                                        isExpanded: true,
-                                        initialValue: _selectedStaff ?? 'All',
-                                        items: uniqueStaff
-                                            .map((staff) =>
-                                                DropdownMenuItem<String>(
-                                                    value: staff,
-                                                    child: Text(staff)))
-                                            .toList(),
-                                        onChanged: (value) {
-                                          setState(() {
-                                            _selectedStaff = value;
-                                            _cachedFilteredItems = null;
-                                          });
-                                        },
-                                        decoration: const InputDecoration(
-                                            labelText: 'Staff'),
-                                      ),
-                                    ],
-                                  )
-                                : Row(
-                                    children: [
-                                      Expanded(
-                                        child: DropdownButtonFormField<String>(
-                                          initialValue:
-                                              _selectedDepartment ?? 'All',
-                                          items: uniqueDepartments
-                                              .map((dept) =>
-                                                  DropdownMenuItem<String>(
-                                                      value: dept,
-                                                      child: Text(dept)))
-                                              .toList(),
-                                          onChanged: (value) {
-                                            setState(() {
-                                              _selectedDepartment = value;
-                                              _cachedFilteredItems = null;
-                                            });
-                                          },
-                                          decoration: const InputDecoration(
-                                              labelText: 'Department'),
-                                        ),
-                                      ),
-                                      SizedBox(
-                                          width: ResponsiveHelper
-                                              .responsiveSpacing(context)),
-                                      Expanded(
-                                        child: DropdownButtonFormField<String>(
-                                          initialValue: _selectedStaff ?? 'All',
-                                          items: uniqueStaff
-                                              .map((staff) =>
-                                                  DropdownMenuItem<String>(
-                                                      value: staff,
-                                                      child: Text(staff)))
-                                              .toList(),
-                                          onChanged: (value) {
-                                            setState(() {
-                                              _selectedStaff = value;
-                                              _cachedFilteredItems = null;
-                                            });
-                                          },
-                                          decoration: const InputDecoration(
-                                              labelText: 'Staff'),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                            SizedBox(
-                                height: ResponsiveHelper.responsiveSpacing(
-                                        context) *
-                                    2),
-                            ...filteredItems.take(5).map((item) => ListTile(
-                                  leading:
-                                      const Icon(Icons.inventory_2_outlined),
-                                  title: Text(item.name),
-                                  subtitle: Text(
-                                      'Dept: ${item.departmentId.isEmpty ? 'Unassigned' : item.departmentId} | Assigned: ${item.assignedTo?.isNotEmpty == true ? item.assignedTo : 'None'}'),
-                                  trailing: const Icon(Icons.chevron_right),
-                                  onTap: () {
-                                    Navigator.of(context).push(
-                                      MaterialPageRoute(
-                                          builder: (_) =>
-                                              ItemDetailScreen(item: item)),
-                                    );
-                                  },
-                                )),
-                            if (filteredItems.isEmpty)
-                              const Padding(
-                                padding: EdgeInsets.symmetric(vertical: 24),
-                                child: Text(
-                                    'No assets match the current filters.'),
-                              ),
-                          ],
-                        ),
-                      ),
-                    ),
                   ],
                 ),
-              ),
+                const SizedBox(height: 36),
+                PorcelainDashboardSection(
+                  title: 'Analytics',
+                  subtitle: 'Status, departments, categories and activity.',
+                  action: TextButton(
+                    onPressed: () =>
+                        Navigator.of(context).pushNamed('/admin/analytics'),
+                    child: const Text('Full analytics'),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                RepaintBoundary(
+                  child: EnhancedDashboardCharts(
+                    items: data.items,
+                    departments: data.departments,
+                    categories: data.categories,
+                    history: data.history,
+                  ),
+                ),
+                const SizedBox(height: 36),
+                const PorcelainDashboardSection(
+                  title: 'Assets',
+                  subtitle: 'Filter by department or by the person assigned.',
+                ),
+                const SizedBox(height: 14),
+                PorcelainCard(
+                  padding: const EdgeInsets.fromLTRB(18, 18, 18, 8),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      LayoutBuilder(
+                        builder: (context, constraints) {
+                          final department = DropdownButtonFormField<String>(
+                            isExpanded: true,
+                            initialValue: _selectedDepartment ?? 'All',
+                            items: uniqueDepartments
+                                .map((dept) => DropdownMenuItem<String>(
+                                    value: dept, child: Text(dept)))
+                                .toList(),
+                            onChanged: (value) {
+                              setState(() {
+                                _selectedDepartment = value;
+                                _cachedFilteredItems = null;
+                              });
+                            },
+                            decoration:
+                                const InputDecoration(labelText: 'Department'),
+                          );
+                          final staff = DropdownButtonFormField<String>(
+                            isExpanded: true,
+                            initialValue: _selectedStaff ?? 'All',
+                            items: uniqueStaff
+                                .map((staff) => DropdownMenuItem<String>(
+                                    value: staff, child: Text(staff)))
+                                .toList(),
+                            onChanged: (value) {
+                              setState(() {
+                                _selectedStaff = value;
+                                _cachedFilteredItems = null;
+                              });
+                            },
+                            decoration:
+                                const InputDecoration(labelText: 'Staff'),
+                          );
+                          if (constraints.maxWidth < 520) {
+                            return Column(
+                              children: [
+                                department,
+                                const SizedBox(height: 12),
+                                staff,
+                              ],
+                            );
+                          }
+                          return Row(
+                            children: [
+                              Expanded(child: department),
+                              const SizedBox(width: 12),
+                              Expanded(child: staff),
+                            ],
+                          );
+                        },
+                      ),
+                      const SizedBox(height: 10),
+                      for (final (index, item)
+                          in filteredItems.take(5).indexed) ...[
+                        if (index > 0)
+                          const Divider(height: 1, color: AppTheme.lightBorder),
+                        _AssetRow(
+                          item: item,
+                          onTap: () {
+                            Navigator.of(context).push(
+                              MaterialPageRoute(
+                                  builder: (_) => ItemDetailScreen(item: item)),
+                            );
+                          },
+                        ),
+                      ],
+                      if (filteredItems.isEmpty)
+                        const Padding(
+                          padding: EdgeInsets.symmetric(vertical: 28),
+                          child: Text(
+                            'No assets match the current filters.',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w500,
+                              color: AppTheme.lightTextSecondary,
+                            ),
+                          ),
+                        )
+                      else if (filteredItems.length > 5)
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(0, 6, 0, 10),
+                          child: Text(
+                            'Showing 5 of ${porcelainCount(filteredItems.length)}',
+                            style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w500,
+                              color: AppTheme.lightTextSecondary,
+                            ),
+                          ),
+                        )
+                      else
+                        const SizedBox(height: 10),
+                    ],
+                  ),
+                ),
+              ]),
             );
           },
-        ));
+        ),
+      ),
+    );
+  }
+}
+
+/// One asset in the filtered list: name, where it belongs and who has it.
+class _AssetRow extends StatelessWidget {
+  const _AssetRow({required this.item, required this.onTap});
+
+  final InventoryItem item;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final department =
+        item.departmentId.isEmpty ? 'Unassigned' : item.departmentId;
+    final assignee =
+        item.assignedTo?.isNotEmpty == true ? item.assignedTo! : 'None';
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(16),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        child: Row(
+          children: [
+            Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                color: AppTheme.lightSurfaceVariant,
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: const Icon(Icons.inventory_2_outlined,
+                  size: 20, color: AppTheme.primary),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    item.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                      color: AppTheme.primary,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    'Dept: $department \u00b7 Assigned: $assignee',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w500,
+                      color: AppTheme.lightTextSecondary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            const Icon(Icons.chevron_right_rounded,
+                size: 20, color: AppTheme.lightTextTertiary),
+          ],
+        ),
+      ),
+    );
   }
 }
 
@@ -699,100 +688,45 @@ class _StatsGrid extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final assigned = data.items.length - data.unassignedItems;
-    final stats = [
-      _StatTile(label: 'Total Items', value: data.items.length.toString(),
-          icon: Icons.inventory_2_rounded, color: AppTheme.primary, bg: AppTheme.primaryContainer),
-      _StatTile(label: 'Total Staff', value: data.staff.length.toString(),
-          icon: Icons.people_alt_rounded, color: AppTheme.info, bg: AppTheme.infoContainer),
-      _StatTile(label: 'Departments', value: data.departments.length.toString(),
-          icon: Icons.business_rounded, color: AppTheme.success, bg: AppTheme.successContainer),
-      _StatTile(label: 'Assigned', value: assigned.toString(),
-          icon: Icons.assignment_turned_in_rounded, color: AppTheme.statusAssigned, bg: AppTheme.statusAssignedBg),
-      _StatTile(label: 'Unassigned', value: data.unassignedItems.toString(),
-          icon: Icons.inbox_rounded, color: AppTheme.warning, bg: AppTheme.warningContainer),
-      _StatTile(label: 'Tagged', value: data.taggedItems.toString(),
-          icon: Icons.qr_code_2_rounded, color: AppTheme.statusPending, bg: AppTheme.statusPendingBg),
-      _StatTile(label: 'Open Issues', value: data.issuesCount.toString(),
-          icon: Icons.warning_amber_rounded, color: AppTheme.error, bg: AppTheme.errorContainer),
-    ];
-
-    return GridView.builder(
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: ResponsiveHelper.metricsGridColumns(context),
-        mainAxisSpacing: ResponsiveHelper.responsiveSpacing(context),
-        crossAxisSpacing: ResponsiveHelper.responsiveSpacing(context),
-        childAspectRatio: ResponsiveHelper.isMobile(context) ? 1.5 : 1.6,
-      ),
-      itemCount: stats.length,
-      itemBuilder: (context, index) {
-        final s = stats[index];
-        return Container(
-          decoration: BoxDecoration(
-            color: Theme.of(context).colorScheme.surface,
-            borderRadius:
-                BorderRadius.circular(ResponsiveHelper.borderRadius(context)),
-            border: Border.all(color: AppTheme.lightBorder, width: 1),
-            boxShadow: AppTheme.shadowSm,
-          ),
-          child: Padding(
-            padding: ResponsiveHelper.cardPadding(context),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(AppSpacing.sm),
-                  decoration: BoxDecoration(color: s.bg, borderRadius: AppSpacing.roundedMd),
-                  child: Icon(s.icon, size: 20, color: s.color),
-                ),
-                const SizedBox(height: AppSpacing.sm),
-                Text(s.value,
-                    style: Theme.of(context)
-                        .textTheme
-                        .headlineSmall
-                        ?.copyWith(fontWeight: FontWeight.w700, color: s.color)),
-                const SizedBox(height: 2),
-                Text(s.label,
-                    style: Theme.of(context).textTheme.bodySmall,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis),
-              ],
-            ),
-          ),
-        );
-      },
+    return PorcelainGrid(
+      columns: PorcelainGrid.statColumns,
+      children: [
+        PorcelainStatCard(
+            value: porcelainCount(data.items.length), label: 'Total Items'),
+        PorcelainStatCard(
+            value: porcelainCount(assigned), label: 'Assigned'),
+        PorcelainStatCard(
+            value: porcelainCount(data.unassignedItems), label: 'Unassigned'),
+        PorcelainStatCard(
+            value: porcelainCount(data.taggedItems), label: 'Tagged'),
+        PorcelainStatCard(
+            value: porcelainCount(data.staff.length), label: 'Total Staff'),
+        PorcelainStatCard(
+            value: porcelainCount(data.departments.length),
+            label: 'Departments'),
+        PorcelainStatCard(
+            value: porcelainCount(data.issuesCount), label: 'Open Issues'),
+      ],
     );
   }
 }
 
-class _StatTile {
-  const _StatTile({
-    required this.label,
-    required this.value,
-    required this.icon,
-    required this.color,
-    required this.bg,
-  });
-
-  final String label;
-  final String value;
-  final IconData icon;
-  final Color color;
-  final Color bg;
-}
-
 class _ShortcutAction {
-  _ShortcutAction({
+  const _ShortcutAction({
     required this.label,
+    required this.description,
     required this.icon,
     required this.route,
+    required this.permission,
   });
 
   final String label;
+  final String description;
   final IconData icon;
   final String route;
+
+  /// Permission needed to see the shortcut (admins always pass).
+  final String permission;
 }
 
 class _SuperAdminData {

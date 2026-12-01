@@ -206,6 +206,22 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    // ── Stocktakes ──────────────────────────────────────────────────────────
+
+    match /stocktakes/{stocktakeId} {
+      allow read: if isSignedIn() && isAccountActive();
+      // A stocktake is always started in the caller's own name.
+      allow create: if (canManageItems() || isAdmin())
+        && request.resource.data.startedBy == request.auth.uid;
+      // Any item manager can continue a colleague's count, but cannot
+      // re-attribute it, and a completed count is a record: only admins may
+      // change it afterwards.
+      allow update: if (canManageItems() || isAdmin())
+        && request.resource.data.startedBy == resource.data.startedBy
+        && (resource.data.get('status', '') != 'completed' || isAdmin());
+      allow delete: if isAdmin();
+    }
+
     // ── Fleet (admin) ───────────────────────────────────────────────────────
 
     match /vehicle_checkinout/{docId} {

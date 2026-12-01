@@ -9,11 +9,18 @@ import '../../utils/app_spacing.dart';
 import '../../utils/operator_layout.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/skeleton_list.dart';
+import '../custody/checked_out_items_screen.dart';
 
 final _alertsDataProvider = FutureProvider.autoDispose<_AlertsData>((ref) async {
   final issueSvc = ref.watch(issueServiceProvider);
   final issues = await issueSvc.listOpenIssues(limit: 20);
   return _AlertsData(openIssues: issues);
+});
+
+/// Live list of checked-out items, for the overdue and due-soon alerts.
+final _checkedOutProvider =
+    StreamProvider.autoDispose<List<InventoryItem>>((ref) {
+  return ref.watch(catalogServiceProvider).watchCheckedOutItems();
 });
 
 class AlertsScreen extends ConsumerWidget {
@@ -49,7 +56,7 @@ class AlertsScreen extends ConsumerWidget {
               icon: Icons.wifi_off_rounded,
               title: 'Failed to load alerts',
               message: err.toString(),
-              iconColor: AppTheme.error,
+              iconColor: AppTheme.primary,
               action: FilledButton.icon(
                 onPressed: () => ref.invalidate(_alertsDataProvider),
                 icon: const Icon(Icons.refresh_rounded),
@@ -65,17 +72,20 @@ class AlertsScreen extends ConsumerWidget {
               AppSpacing.lg,
               AppSpacing.lg,
               AppSpacing.lg,
-              compact ? AppSpacing.lg + AppSpacing.sm : AppSpacing.xl2,
+              (compact ? AppSpacing.lg + AppSpacing.sm : AppSpacing.xl2) +
+                  MediaQuery.paddingOf(context).bottom,
             ),
             children: [
               Text(
-                'Open issues and reminders. Push notifications are not enabled yet.',
+                'Overdue returns, open issues and reminders.',
                 style: Theme.of(context).textTheme.bodySmall?.copyWith(
                       color: Theme.of(context).colorScheme.onSurfaceVariant,
                       height: 1.35,
                     ),
               ),
               AppSpacing.gapMd,
+              const _ReturnsSection(),
+              sectionGap,
               _SectionCard(
                 title: 'Open Issues',
                 count: data.openIssues.length,
@@ -120,6 +130,80 @@ class AlertsScreen extends ConsumerWidget {
   }
 }
 
+/// Items that are overdue or due back within two days, updated live.
+class _ReturnsSection extends ConsumerWidget {
+  const _ReturnsSection();
+
+  static const _maxShown = 5;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final checkedOut = ref.watch(_checkedOutProvider);
+    final theme = Theme.of(context);
+
+    return checkedOut.when(
+      loading: () => const _SectionCard(
+        title: 'Returns',
+        icon: Icons.assignment_return_outlined,
+        iconColor: AppTheme.info,
+        child: SkeletonList(itemCount: 2, itemHeight: 48),
+      ),
+      error: (err, _) => _SectionCard(
+        title: 'Returns',
+        icon: Icons.assignment_return_outlined,
+        iconColor: AppTheme.primary,
+        child: Text(
+          'Could not load checked-out items: $err',
+          style: theme.textTheme.bodySmall,
+        ),
+      ),
+      data: (items) {
+        final now = DateTime.now();
+        final groups = CheckedOutGroups.from(items, now);
+        final urgent = [...groups.overdue, ...groups.dueSoon];
+        final shown = urgent.take(_maxShown).toList();
+        final hasOverdue = groups.overdue.isNotEmpty;
+
+        return _SectionCard(
+          title: hasOverdue ? 'Overdue returns' : 'Returns due soon',
+          count: hasOverdue ? groups.overdue.length : groups.dueSoon.length,
+          icon: Icons.assignment_return_outlined,
+          iconColor: AppTheme.primary,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (urgent.isEmpty)
+                EmptyState(
+                  icon: Icons.check_circle_outline_rounded,
+                  title: items.isEmpty
+                      ? 'Nothing is checked out'
+                      : 'No returns are overdue or due soon',
+                  compact: true,
+                  iconColor: AppTheme.success,
+                )
+              else
+                for (final item in shown)
+                  CheckedOutItemTile(item: item, now: now, dense: true),
+              if (items.isNotEmpty)
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton(
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => const CheckedOutItemsScreen(),
+                      ),
+                    ),
+                    child: Text('View all ${items.length} checked-out items'),
+                  ),
+                ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
 class _AlertsData {
   const _AlertsData({
     this.openIssues = const [],
@@ -152,8 +236,7 @@ class _SectionCard extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: cs.surface,
-        borderRadius: AppSpacing.roundedLg,
-        border: Border.all(color: AppTheme.lightBorder, width: 1),
+        borderRadius: BorderRadius.circular(AppTheme.radiusCard),
         boxShadow: AppTheme.shadowSm,
       ),
       child: Padding(
@@ -215,7 +298,7 @@ class _IssueTile extends StatelessWidget {
     final priority = (issue.priority ?? 'medium').toLowerCase();
     final Color priorityColor;
     if (priority == 'high' || priority == 'critical') {
-      priorityColor = AppTheme.error;
+      priorityColor = AppTheme.primary;
     } else if (priority == 'medium') {
       priorityColor = AppTheme.warning;
     } else {

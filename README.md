@@ -48,7 +48,7 @@ cd apps/operator && flutter test     # per app (includes a routing test)
 
 ### Security rules and Cloud Functions
 
-`security_tests/` runs 90 checks against the Firebase emulators (project
+`security_tests/` runs 111 checks against the Firebase emulators (project
 `demo-qa`, so nothing touches production): who can read and write each
 collection, Storage uploads, and the `createAppUser`, `setUserRole` and
 `setUserDisabled` functions. Needs Java 21 for the emulators.
@@ -106,6 +106,31 @@ firebase deploy --only firestore:rules,storage --project qauto-dam
   fully.
 - **App Check:** register a reCAPTCHA v3 key for the web apps and pass it as
   `RECAPTCHA_SITE_KEY` at build time before enabling enforcement.
+
+## Checking items out to staff
+
+From an item page (or after scanning its QR code) an operator taps **Check
+out**, picks a staff member from the `staff` list (or types a name for someone
+not listed), optionally sets a due-back date, and hands the phone over for the
+person's signature. **Check in** records who returned it, with an optional
+signature. Both need a connection, because the signature is uploaded first.
+
+- The item carries the live state: `checkedOutBy` (operator uid),
+  `checkedOutAt`, `checkedOutToId`, `checkedOutToName`, `dueBackAt` and
+  `isAvailable`. These are written only by the check-in/out transaction.
+- Each hand-over and return adds a `history` row with the staff name, due
+  date and `signatureUrl` (stored under `signatures/{itemId}/`).
+- **Checked-out items** (scan button menu) lists who has what; overdue and
+  due-soon returns also show on the Alerts tab. There are no push or email
+  notifications yet.
+
+## Stocktake
+
+**Stocktake** (scan button menu, needs `manage_items`) counts a location or
+department by scanning: each code is marked found, already counted, or
+unexpected (belongs elsewhere), and the report lists what is missing, with a
+CSV export. Progress is saved to `stocktakes/{id}` as you scan, so a count
+can be resumed after closing the app.
 
 ## How access works
 

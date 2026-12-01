@@ -4,10 +4,11 @@ import 'package:provider/provider.dart';
 import '../../models/firestore_models.dart';
 import '../../services/firebase_services.dart';
 import '../../services/user_provisioning_service.dart';
+import '../../widgets/admin_porcelain.dart';
 import '../../widgets/permission_guard.dart';
+import '../../widgets/porcelain.dart';
 import '../../widgets/provisioned_user_result_dialog.dart';
 import '../../widgets/skeleton_list.dart';
-import '../../widgets/styled_action_dialog.dart';
 
 class StaffManagementScreen extends StatefulWidget {
   const StaffManagementScreen({super.key});
@@ -52,69 +53,80 @@ class _StaffManagementScreenState extends State<StaffManagementScreen> {
 
     if (!mounted) return;
 
-    final confirmed = await StyledActionDialog.show<bool>(
+    final confirmed = await showAdminDialog<bool>(
       context: context,
-      title: 'Add Staff Member',
-      content: StatefulBuilder(
+      title: 'Add staff member',
+      builder: (dialogContext) => StatefulBuilder(
         builder: (context, setDialogState) => Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            TextField(
-              controller: nameCtrl,
-              decoration:
-                  StyledActionDialog.fieldDecoration(labelText: 'Full Name'),
+            AdminField(
+              label: 'Full name',
+              child: TextField(
+                controller: nameCtrl,
+                textCapitalization: TextCapitalization.words,
+                decoration: adminFieldDecoration(hintText: 'Full name'),
+              ),
             ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: emailCtrl,
-              decoration:
-                  StyledActionDialog.fieldDecoration(labelText: 'Email'),
+            const SizedBox(height: 14),
+            AdminField(
+              label: 'Email',
+              child: TextField(
+                controller: emailCtrl,
+                keyboardType: TextInputType.emailAddress,
+                decoration: adminFieldDecoration(hintText: 'name@company.com'),
+              ),
             ),
-            const SizedBox(height: 12),
-            DropdownButtonFormField<String>(
-              initialValue: deptId,
-              decoration:
-                  StyledActionDialog.fieldDecoration(labelText: 'Department'),
-              items: departmentsList
-                  .map((d) =>
-                      DropdownMenuItem(value: d.id, child: Text(d.name)))
-                  .toList(),
-              onChanged: (value) => deptId = value,
+            const SizedBox(height: 14),
+            AdminField(
+              label: 'Department',
+              child: DropdownButtonFormField<String>(
+                initialValue: deptId,
+                isExpanded: true,
+                borderRadius: BorderRadius.circular(18),
+                decoration: adminFieldDecoration(hintText: 'None', pill: true),
+                items: departmentsList
+                    .map((d) =>
+                        DropdownMenuItem(value: d.id, child: Text(d.name)))
+                    .toList(),
+                onChanged: (value) => deptId = value,
+              ),
             ),
-            const SizedBox(height: 12),
-            DropdownButtonFormField<String>(
-              initialValue: roleId,
-              decoration:
-                  StyledActionDialog.fieldDecoration(labelText: 'Role'),
-              items: permissionList
-                  .map((p) =>
-                      DropdownMenuItem(value: p.id, child: Text(p.name)))
-                  .toList(),
-              onChanged: (value) => roleId = value,
+            const SizedBox(height: 14),
+            AdminField(
+              label: 'Role',
+              child: DropdownButtonFormField<String>(
+                initialValue: roleId,
+                isExpanded: true,
+                borderRadius: BorderRadius.circular(18),
+                decoration: adminFieldDecoration(hintText: 'None', pill: true),
+                items: permissionList
+                    .map((p) =>
+                        DropdownMenuItem(value: p.id, child: Text(p.name)))
+                    .toList(),
+                onChanged: (value) => roleId = value,
+              ),
             ),
-            const SizedBox(height: 12),
-            CheckboxListTile(
+            const SizedBox(height: 14),
+            AdminSwitchRow(
+              label: 'Create a login',
+              hint: 'Also adds them to Users so they can sign in',
               value: createLogin,
-              onChanged: (value) =>
-                  setDialogState(() => createLogin = value ?? true),
-              title: const Text('Create login in Users collection'),
-              contentPadding: EdgeInsets.zero,
+              onChanged: (value) => setDialogState(() => createLogin = value),
             ),
-            const SizedBox(height: 24),
-            StyledActionDialog.actionsRow([
-              OutlinedButton(
-                onPressed: () => Navigator.pop(context, false),
-                child: const Text('Cancel'),
-              ),
-              ElevatedButton(
-                onPressed: () => Navigator.pop(context, true),
-                child: const Text('Add'),
-              ),
-            ]),
           ],
         ),
       ),
-      actions: const [],
+      actions: (dialogContext) => [
+        TextButton(
+          onPressed: () => Navigator.pop(dialogContext, false),
+          child: const Text('Cancel'),
+        ),
+        AdminPrimaryButton(
+          label: 'Add',
+          onPressed: () => Navigator.pop(dialogContext, true),
+        ),
+      ],
     );
 
     if (confirmed == true) {
@@ -186,107 +198,117 @@ class _StaffManagementScreenState extends State<StaffManagementScreen> {
     }
   }
 
+  Future<void> _removeStaff(StaffMember member) async {
+    final staffService = context.read<StaffService>();
+    final confirm = await showAdminConfirm(
+      context: context,
+      title: 'Remove staff member',
+      message: 'Remove ${member.displayName}?',
+      confirmLabel: 'Remove',
+      destructive: true,
+    );
+    if (confirm) {
+      await staffService.deleteStaff(member.id);
+      await _refresh();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final staffService = context.read<StaffService>();
-    return Scaffold(
-      appBar: AppBar(title: const Text('Staff Management')),
-      body: StaffManagementOnly(
-        showError: true,
-        child: FutureBuilder<List<StaffMember>>(
-          future: _staffFuture,
-          builder: (context, snapshot) {
-            if (snapshot.connectionState == ConnectionState.waiting) {
-              return const Padding(
-                padding: EdgeInsets.all(16),
-                child: SkeletonList(itemCount: 10, itemHeight: 72),
-              );
-            }
-            if (snapshot.hasError) {
-              return Center(
-                  child: Text('Failed to load staff: ${snapshot.error}'));
-            }
-            final staff = snapshot.data ?? const [];
-            if (staff.isEmpty) {
-              return const Center(child: Text('No staff available.'));
-            }
-            return RefreshIndicator(
-              onRefresh: _refresh,
-              child: ListView.builder(
-                padding: const EdgeInsets.all(16),
-                itemCount: staff.length,
-                itemBuilder: (context, index) {
-                  final member = staff[index];
-                  return Card(
-                    margin: const EdgeInsets.symmetric(vertical: 8),
-                    child: ListTile(
-                      leading: CircleAvatar(
-                          child: Text(member.displayName.isNotEmpty
-                              ? member.displayName[0].toUpperCase()
-                              : '?')),
-                      title: Text(member.displayName),
-                      subtitle: Text(
-                          'Email: ${member.email}\nDepartment: ${member.departmentId ?? 'N/A'}'),
-                      trailing: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Switch(
-                            value: member.isActive,
-                            onChanged: (value) async {
-                              await staffService.setStaffActive(
-                                  member.id, value);
-                              await _refresh();
-                            },
-                          ),
-                          IconButton(
-                            icon: Icon(Icons.delete_outline,
-                                color: Theme.of(context).colorScheme.error),
-                            onPressed: () async {
-                              final confirm = await showDialog<bool>(
-                                context: context,
-                                builder: (context) => AlertDialog(
-                                  title: const Text('Remove Staff Member'),
-                                  content:
-                                      Text('Remove ${member.displayName}?'),
-                                  actions: [
-                                    TextButton(
-                                        onPressed: () =>
-                                            Navigator.pop(context, false),
-                                        child: const Text('Cancel')),
-                                    ElevatedButton(
-                                      onPressed: () =>
-                                          Navigator.pop(context, true),
-                                      style: ElevatedButton.styleFrom(
-                                          backgroundColor: Theme.of(context).colorScheme.error),
-                                      child: const Text('Remove'),
-                                    ),
-                                  ],
-                                ),
-                              );
-                              if (confirm == true) {
-                                await staffService.deleteStaff(member.id);
+    return FutureBuilder<List<StaffMember>>(
+      future: _staffFuture,
+      builder: (context, snapshot) {
+        final loading = snapshot.connectionState == ConnectionState.waiting;
+        final staff = snapshot.data ?? const <StaffMember>[];
+
+        Widget body;
+        if (loading) {
+          body = Padding(
+            padding: adminListPadding(context),
+            child: const SkeletonList(itemCount: 10, itemHeight: 72),
+          );
+        } else if (snapshot.hasError) {
+          body = AdminMessage(
+            icon: Icons.wifi_off_rounded,
+            title: 'Could not load staff',
+            message: 'Failed to load staff: ${snapshot.error}',
+            action: AdminPrimaryButton(
+              label: 'Try again',
+              icon: Icons.refresh_rounded,
+              onPressed: _refresh,
+            ),
+          );
+        } else if (staff.isEmpty) {
+          body = const AdminMessage(
+            icon: Icons.badge_outlined,
+            title: 'No staff yet',
+            message: 'No staff available. Staff added here can be chosen '
+                'when an item is checked out.',
+          );
+        } else {
+          body = RefreshIndicator(
+            onRefresh: _refresh,
+            child: ListView(
+              padding: adminListPadding(context),
+              children: [
+                AdminListCard(
+                  children: [
+                    for (final member in staff)
+                      AdminRow(
+                        leading: PorcelainAvatar(name: member.displayName),
+                        title: member.displayName,
+                        lines: [
+                          member.email,
+                          if (member.departmentId != null)
+                            member.departmentId!,
+                        ],
+                        status: AdminStatusPill(active: member.isActive),
+                        trailing: [
+                          Tooltip(
+                            message:
+                                member.isActive ? 'Deactivate' : 'Activate',
+                            child: Switch(
+                              value: member.isActive,
+                              onChanged: (value) async {
+                                await staffService.setStaffActive(
+                                    member.id, value);
                                 await _refresh();
-                              }
-                            },
+                              },
+                            ),
+                          ),
+                          AdminRowButton(
+                            icon: Icons.delete_outline_rounded,
+                            tooltip: 'Remove staff member',
+                            onPressed: () => _removeStaff(member),
                           ),
                         ],
                       ),
-                    ),
-                  );
-                },
+                  ],
+                ),
+              ],
+            ),
+          );
+        }
+
+        return AdminPage(
+          title: 'Staff',
+          eyebrow: loading || snapshot.hasError
+              ? 'Staff management'
+              : adminCountLabel(staff.length, 'staff member'),
+          actions: [
+            StaffManagementOnly(
+              child: AdminAddButton(
+                label: 'Add staff',
+                icon: Icons.person_add_alt_1_rounded,
+                busy: _adding,
+                onPressed: _showAddStaffDialog,
               ),
-            );
-          },
-        ),
-      ),
-      floatingActionButton: StaffManagementOnly(
-        child: FloatingActionButton(
-          onPressed: _adding ? null : _showAddStaffDialog,
-          child: _adding
-              ? const CircularProgressIndicator()
-              : const Icon(Icons.person_add_alt_1),
-        ),
-      ),
+            ),
+          ],
+          body: StaffManagementOnly(showError: true, child: body),
+        );
+      },
     );
   }
 }

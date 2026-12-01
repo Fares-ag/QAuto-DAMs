@@ -3,7 +3,10 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
-/// Full-screen camera scanner used on Android / iOS.
+import '../../widgets/scanner_chrome.dart';
+
+/// Camera scanner used on Android / iOS: the live camera on a dark stage,
+/// with typed entry underneath for labels that will not scan.
 class QrScannerBody extends StatelessWidget {
   const QrScannerBody({super.key, required this.onCodeScanned});
 
@@ -11,30 +14,9 @@ class QrScannerBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Stack(
-      children: [
-        Positioned.fill(
-          child: QrCameraView(onCodeScanned: onCodeScanned),
-        ),
-        Positioned(
-          bottom: 32,
-          left: 0,
-          right: 0,
-          child: Center(
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-              decoration: BoxDecoration(
-                color: Colors.black87,
-                borderRadius: BorderRadius.circular(24),
-              ),
-              child: const Text(
-                'Point camera at QR code',
-                style: TextStyle(color: Colors.white, fontSize: 16),
-              ),
-            ),
-          ),
-        ),
-      ],
+    return ScannerStage(
+      camera: QrCameraView(onCodeScanned: onCodeScanned),
+      onCodeEntered: onCodeScanned,
     );
   }
 }
@@ -143,36 +125,19 @@ class _QrCameraViewState extends State<QrCameraView> {
   ) {
     final denied =
         error.errorCode == MobileScannerErrorCode.permissionDenied;
-    return ColoredBox(
-      color: Colors.black,
-      child: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(Icons.no_photography_outlined,
-                  color: Colors.white, size: 56),
-              const SizedBox(height: 16),
-              Text(
-                denied
-                    ? 'Camera permission is required to scan QR codes. '
-                        'Allow camera access in your device settings and '
-                        'reopen the scanner.'
-                    : 'The camera could not be started. Close the scanner '
-                        'and try again.',
-                textAlign: TextAlign.center,
-                style: const TextStyle(color: Colors.white, fontSize: 16),
-              ),
-            ],
-          ),
-        ),
-      ),
+    return ScannerCameraMessage(
+      message: denied
+          ? 'Camera permission is required to scan QR codes. '
+              'Allow camera access in your device settings and '
+              'reopen the scanner.'
+          : 'The camera could not be started. Close the scanner '
+              'and try again.',
     );
   }
 }
 
-/// White rounded square marking where to place the QR code.
+/// Four rounded white corner brackets and a centre line marking where to
+/// place the QR code.
 class _ScanFrame extends StatelessWidget {
   const _ScanFrame({required this.shortestSide});
 
@@ -181,19 +146,70 @@ class _ScanFrame extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final size = shortestSide.isFinite
-        ? (shortestSide * 0.7).clamp(120.0, 250.0)
-        : 250.0;
+        ? (shortestSide * 0.7).clamp(120.0, 240.0)
+        : 240.0;
     return Center(
       child: IgnorePointer(
-        child: Container(
-          width: size,
-          height: size,
-          decoration: BoxDecoration(
-            border: Border.all(color: Colors.white, width: 4),
-            borderRadius: BorderRadius.circular(16),
-          ),
+        child: CustomPaint(
+          size: Size.square(size),
+          painter: const _ScanFramePainter(),
         ),
       ),
     );
   }
+}
+
+class _ScanFramePainter extends CustomPainter {
+  const _ScanFramePainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final side = size.shortestSide;
+    // Proportions of the 240px design frame, scaled for small strips.
+    final arm = side * 0.2;
+    final radius = side * 0.125;
+    final stroke = (side / 60).clamp(2.5, 4.0);
+
+    final corners = Paint()
+      ..color = Colors.white
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = stroke
+      ..strokeCap = StrokeCap.round;
+
+    // Top-left bracket; the other three are the same shape mirrored.
+    final bracket = Path()
+      ..moveTo(0, arm)
+      ..lineTo(0, radius)
+      ..arcToPoint(Offset(radius, 0), radius: Radius.circular(radius))
+      ..lineTo(arm, 0);
+
+    for (final flip in const [
+      Offset(1, 1),
+      Offset(-1, 1),
+      Offset(1, -1),
+      Offset(-1, -1),
+    ]) {
+      canvas.save();
+      canvas.translate(
+        flip.dx < 0 ? size.width : 0,
+        flip.dy < 0 ? size.height : 0,
+      );
+      canvas.scale(flip.dx, flip.dy);
+      canvas.drawPath(bracket, corners);
+      canvas.restore();
+    }
+
+    final line = Paint()
+      ..color = Colors.white.withValues(alpha: 0.9)
+      ..strokeWidth = stroke * 0.75
+      ..strokeCap = StrokeCap.round;
+    canvas.drawLine(
+      Offset(side * 0.1, size.height / 2),
+      Offset(size.width - side * 0.1, size.height / 2),
+      line,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_ScanFramePainter oldDelegate) => false;
 }

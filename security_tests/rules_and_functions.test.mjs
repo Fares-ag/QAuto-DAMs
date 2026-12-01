@@ -13,7 +13,7 @@ import {
 } from '@firebase/rules-unit-testing';
 import {
   doc, getDoc, setDoc, updateDoc, addDoc, deleteDoc, collection, getDocs,
-  query, where, limit, serverTimestamp, Timestamp,
+  query, where, limit, serverTimestamp, Timestamp, arrayUnion, deleteField,
 } from 'firebase/firestore';
 import { initializeApp as adminInit } from 'firebase-admin/app';
 import { getAuth as adminAuth } from 'firebase-admin/auth';
@@ -82,6 +82,8 @@ await env.withSecurityRulesDisabled(async (ctx) => {
   await setDoc(doc(db, 'permissionSets/finset'), { name: 'Finance', permissions: FINANCE_PERMS });
   await setDoc(doc(db, 'permissionSets/adminset'), { name: 'Admin', permissions: ADMIN_PERMS });
   await setDoc(doc(db, 'users/op1'), { email: 'op1@x', roleId: 'opset', role: 'opset', permissions: OPERATOR_PERMS, isActive: true, isDisabled: false });
+  // A second operator that the escalation checks below never touch (F41 rewrites users/op1).
+  await setDoc(doc(db, 'users/op2'), { email: 'op2@x', roleId: 'opset', role: 'opset', permissions: OPERATOR_PERMS, isActive: true, isDisabled: false });
   await setDoc(doc(db, 'users/fin1'), { email: 'fin1@x', roleId: 'finset', role: 'finset', permissions: FINANCE_PERMS, isActive: true, isDisabled: false });
   await setDoc(doc(db, 'users/adm1'), { email: 'adm1@x', roleId: 'adminset', role: 'adminset', permissions: ADMIN_PERMS, isActive: true, isDisabled: false });
   await setDoc(doc(db, 'users/hr1'), { email: 'hr1@x', roleId: 'hrset', role: 'hrset', permissions: ['manage_staff'], isActive: true, isDisabled: false });
@@ -193,6 +195,47 @@ await check('F47', 'admin: list users', 'ALLOW', () => getDocs(collection(fsOf(a
 await check('F48', 'admin: update user role', 'ALLOW', () => setDoc(doc(fsOf(adm), 'users/op1'), { roleId: 'finset', role: 'finset' }, { merge: true }));
 await check('F49', 'admin: delete item', 'ALLOW', () => deleteDoc(doc(fsOf(adm), 'items/opnew')));
 
+// ── 8. Stocktakes ───────────────────────────────────────────────────────────
+const op2 = pw('op2');
+const stocktake = (startedBy) => ({
+  status: 'in_progress', scopeType: 'location', scopeId: 'loc1', scopeName: 'Warehouse',
+  startedBy, startedAt: Timestamp.now(), expectedItemIds: ['item1'], expectedCount: 1,
+  foundItemIds: [], unexpectedItemIds: [],
+});
+await check('T1', 'self-signup: read stocktakes', 'DENY', () => getDocs(collection(fsOf(rando), 'stocktakes')));
+await check('T2', 'self-signup: start a stocktake', 'DENY', () => setDoc(doc(fsOf(rando), 'stocktakes/stRando'), stocktake('rando')));
+await check('T3', 'operator: start a stocktake in own name', 'ALLOW', () => setDoc(doc(fsOf(op2), 'stocktakes/st1'), stocktake('op2')));
+await check('T4', 'operator: start a stocktake with startedBy=adm1 (spoof)', 'DENY', () => setDoc(doc(fsOf(op2), 'stocktakes/stSpoof'), stocktake('adm1')));
+await check('T5', 'finance (no manage_items): start a stocktake', 'DENY', () => setDoc(doc(fsOf(fin), 'stocktakes/stFin'), stocktake('fin1')));
+await check('T6', 'finance: read a stocktake report', 'ALLOW', () => getDoc(doc(fsOf(fin), 'stocktakes/st1')));
+await check('T7', 'operator: record a found item (arrayUnion)', 'ALLOW', () => updateDoc(doc(fsOf(op2), 'stocktakes/st1'), { foundItemIds: arrayUnion('item1'), updatedAt: Timestamp.now() }));
+await check('T8', 'operator: re-attribute a stocktake to adm1', 'DENY', () => updateDoc(doc(fsOf(op2), 'stocktakes/st1'), { startedBy: 'adm1' }));
+await check('T9', 'finance: edit a stocktake', 'DENY', () => updateDoc(doc(fsOf(fin), 'stocktakes/st1'), { foundItemIds: [] }));
+await check('T10', 'operator: delete a stocktake', 'DENY', () => deleteDoc(doc(fsOf(op2), 'stocktakes/st1')));
+await check('T11', 'operator: complete a stocktake', 'ALLOW', () => updateDoc(doc(fsOf(op2), 'stocktakes/st1'), { status: 'completed', completedAt: Timestamp.now(), completedBy: 'op2', foundCount: 1, missingCount: 0, unexpectedCount: 0 }));
+await check('T12', 'operator: change a completed stocktake', 'DENY', () => updateDoc(doc(fsOf(op2), 'stocktakes/st1'), { foundItemIds: [], foundCount: 0 }));
+await check('T13', 'admin: delete a stocktake', 'ALLOW', () => deleteDoc(doc(fsOf(adm), 'stocktakes/st1')));
+
+// ── 9. Check-out to staff ───────────────────────────────────────────────────
+const handOver = (uid) => ({
+  checkedOutBy: uid, checkedOutAt: serverTimestamp(), checkedOutToId: 'staff1', checkedOutToName: 'Ahmed Ali',
+  dueBackAt: Timestamp.fromMillis(Date.now() + 86400000), isAvailable: false, updatedAt: serverTimestamp(),
+});
+const handOverRow = (actorId) => ({
+  itemId: 'item1', action: 'check_out', actorId, timestamp: Timestamp.now(),
+  signatureUrl: 'https://example.test/signatures/item1/checkout_1.png',
+  metadata: { staffId: 'staff1', staffName: 'Ahmed Ali', dueBackAt: Timestamp.fromMillis(Date.now() + 86400000) },
+});
+await check('K1', 'self-signup: check an item out to staff', 'DENY', () => updateDoc(doc(fsOf(rando), 'items/item1'), handOver('rando')));
+await check('K2', 'operator: check an item out to staff with a due date', 'ALLOW', () => updateDoc(doc(fsOf(op2), 'items/item1'), handOver('op2')));
+await check('K3', 'operator: history row for the hand-over (staff + signature)', 'ALLOW', () => addDoc(collection(fsOf(op2), 'history'), handOverRow('op2')));
+await check('K4', 'operator: hand-over history row under the name of adm1 (spoof)', 'DENY', () => addDoc(collection(fsOf(op2), 'history'), handOverRow('adm1')));
+await check('K5', 'operator: check the item back in (clears holder and due date)', 'ALLOW', () => updateDoc(doc(fsOf(op2), 'items/item1'), {
+  checkedOutBy: deleteField(), checkedOutAt: deleteField(), checkedOutToId: deleteField(), checkedOutToName: deleteField(),
+  dueBackAt: deleteField(), isAvailable: true, updatedAt: serverTimestamp(),
+}));
+await check('K6', 'operator: read the staff list to pick a recipient', 'ALLOW', () => getDocs(collection(fsOf(op2), 'staff')));
+
 // ── Storage ─────────────────────────────────────────────────────────────────
 const png = new Uint8Array(1024);
 const st = (c) => c.storage();
@@ -207,6 +250,8 @@ await check('S8', 'operator: upload image/svg+xml (active content)', 'DENY', () 
 await check('S9', 'operator: upload 11MB image', 'DENY', () => st(op).ref('items/item1/big.jpg').put(new Uint8Array(11 * 1024 * 1024), { contentType: 'image/jpeg' }));
 await check('S10', 'operator: overwrite existing finance signature', 'DENY', () => st(op).ref('signatures/item1/finance_edit_1.png').put(png, { contentType: 'image/png' }));
 await check('S11', 'operator: upload outside items/ & signatures/', 'DENY', () => st(op).ref('other/x.png').put(png, { contentType: 'image/png' }));
+await check('S15', 'operator: upload a staff hand-over signature', 'ALLOW', () => st(op2).ref('signatures/item1/checkout_1.png').put(png, { contentType: 'image/png' }));
+await check('S16', 'self-signup: upload a hand-over signature', 'DENY', () => st(rando).ref('signatures/item1/checkout_2.png').put(png, { contentType: 'image/png' }));
 await check('S12', 'disabled user (isActive=false) w/ manage_items: upload', 'DENY', () => st(opDis).ref('items/item1/d.jpg').put(png, { contentType: 'image/jpeg' }));
 await check('S13', 'operator: delete own uploaded image', 'ALLOW', () => st(op).ref('items/item1/a.jpg').delete());
 

@@ -1,7 +1,69 @@
+import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+/// Quick cross-fade with a slight settle, used for every route on web. The
+/// default zoom transition is heavy in a browser and fights the browser's own
+/// back gesture; this stays out of the way.
+class _WebFadePageTransitionsBuilder extends PageTransitionsBuilder {
+  const _WebFadePageTransitionsBuilder();
+
+  static final Animatable<double> _fade = CurveTween(curve: Curves.easeOut);
+  static final Animatable<double> _settle =
+      Tween<double>(begin: 0.985, end: 1).chain(CurveTween(curve: Curves.easeOutCubic));
+
+  @override
+  Duration get transitionDuration => const Duration(milliseconds: 200);
+
+  @override
+  Duration get reverseTransitionDuration => const Duration(milliseconds: 150);
+
+  @override
+  Widget buildTransitions<T>(
+    PageRoute<T> route,
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    return FadeTransition(
+      opacity: animation.drive(_fade),
+      child: ScaleTransition(scale: animation.drive(_settle), child: child),
+    );
+  }
+}
+
 class AppTheme {
+  // ── Page transitions ─────────────────────────────────────────────────────
+  // Native apps keep each platform's own transition (predictive back on
+  // Android, the swipe-back slide on iOS/macOS). Web gets one quick fade on
+  // every platform.
+  static const PageTransitionsTheme _nativePageTransitions =
+      PageTransitionsTheme(
+    builders: <TargetPlatform, PageTransitionsBuilder>{
+      TargetPlatform.android: PredictiveBackPageTransitionsBuilder(),
+      TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+      TargetPlatform.macOS: CupertinoPageTransitionsBuilder(),
+      TargetPlatform.windows: FadeForwardsPageTransitionsBuilder(),
+      TargetPlatform.linux: FadeForwardsPageTransitionsBuilder(),
+    },
+  );
+
+  static const PageTransitionsTheme _webPageTransitions = PageTransitionsTheme(
+    builders: <TargetPlatform, PageTransitionsBuilder>{
+      TargetPlatform.android: _WebFadePageTransitionsBuilder(),
+      TargetPlatform.iOS: _WebFadePageTransitionsBuilder(),
+      TargetPlatform.macOS: _WebFadePageTransitionsBuilder(),
+      TargetPlatform.windows: _WebFadePageTransitionsBuilder(),
+      TargetPlatform.linux: _WebFadePageTransitionsBuilder(),
+      TargetPlatform.fuchsia: _WebFadePageTransitionsBuilder(),
+    },
+  );
+
+  static const PageTransitionsTheme pageTransitions =
+      kIsWeb ? _webPageTransitions : _nativePageTransitions;
+
   // ── Premium monochrome ───────────────────────────────────────────────────
   // Pure black-and-white but designed with the rules that make B&W look
   // expensive instead of flat: never-pure-black ink, multi-stop neutral
@@ -15,23 +77,23 @@ class AppTheme {
   static const Color primaryLight = Color(0xFF1F1F1F);     // hover
   static const Color primaryDark = Color(0xFF000000);      // active/press
   // Nav/tab pill + subtle fills — very light so UI stays white-dominant.
-  static const Color primaryContainer = Color(0xFFF2F2F7);
+  static const Color primaryContainer = Color(0xFFEDEDEF);
 
   // Secondary — graphite (mid-weight ink for subtitles and supporting UI).
   static const Color secondary = Color(0xFF404040);
   static const Color secondaryLight = Color(0xFF737373);
-  static const Color secondaryContainer = Color(0xFFFAFAFA);
+  static const Color secondaryContainer = Color(0xFFF0F0F2);
 
   // ── Semantic colours ─────────────────────────────────────────────────────
   // Kept very muted — they read as "almost grayscale" on first glance but
   // remain distinguishable enough for status indication. Bloomberg-terminal
   // school of design.
-  static const Color success = Color(0xFF14532D);           // forest green-900
-  static const Color successContainer = Color(0xFFF0FDF4);  // green-50 wash
+  static const Color success = Color(0xFF0A0A0A);  // monochrome: confirmations are ink, not green
+  static const Color successContainer = Color(0xFFEDEDEF);
   static const Color onSuccess = Colors.white;
 
-  static const Color warning = Color(0xFF78350F);           // dark amber-900
-  static const Color warningContainer = Color(0xFFFFFBEB);  // amber-50 wash
+  static const Color warning = Color(0xFF3F3F46);  // monochrome: graphite
+  static const Color warningContainer = Color(0xFFF0F0F2);
   static const Color onWarning = Colors.white;
 
   static const Color error = Color(0xFF991B1B);             // dark red-800
@@ -39,35 +101,35 @@ class AppTheme {
   static const Color onError = Colors.white;
 
   static const Color info = Color(0xFF0A0A0A);              // = primary ink
-  static const Color infoContainer = Color(0xFFF2F2F7);
+  static const Color infoContainer = Color(0xFFEDEDEF);
   static const Color onInfo = Colors.white;
 
   // ── Status colours ───────────────────────────────────────────────────────
   // Each status keeps a deeply-muted semantic hue that reads as ink-tinted.
-  static const Color statusAvailable = Color(0xFF14532D);   // forest green
-  static const Color statusAvailableBg = Color(0xFFF0FDF4);
+  static const Color statusAvailable = Color(0xFF0A0A0A);
+  static const Color statusAvailableBg = Color(0xFFEDEDEF);
   static const Color statusAssigned = Color(0xFF0A0A0A);    // ink
-  static const Color statusAssignedBg = Color(0xFFF7F7F8);
-  static const Color statusMaintenance = Color(0xFF78350F); // dark amber
-  static const Color statusMaintenanceBg = Color(0xFFFFFBEB);
-  static const Color statusRetired = Color(0xFFA3A3A3);     // mid-gray
-  static const Color statusRetiredBg = Color(0xFFF7F7F7);
-  static const Color statusPending = Color(0xFF404040);     // graphite
-  static const Color statusPendingBg = Color(0xFFEFEFEF);
+  static const Color statusAssignedBg = Color(0xFFEDEDEF);
+  static const Color statusMaintenance = Color(0xFF3F3F46);
+  static const Color statusMaintenanceBg = Color(0xFFF0F0F2);
+  static const Color statusRetired = Color(0xFF77777F);
+  static const Color statusRetiredBg = Color(0xFFF5F5F6);
+  static const Color statusPending = Color(0xFF3F3F46);
+  static const Color statusPendingBg = Color(0xFFEDEDEF);
 
   // ── Light neutrals (grouped / iOS-style) ─────────────────────────────────
   // Page is a soft gray so pure-white cards read clearly. All-white page +
   // white cards made surfaces disappear.
-  static const Color lightBg = Color(0xFFF9FAFB);            // grouped table bg
+  static const Color lightBg = Color(0xFFF5F5F6);  // Porcelain ground
   static const Color lightSurface = Color(0xFFFFFFFF);       // cards — white
-  static const Color lightSurfaceVariant = Color(0xFFF7F7F8); // inputs
-  static const Color lightSurfaceDim = Color(0xFFE8E8ED);     // snackbars / chips
-  static const Color lightBorder = Color(0xFFDCDCE0);        // card hairline
-  static const Color lightBorderStrong = Color(0xFFC7C7CC); // dividers
+  static const Color lightSurfaceVariant = Color(0xFFEDEDEF);  // inputs, soft fills
+  static const Color lightSurfaceDim = Color(0xFFE4E4E7);
+  static const Color lightBorder = Color(0xFFEEEEF0);  // hairline
+  static const Color lightBorderStrong = Color(0xFFD9D9DE);
   // Softer label ink (Apple system label) — less “heavy black” on white.
-  static const Color lightText = Color(0xFF1C1C1E);
-  static const Color lightTextSecondary = Color(0xFF6B6B70);
-  static const Color lightTextTertiary = Color(0xFFAEAEB2);
+  static const Color lightText = Color(0xFF0A0A0A);
+  static const Color lightTextSecondary = Color(0xFF62626A);
+  static const Color lightTextTertiary = Color(0xFF77777F);
   static const Color lightTextQuaternary = Color(0xFFC7C7CC);
 
   // ── Dark neutrals ────────────────────────────────────────────────────────
@@ -104,17 +166,26 @@ class AppTheme {
   // in widgets directly (e.g. `BoxDecoration(boxShadow: AppTheme.shadowSm)`).
   // Visible on #F2F2F7 page + white cards (previous tokens were invisible).
   static const List<BoxShadow> shadowSm = [
-    BoxShadow(color: Color(0x0D000000), blurRadius: 4, offset: Offset(0, 2)),
-    BoxShadow(color: Color(0x08000000), blurRadius: 12, offset: Offset(0, 4)),
+    BoxShadow(color: Color(0x0A0A0A0A), blurRadius: 2, offset: Offset(0, 1)),
+    BoxShadow(color: Color(0x0F0A0A0A), blurRadius: 28, offset: Offset(0, 10)),
   ];
   static const List<BoxShadow> shadowMd = [
-    BoxShadow(color: Color(0x0A000000), blurRadius: 8, offset: Offset(0, 4)),
-    BoxShadow(color: Color(0x06000000), blurRadius: 20, offset: Offset(0, 8)),
+    BoxShadow(color: Color(0x0D0A0A0A), blurRadius: 4, offset: Offset(0, 2)),
+    BoxShadow(color: Color(0x1A0A0A0A), blurRadius: 36, offset: Offset(0, 14)),
   ];
   static const List<BoxShadow> shadowLg = [
-    BoxShadow(color: Color(0x0C000000), blurRadius: 16, offset: Offset(0, 8)),
-    BoxShadow(color: Color(0x08000000), blurRadius: 32, offset: Offset(0, 16)),
+    BoxShadow(color: Color(0x0D0A0A0A), blurRadius: 4, offset: Offset(0, 2)),
+    BoxShadow(color: Color(0x290A0A0A), blurRadius: 40, offset: Offset(0, 18)),
   ];
+
+  /// Shadow under solid black buttons and the scan button.
+  static const List<BoxShadow> shadowInk = [
+    BoxShadow(color: Color(0x4D0A0A0A), blurRadius: 30, offset: Offset(0, 14)),
+  ];
+
+  // Porcelain shape tokens.
+  static const double radiusCard = 24;
+  static const double radiusHero = 32;
 
   static final ThemeData light = _buildLightTheme();
   static final ThemeData dark = _buildDarkTheme();
@@ -129,7 +200,7 @@ class AppTheme {
     // Premium B&W typography: dramatic weight contrast (W400 body / W800
     // display) with negative tracking on display sizes — that's what
     // separates editorial-grade type from default Material.
-    return GoogleFonts.montserratTextTheme(TextTheme(
+    return GoogleFonts.manropeTextTheme(TextTheme(
       displayLarge: TextStyle(
           fontSize: 56, fontWeight: FontWeight.w800, height: 1.05, color: bodyColor, letterSpacing: -1.6),
       displayMedium: TextStyle(
@@ -137,23 +208,23 @@ class AppTheme {
       displaySmall: TextStyle(
           fontSize: 34, fontWeight: FontWeight.w700, height: 1.15, color: bodyColor, letterSpacing: -0.8),
       headlineLarge: TextStyle(
-          fontSize: 30, fontWeight: FontWeight.w700, height: 1.2, color: bodyColor, letterSpacing: -0.6),
+          fontSize: 30, fontWeight: FontWeight.w800, height: 1.15, color: bodyColor, letterSpacing: -1.0),
       headlineMedium: TextStyle(
-          fontSize: 24, fontWeight: FontWeight.w700, height: 1.25, color: bodyColor, letterSpacing: -0.4),
+          fontSize: 24, fontWeight: FontWeight.w800, height: 1.2, color: bodyColor, letterSpacing: -0.7),
       headlineSmall: TextStyle(
-          fontSize: 20, fontWeight: FontWeight.w600, height: 1.3, color: bodyColor, letterSpacing: -0.3),
+          fontSize: 20, fontWeight: FontWeight.w800, height: 1.25, color: bodyColor, letterSpacing: -0.5),
       titleLarge: TextStyle(
-          fontSize: 18, fontWeight: FontWeight.w600, height: 1.35, color: bodyColor, letterSpacing: -0.2),
+          fontSize: 18, fontWeight: FontWeight.w800, height: 1.3, color: bodyColor, letterSpacing: -0.3),
       titleMedium: TextStyle(
-          fontSize: 16, fontWeight: FontWeight.w600, height: 1.4, color: bodyColor, letterSpacing: -0.1),
+          fontSize: 16, fontWeight: FontWeight.w700, height: 1.35, color: bodyColor, letterSpacing: -0.2),
       titleSmall: TextStyle(
-          fontSize: 14, fontWeight: FontWeight.w600, height: 1.4, color: bodyColor),
+          fontSize: 14, fontWeight: FontWeight.w700, height: 1.4, color: bodyColor),
       bodyLarge: TextStyle(
-          fontSize: 16, fontWeight: FontWeight.w400, height: 1.6, color: bodyColor),
+          fontSize: 16, fontWeight: FontWeight.w500, height: 1.5, color: bodyColor),
       bodyMedium: TextStyle(
-          fontSize: 14, fontWeight: FontWeight.w400, height: 1.6, color: bodyColor),
+          fontSize: 14, fontWeight: FontWeight.w500, height: 1.5, color: bodyColor),
       bodySmall: TextStyle(
-          fontSize: 12, fontWeight: FontWeight.w400, height: 1.5, color: secondaryColor),
+          fontSize: 13, fontWeight: FontWeight.w600, height: 1.4, color: secondaryColor),
       labelLarge: TextStyle(
           fontSize: 14, fontWeight: FontWeight.w600, height: 1.2, color: bodyColor, letterSpacing: 0.1),
       labelMedium: TextStyle(
@@ -214,6 +285,7 @@ class AppTheme {
       scaffoldBackgroundColor: lightBg,
       visualDensity: VisualDensity.adaptivePlatformDensity,
       splashFactory: InkRipple.splashFactory,
+      pageTransitionsTheme: pageTransitions,
 
       // Translucent-feel app bar — flat with a hairline separator on scroll
       // (matches iOS large-title patterns).
@@ -225,11 +297,11 @@ class AppTheme {
         surfaceTintColor: Colors.transparent,
         foregroundColor: lightText,
         centerTitle: false,
-        titleTextStyle: GoogleFonts.montserrat(
-          fontSize: 17,
-          fontWeight: FontWeight.w600,
+        titleTextStyle: GoogleFonts.manrope(
+          fontSize: 18,
+          fontWeight: FontWeight.w800,
           color: lightText,
-          letterSpacing: -0.2,
+          letterSpacing: -0.4,
         ),
         iconTheme: const IconThemeData(color: lightText, size: 22),
         actionsIconTheme:
@@ -254,7 +326,7 @@ class AppTheme {
           return const IconThemeData(color: lightTextTertiary, size: 22);
         }),
         labelTextStyle: WidgetStateProperty.resolveWith((states) {
-          final base = GoogleFonts.montserrat(
+          final base = GoogleFonts.manrope(
               fontSize: 11, fontWeight: FontWeight.w600, letterSpacing: 0.2);
           if (states.contains(WidgetState.selected)) {
             return base.copyWith(color: primary);
@@ -279,14 +351,12 @@ class AppTheme {
           foregroundColor: Colors.white,
           // Soft drop shadow — gives black buttons a sense of weight on
           // white surfaces without looking Material-y or heavy.
-          elevation: 1,
-          shadowColor: const Color(0x40000000),
-          minimumSize: const Size(64, 48),
+          elevation: 0,
+          minimumSize: const Size(64, 52),
           padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 14),
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-          textStyle: GoogleFonts.montserrat(
-              fontSize: 14, fontWeight: FontWeight.w600, letterSpacing: 0.1),
+          shape: const StadiumBorder(),
+          textStyle: GoogleFonts.manrope(
+              fontSize: 15, fontWeight: FontWeight.w700, letterSpacing: -0.1),
         ),
       ),
 
@@ -294,12 +364,11 @@ class AppTheme {
         style: FilledButton.styleFrom(
           backgroundColor: primary,
           foregroundColor: Colors.white,
-          minimumSize: const Size(64, 48),
+          minimumSize: const Size(64, 52),
           padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 14),
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-          textStyle: GoogleFonts.montserrat(
-              fontSize: 14, fontWeight: FontWeight.w600, letterSpacing: 0.1),
+          shape: const StadiumBorder(),
+          textStyle: GoogleFonts.manrope(
+              fontSize: 15, fontWeight: FontWeight.w700, letterSpacing: -0.1),
         ),
       ),
 
@@ -308,13 +377,12 @@ class AppTheme {
           foregroundColor: primary,
           // Hairline border — feels refined; harsh strokes feel "Bootstrap-y".
           side: const BorderSide(color: lightBorderStrong, width: 1),
-          minimumSize: const Size(64, 48),
+          minimumSize: const Size(64, 52),
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          shape: const StadiumBorder(),
           backgroundColor: lightSurface,
-          textStyle: GoogleFonts.montserrat(
-              fontSize: 14, fontWeight: FontWeight.w600, letterSpacing: 0.1),
+          textStyle: GoogleFonts.manrope(
+              fontSize: 15, fontWeight: FontWeight.w700, letterSpacing: -0.1),
         ),
       ),
 
@@ -323,9 +391,9 @@ class AppTheme {
           foregroundColor: primary,
           minimumSize: const Size(64, 44),
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+          shape: const StadiumBorder(),
           textStyle:
-              GoogleFonts.montserrat(fontSize: 14, fontWeight: FontWeight.w600),
+              GoogleFonts.manrope(fontSize: 14, fontWeight: FontWeight.w700),
         ),
       ),
 
@@ -338,31 +406,31 @@ class AppTheme {
         contentPadding:
             const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(18),
           borderSide: BorderSide.none,
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(18),
           borderSide: BorderSide.none,
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(18),
           // Subtle ink ring on focus — premium feel without harshness.
           borderSide: const BorderSide(color: primary, width: 1.5),
         ),
         errorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(18),
           borderSide: const BorderSide(color: error, width: 1),
         ),
         focusedErrorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(18),
           borderSide: const BorderSide(color: error, width: 1.5),
         ),
-        labelStyle: GoogleFonts.montserrat(color: lightTextSecondary, fontSize: 14),
-        hintStyle: GoogleFonts.montserrat(color: lightTextTertiary, fontSize: 14),
+        labelStyle: GoogleFonts.manrope(color: lightTextSecondary, fontSize: 14),
+        hintStyle: GoogleFonts.manrope(color: lightTextTertiary, fontSize: 14),
         helperStyle:
-            GoogleFonts.montserrat(fontSize: 12, color: lightTextSecondary),
-        errorStyle: GoogleFonts.montserrat(fontSize: 12, color: error),
+            GoogleFonts.manrope(fontSize: 12, color: lightTextSecondary),
+        errorStyle: GoogleFonts.manrope(fontSize: 12, color: error),
         prefixIconColor: lightTextSecondary,
         suffixIconColor: lightTextSecondary,
       ),
@@ -371,9 +439,9 @@ class AppTheme {
       chipTheme: ChipThemeData(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(50)),
         selectedColor: primary,
-        labelStyle: GoogleFonts.montserrat(
+        labelStyle: GoogleFonts.manrope(
             fontSize: 13, fontWeight: FontWeight.w600, letterSpacing: -0.1),
-        secondaryLabelStyle: GoogleFonts.montserrat(
+        secondaryLabelStyle: GoogleFonts.manrope(
             fontSize: 13, fontWeight: FontWeight.w600, color: Colors.white),
         side: BorderSide.none,
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
@@ -389,8 +457,8 @@ class AppTheme {
         ),
         indicatorSize: TabBarIndicatorSize.tab,
         labelStyle:
-            GoogleFonts.montserrat(fontWeight: FontWeight.w600, fontSize: 14),
-        unselectedLabelStyle: GoogleFonts.montserrat(fontSize: 14),
+            GoogleFonts.manrope(fontWeight: FontWeight.w600, fontSize: 14),
+        unselectedLabelStyle: GoogleFonts.manrope(fontSize: 14),
         dividerColor: lightBorder,
       ),
 
@@ -398,12 +466,11 @@ class AppTheme {
       cardTheme: CardThemeData(
         color: lightSurface,
         surfaceTintColor: Colors.transparent,
-        elevation: 0,
-        shadowColor: const Color(0x12000000),
+        elevation: 6,
+        shadowColor: const Color(0x1F0A0A0A),
         margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-          side: const BorderSide(color: Color(0xFFDCDCE0), width: 1),
+          borderRadius: BorderRadius.circular(radiusCard),
         ),
       ),
 
@@ -427,7 +494,7 @@ class AppTheme {
       snackBarTheme: SnackBarThemeData(
         backgroundColor: lightSurfaceDim,
         contentTextStyle:
-            GoogleFonts.montserrat(color: lightText, fontSize: 14, fontWeight: FontWeight.w500),
+            GoogleFonts.manrope(color: lightText, fontSize: 14, fontWeight: FontWeight.w500),
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(12),
@@ -447,12 +514,12 @@ class AppTheme {
         ),
         elevation: 0,
         shadowColor: const Color(0x14000000),
-        titleTextStyle: GoogleFonts.montserrat(
+        titleTextStyle: GoogleFonts.manrope(
             fontSize: 18,
             fontWeight: FontWeight.w700,
             color: lightText,
             letterSpacing: -0.2),
-        contentTextStyle: GoogleFonts.montserrat(
+        contentTextStyle: GoogleFonts.manrope(
             fontSize: 14, color: lightTextSecondary, height: 1.5),
       ),
 
@@ -575,6 +642,7 @@ class AppTheme {
       scaffoldBackgroundColor: darkBg,
       visualDensity: VisualDensity.adaptivePlatformDensity,
       splashFactory: InkRipple.splashFactory,
+      pageTransitionsTheme: pageTransitions,
 
       appBarTheme: AppBarTheme(
         backgroundColor: darkSurface,
@@ -584,7 +652,7 @@ class AppTheme {
         surfaceTintColor: Colors.transparent,
         foregroundColor: darkText,
         centerTitle: false,
-        titleTextStyle: GoogleFonts.montserrat(
+        titleTextStyle: GoogleFonts.manrope(
           fontSize: 18,
           fontWeight: FontWeight.w600,
           color: darkText,
@@ -610,7 +678,7 @@ class AppTheme {
         }),
         labelTextStyle: WidgetStateProperty.resolveWith((states) {
           final base =
-              GoogleFonts.montserrat(fontSize: 11, fontWeight: FontWeight.w600);
+              GoogleFonts.manrope(fontSize: 11, fontWeight: FontWeight.w600);
           if (states.contains(WidgetState.selected)) {
             return base.copyWith(color: const Color(0xFFF5F5F5));
           }
@@ -629,7 +697,7 @@ class AppTheme {
           shape:
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
           textStyle:
-              GoogleFonts.montserrat(fontSize: 14, fontWeight: FontWeight.w600),
+              GoogleFonts.manrope(fontSize: 14, fontWeight: FontWeight.w600),
         ),
       ),
 
@@ -642,7 +710,7 @@ class AppTheme {
           shape:
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
           textStyle:
-              GoogleFonts.montserrat(fontSize: 14, fontWeight: FontWeight.w600),
+              GoogleFonts.manrope(fontSize: 14, fontWeight: FontWeight.w600),
         ),
       ),
 
@@ -656,7 +724,7 @@ class AppTheme {
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
           backgroundColor: Colors.transparent,
           textStyle:
-              GoogleFonts.montserrat(fontSize: 14, fontWeight: FontWeight.w600),
+              GoogleFonts.manrope(fontSize: 14, fontWeight: FontWeight.w600),
         ),
       ),
 
@@ -667,7 +735,7 @@ class AppTheme {
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
           textStyle:
-              GoogleFonts.montserrat(fontSize: 14, fontWeight: FontWeight.w600),
+              GoogleFonts.manrope(fontSize: 14, fontWeight: FontWeight.w600),
         ),
       ),
 
@@ -700,11 +768,11 @@ class AppTheme {
           borderSide:
               const BorderSide(color: Color(0xFFFCA5A5), width: 2),
         ),
-        labelStyle: GoogleFonts.montserrat(color: darkTextSecondary, fontSize: 14),
-        hintStyle: GoogleFonts.montserrat(color: darkTextTertiary, fontSize: 14),
+        labelStyle: GoogleFonts.manrope(color: darkTextSecondary, fontSize: 14),
+        hintStyle: GoogleFonts.manrope(color: darkTextTertiary, fontSize: 14),
         helperStyle:
-            GoogleFonts.montserrat(fontSize: 12, color: darkTextSecondary),
-        errorStyle: GoogleFonts.montserrat(
+            GoogleFonts.manrope(fontSize: 12, color: darkTextSecondary),
+        errorStyle: GoogleFonts.manrope(
             fontSize: 12, color: const Color(0xFFFCA5A5)),
         prefixIconColor: darkTextSecondary,
         suffixIconColor: darkTextSecondary,
@@ -715,7 +783,7 @@ class AppTheme {
             RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
         selectedColor: const Color(0xFF2E2E2E),
         labelStyle:
-            GoogleFonts.montserrat(fontSize: 12, fontWeight: FontWeight.w600),
+            GoogleFonts.manrope(fontSize: 12, fontWeight: FontWeight.w600),
         side: const BorderSide(color: darkBorder, width: 1),
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
         backgroundColor: darkCard,
@@ -729,8 +797,8 @@ class AppTheme {
         ),
         indicatorSize: TabBarIndicatorSize.tab,
         labelStyle:
-            GoogleFonts.montserrat(fontWeight: FontWeight.w600, fontSize: 14),
-        unselectedLabelStyle: GoogleFonts.montserrat(fontSize: 14),
+            GoogleFonts.manrope(fontWeight: FontWeight.w600, fontSize: 14),
+        unselectedLabelStyle: GoogleFonts.manrope(fontSize: 14),
         dividerColor: darkBorder,
       ),
 
@@ -762,7 +830,7 @@ class AppTheme {
 
       snackBarTheme: SnackBarThemeData(
         backgroundColor: darkText,
-        contentTextStyle: GoogleFonts.montserrat(color: darkBg, fontSize: 14),
+        contentTextStyle: GoogleFonts.manrope(color: darkBg, fontSize: 14),
         behavior: SnackBarBehavior.floating,
         shape:
             RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
@@ -775,9 +843,9 @@ class AppTheme {
         shape:
             RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         elevation: 16,
-        titleTextStyle: GoogleFonts.montserrat(
+        titleTextStyle: GoogleFonts.manrope(
             fontSize: 18, fontWeight: FontWeight.w600, color: darkText),
-        contentTextStyle: GoogleFonts.montserrat(
+        contentTextStyle: GoogleFonts.manrope(
             fontSize: 14, color: darkTextSecondary, height: 1.6),
       ),
 

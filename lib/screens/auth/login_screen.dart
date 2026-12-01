@@ -1,20 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_svg/flutter_svg.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 
 import '../../services/auth_session_service.dart';
 import '../../services/firebase_services.dart';
 import '../../services/permission_service.dart';
-
-const _kInkWhite = Color(0xFFFFFFFF);
-const _kSubtitleLight = Color(0xFFE0E0E0);
-const _kMutedGray = Color(0xFF999999);
-const _kBorderGray = Color(0xFFD9D9D9);
-const _kPlaceholderGray = Color(0xFFB3B3B3);
-const _kRequiredRed = Color(0xFFF04438);
-const _kButtonHoverGrey = Color(0xFFE0E0E0);
+import '../../theme/app_theme.dart';
+import '../../widgets/porcelain.dart';
+import '../../widgets/porcelain_layout.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -148,144 +142,83 @@ class _LoginScreenState extends State<LoginScreen> {
     super.dispose();
   }
 
-  Widget _fieldLabel(String label) {
-    return Text.rich(
-      TextSpan(
-        children: [
-          TextSpan(
-            text: label,
-            style: GoogleFonts.montserrat(
-              fontSize: 14,
-              fontWeight: FontWeight.w500,
-              color: _kInkWhite,
-            ),
-          ),
-          TextSpan(
-            text: ' *',
-            style: GoogleFonts.montserrat(
-              fontSize: 14,
-              fontWeight: FontWeight.w500,
-              color: _kRequiredRed,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  InputDecoration _fieldDecoration(String hint, {Widget? suffixIcon}) {
-    const border = OutlineInputBorder(
-      borderRadius: BorderRadius.zero,
-      borderSide: BorderSide(color: _kBorderGray),
-    );
-    return InputDecoration(
-      hintText: hint,
-      hintStyle: GoogleFonts.montserrat(fontSize: 14, color: _kPlaceholderGray),
-      filled: true,
-      fillColor: Colors.white,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-      border: border,
-      enabledBorder: border,
-      focusedBorder: const OutlineInputBorder(
-        borderRadius: BorderRadius.zero,
-        borderSide: BorderSide(color: Colors.black),
-      ),
-      errorBorder: const OutlineInputBorder(
-        borderRadius: BorderRadius.zero,
-        borderSide: BorderSide(color: _kRequiredRed),
-      ),
-      suffixIcon: suffixIcon,
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: Stack(
-        fit: StackFit.expand,
-        children: [
-          const _LoginBackground(),
-          SafeArea(
-            child: Center(
-              child: SingleChildScrollView(
-                padding:
-                    const EdgeInsets.symmetric(vertical: 32, horizontal: 16),
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 600),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 40,
-                      vertical: 40,
+      backgroundColor: AppTheme.lightBg,
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 32),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 480),
+              child: Form(
+                key: _formKey,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        SvgPicture.asset(
+                          'assets/QAuto Logo.svg',
+                          width: 30,
+                          height: 30,
+                          excludeFromSemantics: true,
+                        ),
+                        const SizedBox(width: 10),
+                        SvgPicture.asset(
+                          'assets/QAuto Word.svg',
+                          height: 22,
+                          semanticsLabel: 'Q-Auto',
+                        ),
+                      ],
                     ),
-                    child: Form(
-                      key: _formKey,
+                    const SizedBox(height: 40),
+                    const Text(
+                      'Q-Auto Inventory',
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                        color: AppTheme.lightTextSecondary,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    const Text(
+                      'Sign In',
+                      style: TextStyle(
+                        fontSize: 36,
+                        height: 1.1,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -1.3,
+                        color: AppTheme.primary,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    const Text(
+                      'Enter your email and password to sign in!',
+                      style: TextStyle(
+                        fontSize: 14,
+                        height: 1.45,
+                        fontWeight: FontWeight.w500,
+                        color: AppTheme.lightTextSecondary,
+                      ),
+                    ),
+                    const SizedBox(height: 26),
+                    PorcelainCard(
+                      padding: const EdgeInsets.all(18),
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              SvgPicture.asset(
-                                'assets/Q-Auto Logo White.svg',
-                                width: 32,
-                                height: 32,
-                              ),
-                              const SizedBox(width: 4),
-                              SvgPicture.asset(
-                                'assets/Q-Auto White.svg',
-                                height: 32,
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 20),
-                          Text(
-                            'Growing Stronger, Progressing Together',
-                            textAlign: TextAlign.center,
-                            style: GoogleFonts.montserrat(
-                              fontSize: 14,
-                              color: _kSubtitleLight,
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            'Q-Auto Inventory',
-                            textAlign: TextAlign.center,
-                            style: GoogleFonts.montserrat(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w600,
-                              color: _kInkWhite,
-                            ),
-                          ),
-                          const SizedBox(height: 44),
-                          Text(
-                            'Sign In',
-                            style: GoogleFonts.montserrat(
-                              fontSize: 36,
-                              height: 44 / 36,
-                              fontWeight: FontWeight.w600,
-                              color: _kInkWhite,
-                            ),
-                          ),
-                          const SizedBox(height: 12),
-                          Text(
-                            'Enter your email and password to sign in!',
-                            style: GoogleFonts.montserrat(
-                              fontSize: 14,
-                              color: _kMutedGray,
-                            ),
-                          ),
-                          const SizedBox(height: 24),
-                          _fieldLabel('Email'),
-                          const SizedBox(height: 6),
+                          const PorcelainFieldLabel('Email'),
                           TextFormField(
                             controller: _emailController,
-                            style: GoogleFonts.montserrat(
-                              fontSize: 14,
-                              color: Colors.black,
+                            decoration: const InputDecoration(
+                              hintText: 'Enter your email',
                             ),
-                            decoration: _fieldDecoration('Enter your email'),
                             keyboardType: TextInputType.emailAddress,
+                            autofillHints: const [AutofillHints.username],
                             textInputAction: TextInputAction.next,
                             validator: (value) {
                               if (value == null || value.trim().isEmpty) {
@@ -297,30 +230,28 @@ class _LoginScreenState extends State<LoginScreen> {
                               return null;
                             },
                           ),
-                          const SizedBox(height: 20),
-                          _fieldLabel('Password'),
-                          const SizedBox(height: 6),
+                          const SizedBox(height: 18),
+                          const PorcelainFieldLabel('Password'),
                           TextFormField(
                             controller: _passwordController,
-                            style: GoogleFonts.montserrat(
-                              fontSize: 14,
-                              color: Colors.black,
-                            ),
-                            decoration: _fieldDecoration(
-                              'Enter Password',
+                            decoration: InputDecoration(
+                              hintText: 'Enter Password',
                               suffixIcon: IconButton(
+                                tooltip: _obscurePassword
+                                    ? 'Show password'
+                                    : 'Hide password',
                                 icon: Icon(
                                   _obscurePassword
                                       ? Icons.visibility_off_outlined
                                       : Icons.visibility_outlined,
                                   size: 20,
-                                  color: _kMutedGray,
                                 ),
                                 onPressed: () => setState(
                                     () => _obscurePassword = !_obscurePassword),
                               ),
                             ),
                             obscureText: _obscurePassword,
+                            autofillHints: const [AutofillHints.password],
                             textInputAction: TextInputAction.done,
                             onFieldSubmitted: (_) => _signIn(),
                             validator: (value) {
@@ -330,114 +261,38 @@ class _LoginScreenState extends State<LoginScreen> {
                               return null;
                             },
                           ),
-                          Align(
-                            alignment: Alignment.centerRight,
-                            child: TextButton(
-                              onPressed: _isLoading ? null : _resetPassword,
-                              style: TextButton.styleFrom(
-                                foregroundColor: _kInkWhite,
-                              ),
-                              child: const Text('Forgot password?'),
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          SizedBox(
-                            width: double.infinity,
-                            child: FilledButton(
-                              onPressed: _isLoading ? null : _signIn,
-                              style: ButtonStyle(
-                                backgroundColor:
-                                    WidgetStateProperty.resolveWith((states) {
-                                  if (states.contains(WidgetState.hovered) ||
-                                      states.contains(WidgetState.pressed)) {
-                                    return _kButtonHoverGrey;
-                                  }
-                                  return _kInkWhite;
-                                }),
-                                foregroundColor:
-                                    const WidgetStatePropertyAll(Colors.black),
-                                elevation: const WidgetStatePropertyAll(0),
-                                shape: const WidgetStatePropertyAll(
-                                  RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.zero,
-                                  ),
-                                ),
-                                padding: const WidgetStatePropertyAll(
-                                  EdgeInsets.symmetric(vertical: 12),
-                                ),
-                              ),
-                              child: _isLoading
-                                  ? const SizedBox(
-                                      width: 20,
-                                      height: 20,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2,
-                                        color: Colors.black,
-                                      ),
-                                    )
-                                  : Text(
-                                      'Sign In',
-                                      style: GoogleFonts.montserrat(
-                                        fontSize: 14,
-                                        color: Colors.black,
-                                      ),
-                                    ),
-                            ),
-                          ),
-                          const SizedBox(height: 20),
-                          Text(
-                            'Need an account? Contact your administrator.',
-                            textAlign: TextAlign.center,
-                            style: GoogleFonts.montserrat(
-                              fontSize: 14,
-                              color: _kSubtitleLight,
-                            ),
-                          ),
                         ],
                       ),
                     ),
-                  ),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: TextButton(
+                        onPressed: _isLoading ? null : _resetPassword,
+                        child: const Text('Forgot password?'),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    PorcelainPrimaryButton(
+                      label: 'Sign In',
+                      loading: _isLoading,
+                      onPressed: _signIn,
+                    ),
+                    const SizedBox(height: 22),
+                    const Text(
+                      'Need an account? Contact your administrator.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w500,
+                        color: AppTheme.lightTextSecondary,
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),
           ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Solid black backdrop with the hollow (outline-only) Q-Auto mark pattern
-/// bleeding off the bottom-right corner, matching the design system's
-/// dark-screen background treatment.
-class _LoginBackground extends StatelessWidget {
-  const _LoginBackground();
-
-  @override
-  Widget build(BuildContext context) {
-    final logoWidth = MediaQuery.of(context).size.width * 2;
-    return Container(
-      color: Colors.black,
-      child: Stack(
-        clipBehavior: Clip.hardEdge,
-        children: [
-          Positioned(
-            top: -200,
-            right: -550,
-            child: Opacity(
-              opacity: 0.7,
-              child: SizedBox(
-                width: logoWidth,
-                height: logoWidth / 1.489,
-                child: SvgPicture.asset(
-                  'assets/Login Background Pattern.svg',
-                  fit: BoxFit.contain,
-                  alignment: Alignment.topRight,
-                ),
-              ),
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }

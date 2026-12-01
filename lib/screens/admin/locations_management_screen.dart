@@ -3,9 +3,10 @@ import 'package:provider/provider.dart';
 
 import '../../models/firestore_models.dart';
 import '../../services/firebase_services.dart';
+import '../../widgets/admin_porcelain.dart';
 import '../../widgets/permission_guard.dart';
+import '../../widgets/porcelain.dart';
 import '../../widgets/skeleton_list.dart';
-import '../../widgets/styled_action_dialog.dart';
 
 class LocationsManagementScreen extends StatefulWidget {
   const LocationsManagementScreen({super.key});
@@ -39,45 +40,56 @@ class _LocationsManagementScreenState extends State<LocationsManagementScreen> {
     final isPrimary = ValueNotifier<bool>(location?.isPrimary ?? false);
     final catalog = context.read<CatalogService>();
 
-    final result = await StyledActionDialog.show<bool>(
+    final result = await showAdminDialog<bool>(
       context: context,
-      title: location == null ? 'Add Location' : 'Edit Location',
-      content: Column(
+      title: location == null ? 'Add location' : 'Edit location',
+      builder: (dialogContext) => Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          TextField(
+          AdminField(
+            label: 'Name',
+            child: TextField(
               controller: nameCtrl,
-              decoration: StyledActionDialog.fieldDecoration(labelText: 'Name')),
-          const SizedBox(height: 12),
-          TextField(
+              textCapitalization: TextCapitalization.words,
+              decoration: adminFieldDecoration(hintText: 'For example, Yard B'),
+            ),
+          ),
+          const SizedBox(height: 14),
+          AdminField(
+            label: 'Address',
+            child: TextField(
               controller: addressCtrl,
-              decoration:
-                  StyledActionDialog.fieldDecoration(labelText: 'Address')),
-          const SizedBox(height: 12),
-          TextField(
+              decoration: adminFieldDecoration(),
+            ),
+          ),
+          const SizedBox(height: 14),
+          AdminField(
+            label: 'Notes',
+            child: TextField(
               controller: notesCtrl,
-              decoration:
-                  StyledActionDialog.fieldDecoration(labelText: 'Notes')),
-          const SizedBox(height: 12),
+              decoration: adminFieldDecoration(),
+            ),
+          ),
+          const SizedBox(height: 14),
           ValueListenableBuilder<bool>(
             valueListenable: isPrimary,
-            builder: (_, v, __) => SwitchListTile(
+            builder: (_, v, __) => AdminSwitchRow(
+              label: 'Primary location',
               value: v,
               onChanged: (nv) => isPrimary.value = nv,
-              title: const Text('Primary Location'),
             ),
           ),
         ],
       ),
-      actions: [
-        OutlinedButton(
-          onPressed: () => Navigator.pop(context, false),
+      actions: (dialogContext) => [
+        TextButton(
+          onPressed: () => Navigator.pop(dialogContext, false),
           child: const Text('Cancel'),
         ),
-        ElevatedButton(
-          onPressed: () => Navigator.pop(context, true),
-          child: const Text('Save'),
-        )
+        AdminPrimaryButton(
+          label: 'Save',
+          onPressed: () => Navigator.pop(dialogContext, true),
+        ),
       ],
     );
 
@@ -98,89 +110,111 @@ class _LocationsManagementScreenState extends State<LocationsManagementScreen> {
           isPrimary: isPrimary.value,
         ));
       }
-      await _refresh();
+      if (mounted) await _refresh();
+    }
+  }
+
+  Future<void> _deleteLocation(Location loc) async {
+    final catalog = context.read<CatalogService>();
+    final confirm = await showAdminConfirm(
+      context: context,
+      title: 'Delete location',
+      message: 'Delete "${loc.name}"?',
+      confirmLabel: 'Delete',
+      destructive: true,
+    );
+    if (confirm) {
+      await catalog.deleteLocation(loc.id);
+      if (mounted) await _refresh();
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final catalog = context.read<CatalogService>();
-    return Scaffold(
-      appBar: AppBar(title: const Text('Locations')),
-      body: DepartmentManagementOnly(
-        showError: true,
-        child: FutureBuilder<List<Location>>(
-          future: _locationsFuture,
-          builder: (context, snapshot) {
-            if (snapshot.connectionState == ConnectionState.waiting) {
-              return const Padding(
-                padding: EdgeInsets.all(16),
-                child: SkeletonList(itemCount: 10, itemHeight: 64),
-              );
-            }
-            if (snapshot.hasError) {
-              return Center(child: Text('Failed to load locations: ${snapshot.error}'));
-            }
-            final locations = snapshot.data ?? const [];
-            if (locations.isEmpty) {
-              return const Center(child: Text('No locations found.'));
-            }
-            return RefreshIndicator(
-              onRefresh: _refresh,
-              child: ListView.separated(
-                padding: const EdgeInsets.all(16),
-                itemCount: locations.length,
-                separatorBuilder: (_, __) => const SizedBox(height: 8),
-                itemBuilder: (context, index) {
-                  final loc = locations[index];
-                  return Card(
-                    child: ListTile(
-                      leading: const Icon(Icons.place_outlined),
-                      title: Text(loc.name),
-                      subtitle: Text(loc.address ?? loc.notes ?? ''),
-                      trailing: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          IconButton(
-                            icon: const Icon(Icons.edit),
+    return FutureBuilder<List<Location>>(
+      future: _locationsFuture,
+      builder: (context, snapshot) {
+        final loading = snapshot.connectionState == ConnectionState.waiting;
+        final locations = snapshot.data ?? const <Location>[];
+
+        Widget body;
+        if (loading) {
+          body = Padding(
+            padding: adminListPadding(context),
+            child: const SkeletonList(itemCount: 10, itemHeight: 64),
+          );
+        } else if (snapshot.hasError) {
+          body = AdminMessage(
+            icon: Icons.wifi_off_rounded,
+            title: 'Could not load locations',
+            message: 'Failed to load locations: ${snapshot.error}',
+            action: AdminPrimaryButton(
+              label: 'Try again',
+              icon: Icons.refresh_rounded,
+              onPressed: _refresh,
+            ),
+          );
+        } else if (locations.isEmpty) {
+          body = const AdminMessage(
+            icon: Icons.place_outlined,
+            title: 'No locations found',
+            message: 'Add the places where items are kept, such as a yard, '
+                'a store room or a workshop bay.',
+          );
+        } else {
+          body = RefreshIndicator(
+            onRefresh: _refresh,
+            child: ListView(
+              padding: adminListPadding(context),
+              children: [
+                AdminListCard(
+                  children: [
+                    for (final loc in locations)
+                      AdminRow(
+                        leading: const AdminIconTile(Icons.place_outlined),
+                        title: loc.name,
+                        lines: [loc.address ?? loc.notes ?? ''],
+                        status: loc.isPrimary
+                            ? const PorcelainPill('Primary')
+                            : null,
+                        trailing: [
+                          AdminRowButton(
+                            icon: Icons.edit_outlined,
+                            tooltip: 'Edit location',
                             onPressed: () => _showLocationDialog(location: loc),
                           ),
-                          IconButton(
-                            icon: Icon(Icons.delete_outline, color: Theme.of(context).colorScheme.error),
-                            onPressed: () async {
-                              final confirm = await showDialog<bool>(
-                                context: context,
-                                builder: (context) => AlertDialog(
-                                  title: const Text('Delete Location'),
-                                  content: Text('Delete "${loc.name}"?'),
-                                  actions: [
-                                    TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
-                                    ElevatedButton(onPressed: () => Navigator.pop(context, true), child: const Text('Delete')),
-                                  ],
-                                ),
-                              );
-                              if (confirm == true) {
-                                await catalog.deleteLocation(loc.id);
-                                await _refresh();
-                              }
-                            },
+                          AdminRowButton(
+                            icon: Icons.delete_outline_rounded,
+                            tooltip: 'Delete location',
+                            onPressed: () => _deleteLocation(loc),
                           ),
                         ],
+                        onTap: () => _showLocationDialog(location: loc),
                       ),
-                    ),
-                  );
-                },
+                  ],
+                ),
+              ],
+            ),
+          );
+        }
+
+        return AdminPage(
+          title: 'Locations',
+          eyebrow: loading || snapshot.hasError
+              ? 'Where items are kept'
+              : adminCountLabel(locations.length, 'location'),
+          actions: [
+            DepartmentManagementOnly(
+              child: AdminAddButton(
+                label: 'Add location',
+                icon: Icons.add_location_alt_outlined,
+                onPressed: () => _showLocationDialog(),
               ),
-            );
-          },
-        ),
-      ),
-      floatingActionButton: DepartmentManagementOnly(
-        child: FloatingActionButton(
-          onPressed: () => _showLocationDialog(),
-          child: const Icon(Icons.add_location_alt_outlined),
-        ),
-      ),
+            ),
+          ],
+          body: DepartmentManagementOnly(showError: true, child: body),
+        );
+      },
     );
   }
 }

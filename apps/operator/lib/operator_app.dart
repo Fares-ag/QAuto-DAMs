@@ -6,6 +6,7 @@ import 'package:q_auto_inventory/services/firebase_services.dart';
 import 'package:q_auto_inventory/services/permission_service.dart';
 import 'package:q_auto_inventory/services/offline_queue_service.dart';
 import 'package:q_auto_inventory/services/data_preloader_service.dart';
+import 'package:q_auto_inventory/services/stocktake_service.dart';
 import 'package:q_auto_inventory/theme/app_theme.dart';
 import 'package:q_auto_inventory/navigation/app_router.dart'
     show ItemDetailArgs;
@@ -21,6 +22,7 @@ import 'package:q_auto_inventory/screens/approvals/approval_queue_screen.dart';
 import 'package:q_auto_inventory/screens/qr/bulk_qr_print_screen.dart';
 import 'package:q_auto_inventory/screens/reports/reports_hub_screen.dart';
 import 'package:q_auto_inventory/screens/settings/settings_screen.dart';
+import 'package:q_auto_inventory/screens/stocktake/stocktake_start_screen.dart';
 import 'package:q_auto_inventory/widgets/asset_preloader_widget.dart';
 import 'package:q_auto_inventory/widgets/portal_access_gate.dart';
 import 'package:q_auto_inventory/widgets/session_auth_gate.dart';
@@ -50,6 +52,7 @@ class OperatorApp extends StatelessWidget {
         Provider(create: (_) => IssueService(bootstrapper.firestore)),
         Provider(create: (_) => HistoryService(bootstrapper.firestore)),
         Provider(create: (_) => StaffService(bootstrapper.firestore)),
+        Provider(create: (_) => StocktakeService(bootstrapper.firestore)),
         Provider(
           create: (_) =>
               PermissionService(firestore: bootstrapper.firestore),
@@ -144,6 +147,11 @@ class _OperatorRouter {
       case BulkQrPrintScreen.routeName:
         return _guarded(
           builder: (_) => const BulkQrPrintScreen(),
+          permission: 'manage_items',
+        );
+      case StocktakeStartScreen.routeName:
+        return _guarded(
+          builder: (_) => const StocktakeStartScreen(),
           permission: 'manage_items',
         );
       case '/reports':

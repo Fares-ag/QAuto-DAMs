@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../models/firestore_models.dart';
 import '../services/firebase_services.dart';
+import 'porcelain_form.dart';
 import 'styled_action_dialog.dart';
 
 class ItemActionDialogs {
@@ -279,36 +280,21 @@ class ItemActionDialogs {
               ),
             ),
             const SizedBox(height: 16),
-            ListTile(
-              title: const Text('Warranty Expiry'),
-              subtitle: Text(warrantyExpiry == null
-                  ? 'Not set'
-                  : '${warrantyExpiry!.day}/${warrantyExpiry!.month}/${warrantyExpiry!.year}'),
-              trailing: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (warrantyExpiry != null)
-                    IconButton(
-                      icon: const Icon(Icons.clear),
-                      onPressed: () => setState(() => warrantyExpiry = null),
-                    ),
-                  IconButton(
-                    icon: const Icon(Icons.calendar_today),
-                    onPressed: () async {
-                      final picked = await showDatePicker(
-                        context: context,
-                        initialDate: warrantyExpiry ?? DateTime.now(),
-                        firstDate: DateTime.now(),
-                        lastDate:
-                            DateTime.now().add(const Duration(days: 365 * 10)),
-                      );
-                      if (picked != null) {
-                        setState(() => warrantyExpiry = picked);
-                      }
-                    },
-                  ),
-                ],
-              ),
+            PorcelainDateField(
+              label: 'Warranty Expiry',
+              value: warrantyExpiry,
+              onClear: () => setState(() => warrantyExpiry = null),
+              onTap: () async {
+                final picked = await showDatePicker(
+                  context: context,
+                  initialDate: warrantyExpiry ?? DateTime.now(),
+                  firstDate: DateTime.now(),
+                  lastDate: DateTime.now().add(const Duration(days: 365 * 10)),
+                );
+                if (picked != null) {
+                  setState(() => warrantyExpiry = picked);
+                }
+              },
             ),
             const SizedBox(height: 24),
             StyledActionDialog.actionsRow([
@@ -371,36 +357,21 @@ class ItemActionDialogs {
         builder: (context, setState) => Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            ListTile(
-              title: const Text('Next Maintenance Date'),
-              subtitle: Text(nextMaintenance == null
-                  ? 'Not set'
-                  : '${nextMaintenance!.day}/${nextMaintenance!.month}/${nextMaintenance!.year}'),
-              trailing: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (nextMaintenance != null)
-                    IconButton(
-                      icon: const Icon(Icons.clear),
-                      onPressed: () => setState(() => nextMaintenance = null),
-                    ),
-                  IconButton(
-                    icon: const Icon(Icons.calendar_today),
-                    onPressed: () async {
-                      final picked = await showDatePicker(
-                        context: context,
-                        initialDate: nextMaintenance ?? DateTime.now(),
-                        firstDate: DateTime.now(),
-                        lastDate:
-                            DateTime.now().add(const Duration(days: 365 * 5)),
-                      );
-                      if (picked != null) {
-                        setState(() => nextMaintenance = picked);
-                      }
-                    },
-                  ),
-                ],
-              ),
+            PorcelainDateField(
+              label: 'Next Maintenance Date',
+              value: nextMaintenance,
+              onClear: () => setState(() => nextMaintenance = null),
+              onTap: () async {
+                final picked = await showDatePicker(
+                  context: context,
+                  initialDate: nextMaintenance ?? DateTime.now(),
+                  firstDate: DateTime.now(),
+                  lastDate: DateTime.now().add(const Duration(days: 365 * 5)),
+                );
+                if (picked != null) {
+                  setState(() => nextMaintenance = picked);
+                }
+              },
             ),
             const SizedBox(height: 16),
             TextField(
@@ -435,8 +406,7 @@ class ItemActionDialogs {
           'customFields.lastMaintenance': DateTime.now().toIso8601String(),
           'customFields.maintenanceNotes': notesController.text.trim(),
           if (nextMaintenance != null)
-            'customFields.nextMaintenance':
-                nextMaintenance!.toIso8601String(),
+            'customFields.nextMaintenance': nextMaintenance!.toIso8601String(),
         };
         if (nextMaintenance != null) {
           updates['lastServicedAt'] = DateTime.now();
@@ -484,25 +454,20 @@ class ItemActionDialogs {
               ),
             ),
             const SizedBox(height: 16),
-            ListTile(
-              title: const Text('Reminder Date'),
-              subtitle: Text(reminderDate == null
-                  ? 'Not set'
-                  : '${reminderDate!.day}/${reminderDate!.month}/${reminderDate!.year}'),
-              trailing: IconButton(
-                icon: const Icon(Icons.calendar_today),
-                onPressed: () async {
-                  final picked = await showDatePicker(
-                    context: context,
-                    initialDate: reminderDate ?? DateTime.now(),
-                    firstDate: DateTime.now(),
-                    lastDate: DateTime.now().add(const Duration(days: 365 * 2)),
-                  );
-                  if (picked != null) {
-                    setState(() => reminderDate = picked);
-                  }
-                },
-              ),
+            PorcelainDateField(
+              label: 'Reminder Date',
+              value: reminderDate,
+              onTap: () async {
+                final picked = await showDatePicker(
+                  context: context,
+                  initialDate: reminderDate ?? DateTime.now(),
+                  firstDate: DateTime.now(),
+                  lastDate: DateTime.now().add(const Duration(days: 365 * 2)),
+                );
+                if (picked != null) {
+                  setState(() => reminderDate = picked);
+                }
+              },
             ),
             const SizedBox(height: 16),
             TextField(

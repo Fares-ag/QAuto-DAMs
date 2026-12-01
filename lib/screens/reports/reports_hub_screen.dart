@@ -8,6 +8,10 @@ import '../../services/csv_export_service.dart';
 import '../../services/firebase_services.dart';
 import '../../services/quarterly_report_service.dart';
 import '../../services/simple_pdf_download.dart';
+import '../../theme/app_theme.dart';
+import '../../widgets/handover_widgets.dart';
+import '../../widgets/porcelain.dart';
+import '../../widgets/porcelain_sections.dart';
 
 class ReportsHubScreen extends StatefulWidget {
   const ReportsHubScreen({super.key});
@@ -316,36 +320,23 @@ class _ReportsHubScreenState extends State<ReportsHubScreen> {
     }
   }
 
-  /// White-on-ink dropdown used for the quarterly report period.
-  Widget _buildPeriodDropdown({
-    required String label,
+  // ── UI ────────────────────────────────────────────────────────────────────
+
+  /// Pill dropdown for the quarterly report period.
+  Widget _periodDropdown({
     required int value,
     required Map<int, String> items,
     required ValueChanged<int> onChanged,
   }) {
-    return DropdownButtonFormField<int>(
-      initialValue: value,
-      isExpanded: true,
-      dropdownColor: const Color(0xFF1F1F1F),
-      iconEnabledColor: Colors.white,
-      style: const TextStyle(color: Colors.white, fontSize: 14),
-      decoration: InputDecoration(
-        labelText: label,
-        labelStyle: const TextStyle(color: Color(0xFFB3B3B3)),
-        isDense: true,
-        enabledBorder: const OutlineInputBorder(
-          borderSide: BorderSide(color: Color(0xFF737373)),
-        ),
-        focusedBorder: const OutlineInputBorder(
-          borderSide: BorderSide(color: Colors.white),
-        ),
-        disabledBorder: const OutlineInputBorder(
-          borderSide: BorderSide(color: Color(0xFF404040)),
-        ),
-      ),
+    return PorcelainPillDropdown<int>(
+      value: value,
       items: [
         for (final entry in items.entries)
-          DropdownMenuItem<int>(value: entry.key, child: Text(entry.value)),
+          DropdownMenuItem<int>(
+            value: entry.key,
+            child: Text(entry.value,
+                maxLines: 1, overflow: TextOverflow.ellipsis),
+          ),
       ],
       onChanged: _isGenerating
           ? null
@@ -355,262 +346,327 @@ class _ReportsHubScreenState extends State<ReportsHubScreen> {
     );
   }
 
+  /// White pill button used by every report except the featured one.
+  Widget _secondaryButton({
+    required IconData icon,
+    required String label,
+    required VoidCallback onPressed,
+  }) {
+    return SizedBox(
+      width: double.infinity,
+      child: OutlinedButton.icon(
+        onPressed: _isGenerating ? null : onPressed,
+        icon: Icon(icon, size: 18),
+        label: Text(label),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Reporting Hub')),
-      body: Padding(
-        padding: const EdgeInsets.all(16),
-        child: ListView(
-          children: [
-            Text(
-              'Generate exportable summaries and PDF reports. Additional report types will return as we finish the migration.',
-              style: Theme.of(context).textTheme.bodyMedium,
-            ),
-            const SizedBox(height: 24),
+    final quiet = Theme.of(context).textTheme.bodyMedium?.copyWith(
+          color: AppTheme.lightTextSecondary,
+          height: 1.45,
+        );
+    const gap = SizedBox(height: 14);
 
-            // Quarterly Report — featured card (premium ink gradient)
-            ReportsOnly(
-              child: Card(
-                clipBehavior: Clip.antiAlias,
-                child: Container(
-                  decoration: const BoxDecoration(
-                    gradient: LinearGradient(
-                      colors: [
-                        Color(0xFF0A0A0A),    // ink
-                        Color(0xFF1F1F1F),    // soft graphite
-                      ],
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                    ),
+    return Scaffold(
+      backgroundColor: AppTheme.lightBg,
+      body: SafeArea(
+        bottom: false,
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 720),
+            child: ListView(
+              padding: EdgeInsets.fromLTRB(
+                  22, 12, 22, 32 + MediaQuery.paddingOf(context).bottom),
+              children: [
+                const PorcelainBackHeader(title: 'Reports'),
+                const SizedBox(height: 8),
+                Text(
+                  'PDF reports and CSV exports of the asset register.',
+                  style: quiet,
+                ),
+                const SizedBox(height: 26),
+
+                // Quarterly report: the featured one, and the only solid
+                // black button on the page.
+                ReportsOnly(
+                  child: _ReportCard(
+                    badge: _quarterLabel,
+                    title: 'Quarterly asset report',
+                    description: 'PDF with a cover page, executive summary, '
+                        'charts and the full asset register.',
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            flex: 3,
+                            child: _periodDropdown(
+                              value: _quarter,
+                              items: const {
+                                1: 'Q1 · Jan–Mar',
+                                2: 'Q2 · Apr–Jun',
+                                3: 'Q3 · Jul–Sep',
+                                4: 'Q4 · Oct–Dec',
+                              },
+                              onChanged: (value) =>
+                                  setState(() => _quarter = value),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            flex: 2,
+                            child: _periodDropdown(
+                              value: _year,
+                              items: {
+                                for (var i = 0; i < _yearsBack; i++)
+                                  DateTime.now().year - i:
+                                      '${DateTime.now().year - i}',
+                              },
+                              onChanged: (value) =>
+                                  setState(() => _year = value),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      Text(
+                        'Includes assets acquired on or before the last day '
+                        'of the quarter.',
+                        style: quiet?.copyWith(fontSize: 13),
+                      ),
+                      gap,
+                      DecoratedBox(
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(29),
+                          boxShadow:
+                              _isGenerating ? null : AppTheme.shadowInk,
+                        ),
+                        child: FilledButton.icon(
+                          onPressed: _isGenerating
+                              ? null
+                              : () => _generateQuarterlyReport(context),
+                          style: handoverSubmitStyle(),
+                          icon: const Icon(Icons.picture_as_pdf_outlined,
+                              size: 20),
+                          label: Text('Generate $_quarterLabel report'),
+                        ),
+                      ),
+                    ],
                   ),
+                ),
+                gap,
+                ReportsOnly(
+                  child: _ReportCard(
+                    title: 'Complete assets report',
+                    description: 'A PDF summary covering every asset in the '
+                        'register.',
+                    children: [
+                      _secondaryButton(
+                        icon: Icons.picture_as_pdf_outlined,
+                        label: 'Download PDF',
+                        onPressed: () => _generateSummaryReport(context),
+                      ),
+                    ],
+                  ),
+                ),
+                gap,
+                ReportsOnly(
+                  child: _ReportCard(
+                    title: 'Full export',
+                    description: 'Every asset as a CSV file, to open in a '
+                        'spreadsheet.',
+                    children: [
+                      _secondaryButton(
+                        icon: Icons.table_rows_outlined,
+                        label: 'Export CSV',
+                        onPressed: () => _exportToCsv(context),
+                      ),
+                    ],
+                  ),
+                ),
+                gap,
+                ReportsOnly(
+                  child: _ReportCard(
+                    title: 'Department report',
+                    description: 'The PDF summary for one department.',
+                    children: [
+                      PorcelainPillDropdown<String>(
+                        value: _selectedDepartmentId,
+                        hint: 'Choose a department',
+                        items: [
+                          for (final d in _departments)
+                            DropdownMenuItem<String>(
+                              value: d.id,
+                              child: Text(d.name,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis),
+                            ),
+                        ],
+                        onChanged: (value) =>
+                            setState(() => _selectedDepartmentId = value),
+                      ),
+                      const SizedBox(height: 10),
+                      _secondaryButton(
+                        icon: Icons.picture_as_pdf_outlined,
+                        label: 'Download department PDF',
+                        onPressed: () => _generateDepartmentReport(context),
+                      ),
+                    ],
+                  ),
+                ),
+                gap,
+                ReportsOnly(
+                  child: _ReportCard(
+                    title: 'Custom export',
+                    description: 'A CSV of the assets that match a department '
+                        'and a status.',
+                    children: [
+                      PorcelainPillDropdown<String?>(
+                        value: _customDepartmentId,
+                        items: [
+                          const DropdownMenuItem<String?>(
+                              value: null, child: Text('All departments')),
+                          for (final d in _departments)
+                            DropdownMenuItem<String?>(
+                              value: d.id,
+                              child: Text(d.name,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis),
+                            ),
+                        ],
+                        onChanged: (value) =>
+                            setState(() => _customDepartmentId = value),
+                      ),
+                      const SizedBox(height: 10),
+                      PorcelainPillDropdown<String?>(
+                        value: _customStatus,
+                        items: const [
+                          DropdownMenuItem<String?>(
+                              value: null, child: Text('Any status')),
+                          DropdownMenuItem<String?>(
+                              value: 'active', child: Text('Active')),
+                          DropdownMenuItem<String?>(
+                              value: 'pending', child: Text('Pending')),
+                          DropdownMenuItem<String?>(
+                              value: 'inactive', child: Text('Inactive')),
+                        ],
+                        onChanged: (value) =>
+                            setState(() => _customStatus = value),
+                      ),
+                      const SizedBox(height: 10),
+                      _secondaryButton(
+                        icon: Icons.table_view_outlined,
+                        label: 'Export custom CSV',
+                        onPressed: () => _generateCustomReport(context),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+      // Progress stays in view however far the page is scrolled.
+      bottomNavigationBar: !_isGenerating
+          ? null
+          : Align(
+              alignment: Alignment.bottomCenter,
+              heightFactor: 1,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 720),
+                child: SafeArea(
                   child: Padding(
-                    padding: const EdgeInsets.all(20),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
+                    padding: const EdgeInsets.fromLTRB(22, 8, 22, 16),
+                    child: Semantics(
+                      liveRegion: true,
+                      child: PorcelainCard(
+                        radius: 28,
+                        padding: const EdgeInsets.fromLTRB(18, 16, 20, 16),
+                        child: Row(
                           children: [
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 10, vertical: 4),
-                              decoration: BoxDecoration(
-                                color: Colors.white,
-                                borderRadius: BorderRadius.circular(12),
-                              ),
+                            const HandoverButtonSpinner(),
+                            const SizedBox(width: 14),
+                            Expanded(
                               child: Text(
-                                _quarterLabel,
+                                _status ?? 'Working…',
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
-                                  color: Color(0xFF0A0A0A),
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.bold,
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppTheme.primary,
                                 ),
                               ),
                             ),
-                            const Spacer(),
-                            const Icon(Icons.auto_awesome,
-                                color: Color(0xFFD4D4D4),
-                                size: 20),
                           ],
                         ),
-                        const SizedBox(height: 12),
-                        const Text(
-                          'Quarterly Asset Report',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 18,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        const Text(
-                          'Professional PDF with cover page, executive summary, charts, and full asset register.',
-                          style: TextStyle(
-                            color: Color(0xFFB3B3B3),
-                            fontSize: 13,
-                          ),
-                        ),
-                        const SizedBox(height: 16),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: _buildPeriodDropdown(
-                                label: 'Quarter',
-                                value: _quarter,
-                                items: const {
-                                  1: 'Q1 (Jan – Mar)',
-                                  2: 'Q2 (Apr – Jun)',
-                                  3: 'Q3 (Jul – Sep)',
-                                  4: 'Q4 (Oct – Dec)',
-                                },
-                                onChanged: (value) =>
-                                    setState(() => _quarter = value),
-                              ),
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: _buildPeriodDropdown(
-                                label: 'Year',
-                                value: _year,
-                                items: {
-                                  for (var i = 0; i < _yearsBack; i++)
-                                    DateTime.now().year - i:
-                                        '${DateTime.now().year - i}',
-                                },
-                                onChanged: (value) =>
-                                    setState(() => _year = value),
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 4),
-                        const Text(
-                          'Includes assets acquired on or before the last day of the quarter.',
-                          style: TextStyle(
-                            color: Color(0xFFB3B3B3),
-                            fontSize: 12,
-                          ),
-                        ),
-                        const SizedBox(height: 16),
-                        SizedBox(
-                          width: double.infinity,
-                          child: FilledButton.icon(
-                            onPressed: _isGenerating
-                                ? null
-                                : () => _generateQuarterlyReport(context),
-                            icon: const Icon(Icons.picture_as_pdf),
-                            label: Text('Generate $_quarterLabel Report'),
-                            style: FilledButton.styleFrom(
-                              backgroundColor: Colors.white,
-                              foregroundColor: Colors.black,
-                            ),
-                          ),
-                        ),
-                      ],
+                      ),
                     ),
                   ),
                 ),
               ),
             ),
+    );
+  }
+}
 
-            const SizedBox(height: 24),
-            Text('Other Reports',
-                style: Theme.of(context).textTheme.titleMedium),
-            const SizedBox(height: 12),
-            ReportsOnly(
-              child: FilledButton.icon(
-                onPressed: _isGenerating
-                    ? null
-                    : () => _generateSummaryReport(context),
-                icon: const Icon(Icons.picture_as_pdf),
-                label: const Text('Complete Assets Report (PDF)'),
-                style: FilledButton.styleFrom(
-                  backgroundColor: Colors.black,
-                  foregroundColor: Colors.white,
-                ),
-              ),
+/// One report: a bold name, one grey line saying what it contains, then its
+/// controls and button.
+class _ReportCard extends StatelessWidget {
+  const _ReportCard({
+    required this.title,
+    required this.description,
+    required this.children,
+    this.badge,
+  });
+
+  final String title;
+  final String description;
+  final List<Widget> children;
+
+  /// Small pill above the title (the selected period, for example).
+  final String? badge;
+
+  @override
+  Widget build(BuildContext context) {
+    return PorcelainCard(
+      padding: const EdgeInsets.all(18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (badge != null) ...[
+            Align(
+              alignment: Alignment.centerLeft,
+              child: PorcelainPill(badge!),
             ),
             const SizedBox(height: 12),
-            ReportsOnly(
-              child: OutlinedButton.icon(
-                onPressed: _isGenerating ? null : () => _exportToCsv(context),
-                icon: const Icon(Icons.description_outlined),
-                label: const Text('Generate Full Report (CSV)'),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: Colors.black,
-                  side: const BorderSide(color: Color(0xFF737373)),
-                ),
-              ),
-            ),
-            const SizedBox(height: 24),
-            Text('Department Report',
-                style: Theme.of(context).textTheme.titleMedium),
-            const SizedBox(height: 8),
-            DropdownButtonFormField<String>(
-              initialValue: _selectedDepartmentId,
-              decoration: const InputDecoration(
-                labelText: 'Department',
-                border: OutlineInputBorder(),
-              ),
-              items: _departments
-                  .map(
-                      (d) => DropdownMenuItem(value: d.id, child: Text(d.name)))
-                  .toList(),
-              onChanged: (value) =>
-                  setState(() => _selectedDepartmentId = value),
-            ),
-            const SizedBox(height: 12),
-            ReportsOnly(
-              child: FilledButton.icon(
-                onPressed: _isGenerating
-                    ? null
-                    : () => _generateDepartmentReport(context),
-                icon: const Icon(Icons.picture_as_pdf_outlined),
-                label: const Text('Generate Department PDF'),
-                style: FilledButton.styleFrom(
-                  backgroundColor: Colors.black,
-                  foregroundColor: Colors.white,
-                ),
-              ),
-            ),
-            const SizedBox(height: 24),
-            Text('Custom Report Builder',
-                style: Theme.of(context).textTheme.titleMedium),
-            const SizedBox(height: 8),
-            DropdownButtonFormField<String?>(
-              initialValue: _customDepartmentId,
-              decoration: const InputDecoration(
-                labelText: 'Department (optional)',
-                border: OutlineInputBorder(),
-              ),
-              items: [
-                const DropdownMenuItem<String?>(
-                    value: null, child: Text('All departments')),
-                ..._departments.map((d) => DropdownMenuItem<String?>(
-                    value: d.id, child: Text(d.name))),
-              ],
-              onChanged: (value) => setState(() => _customDepartmentId = value),
-            ),
-            const SizedBox(height: 8),
-            DropdownButtonFormField<String?>(
-              initialValue: _customStatus,
-              decoration: const InputDecoration(
-                labelText: 'Status (optional)',
-                border: OutlineInputBorder(),
-              ),
-              items: const [
-                DropdownMenuItem<String?>(
-                    value: null, child: Text('Any status')),
-                DropdownMenuItem<String?>(
-                    value: 'active', child: Text('Active')),
-                DropdownMenuItem<String?>(
-                    value: 'pending', child: Text('Pending')),
-                DropdownMenuItem<String?>(
-                    value: 'inactive', child: Text('Inactive')),
-              ],
-              onChanged: (value) => setState(() => _customStatus = value),
-            ),
-            const SizedBox(height: 12),
-            ReportsOnly(
-              child: OutlinedButton.icon(
-                onPressed:
-                    _isGenerating ? null : () => _generateCustomReport(context),
-                icon: const Icon(Icons.table_view_outlined),
-                label: const Text('Export Custom CSV'),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: Colors.black,
-                  side: const BorderSide(color: Color(0xFF737373)),
-                ),
-              ),
-            ),
-            const SizedBox(height: 24),
-            if (_isGenerating) ...[
-              const LinearProgressIndicator(),
-              const SizedBox(height: 12),
-              Text(_status ?? 'Working…'),
-            ],
           ],
-        ),
+          Text(
+            title,
+            style: const TextStyle(
+              fontSize: 18,
+              height: 1.25,
+              fontWeight: FontWeight.w800,
+              letterSpacing: -0.4,
+              color: AppTheme.primary,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            description,
+            style: const TextStyle(
+              fontSize: 13,
+              height: 1.45,
+              fontWeight: FontWeight.w600,
+              color: AppTheme.lightTextSecondary,
+            ),
+          ),
+          const SizedBox(height: 16),
+          ...children,
+        ],
       ),
     );
   }

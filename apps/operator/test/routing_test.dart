@@ -3,7 +3,9 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:q_auto_inventory/models/firestore_models.dart';
 import 'package:q_auto_inventory/navigation/app_router.dart';
+import 'package:q_auto_inventory/navigation/permission_guard_wrapper.dart';
 import 'package:q_auto_inventory/screens/items/item_detail_screen.dart';
+import 'package:q_auto_inventory/screens/stocktake/stocktake_start_screen.dart';
 import 'package:q_auto_inventory_operator/operator_app.dart';
 
 // Regression test: the shared QR scanner and All Items screens navigate with
@@ -37,5 +39,24 @@ void main() {
     expect(route, isA<MaterialPageRoute<dynamic>>());
     final page = (route as MaterialPageRoute<dynamic>).builder(context);
     expect(page, isA<ItemDetailScreen>());
+  });
+
+  testWidgets('stocktake route is guarded by manage_items', (tester) async {
+    late BuildContext context;
+    await tester.pumpWidget(Builder(builder: (ctx) {
+      context = ctx;
+      return const SizedBox.shrink();
+    }));
+
+    final route = OperatorApp.generateRoute(
+      const RouteSettings(name: StocktakeStartScreen.routeName),
+    );
+
+    expect(StocktakeStartScreen.routeName, '/stocktake');
+    final page = (route as MaterialPageRoute<dynamic>).builder(context);
+    expect(page, isA<PermissionGuardWrapper>());
+    final guard = page as PermissionGuardWrapper;
+    expect(guard.permission, 'manage_items');
+    expect(guard.child, isA<StocktakeStartScreen>());
   });
 }

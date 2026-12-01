@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 
 import '../services/firebase_services.dart';
 import '../services/image_upload_service.dart';
+import '../theme/app_theme.dart';
 
 // Shared cache manager for images
 final _imageCacheManager = CacheManager(
@@ -94,70 +95,89 @@ class _ImageUploadWidgetState extends State<ImageUploadWidget> {
 
   @override
   Widget build(BuildContext context) {
+    final url = widget.currentImageUrl;
+    final hasImage = url != null && url.isNotEmpty;
     return Column(
       children: [
-        if (widget.currentImageUrl != null && widget.currentImageUrl!.isNotEmpty)
-          Container(
-            width: 200,
-            height: 200,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: Colors.grey[300]!),
-            ),
+        ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 320),
+          child: AspectRatio(
+            aspectRatio: 4 / 3,
             child: ClipRRect(
-              borderRadius: BorderRadius.circular(12),
-              child: CachedNetworkImage(
-                imageUrl: widget.currentImageUrl!,
-                fit: BoxFit.cover,
-                cacheManager: _imageCacheManager,
-                httpHeaders: const {
-                  'Cache-Control': 'max-age=86400',
-                },
-                placeholder: (context, url) => const Center(
-                  child: CircularProgressIndicator(),
-                ),
-                errorWidget: (context, url, error) => const Icon(Icons.broken_image),
-                fadeInDuration: const Duration(milliseconds: 200),
-                fadeOutDuration: const Duration(milliseconds: 100),
+              borderRadius: BorderRadius.circular(22),
+              child: ColoredBox(
+                color: AppTheme.secondaryContainer,
+                child: hasImage
+                    ? CachedNetworkImage(
+                        imageUrl: url,
+                        fit: BoxFit.cover,
+                        cacheManager: _imageCacheManager,
+                        httpHeaders: const {
+                          'Cache-Control': 'max-age=86400',
+                        },
+                        placeholder: (context, url) => const Center(
+                          child: SizedBox(
+                            width: 22,
+                            height: 22,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          ),
+                        ),
+                        errorWidget: (context, url, error) => const Icon(
+                          Icons.broken_image_outlined,
+                          size: 40,
+                          color: AppTheme.lightTextTertiary,
+                        ),
+                        fadeInDuration: const Duration(milliseconds: 200),
+                        fadeOutDuration: const Duration(milliseconds: 100),
+                      )
+                    : const Icon(
+                        Icons.image_outlined,
+                        size: 48,
+                        color: AppTheme.lightTextTertiary,
+                      ),
               ),
             ),
-          )
-        else
-          Container(
-            width: 200,
-            height: 200,
-            decoration: BoxDecoration(
-              color: Colors.grey[200],
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: Colors.grey[300]!),
-            ),
-            child: const Icon(Icons.image, size: 64, color: Colors.grey),
           ),
+        ),
         const SizedBox(height: 16),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
+        Wrap(
+          alignment: WrapAlignment.center,
+          spacing: 10,
+          runSpacing: 10,
           children: [
             OutlinedButton.icon(
-              onPressed: _isUploading ? null : () => _pickAndUploadImage(fromCamera: false),
-              icon: const Icon(Icons.photo_library),
+              onPressed: _isUploading
+                  ? null
+                  : () => _pickAndUploadImage(fromCamera: false),
+              icon: const Icon(Icons.photo_library_outlined, size: 18),
               label: const Text('Gallery'),
             ),
-            const SizedBox(width: 12),
             OutlinedButton.icon(
-              onPressed: _isUploading ? null : () => _pickAndUploadImage(fromCamera: true),
-              icon: const Icon(Icons.camera_alt),
+              onPressed: _isUploading
+                  ? null
+                  : () => _pickAndUploadImage(fromCamera: true),
+              icon: const Icon(Icons.camera_alt_outlined, size: 18),
               label: const Text('Camera'),
             ),
           ],
         ),
         if (_isUploading) ...[
-          const SizedBox(height: 12),
-          const LinearProgressIndicator(),
+          const SizedBox(height: 14),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(3),
+            child: const LinearProgressIndicator(minHeight: 4),
+          ),
           const SizedBox(height: 8),
-          const Text('Uploading image...', style: TextStyle(fontSize: 12)),
+          const Text(
+            'Uploading image...',
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: AppTheme.lightTextSecondary,
+            ),
+          ),
         ],
       ],
     );
   }
 }
-

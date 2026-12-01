@@ -7,6 +7,7 @@ import 'services/firebase_services.dart';
 import 'services/permission_service.dart';
 import 'services/offline_queue_service.dart';
 import 'services/data_preloader_service.dart';
+import 'services/stocktake_service.dart';
 import 'theme/app_theme.dart';
 import 'widgets/auth_wrapper.dart';
 
@@ -34,6 +35,7 @@ class InventoryApp extends StatelessWidget {
         Provider(create: (_) => IssueService(bootstrapper.firestore)),
         Provider(create: (_) => HistoryService(bootstrapper.firestore)),
         Provider(create: (_) => StaffService(bootstrapper.firestore)),
+        Provider(create: (_) => StocktakeService(bootstrapper.firestore)),
         Provider(create: (_) => UserService(bootstrapper.firestore)),
         Provider(create: (_) => SystemSettingsService(bootstrapper.firestore)),
         Provider(create: (_) => VehicleService(bootstrapper.firestore)),

@@ -10,6 +10,9 @@ import '../../theme/app_theme.dart';
 import '../../utils/network_utils.dart';
 import '../../utils/responsive_helper.dart';
 import '../../widgets/charts/enhanced_dashboard_charts.dart';
+import '../../widgets/porcelain.dart';
+import '../../widgets/porcelain_dashboard.dart';
+import '../../widgets/porcelain_item_row.dart';
 import '../../widgets/error_retry_widget.dart';
 import '../../widgets/network_error_widget.dart';
 import '../../widgets/skeleton_list.dart';
@@ -191,256 +194,180 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
     }).toList();
   }
 
+  void _reload() {
+    setState(() {
+      _analyticsFuture = _loadAnalyticsData();
+    });
+  }
+
+  static const _ranges = <({String value, String label, String short})>[
+    (value: '7d', label: '7 Days', short: '7D'),
+    (value: '30d', label: '30 Days', short: '30D'),
+    (value: '90d', label: '90 Days', short: '90D'),
+    (value: '1y', label: '1 Year', short: '1Y'),
+    (value: 'all', label: 'All Time', short: 'All'),
+  ];
+
+  /// Page scaffold shared by the loading, error and loaded states so the
+  /// header and the time-range pills never jump.
+  Widget _page(BuildContext context, List<Widget> children) {
+    final width = MediaQuery.sizeOf(context).width;
+    final side = porcelainPagePadding(width);
+    final navigator = Navigator.of(context);
+    return PorcelainPageFrame(
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: EdgeInsets.fromLTRB(side, 20, side, 48),
+        children: [
+          PorcelainPageHeader(
+            eyebrow: 'Analytics & Insights',
+            title: 'Analytics',
+            leading: navigator.canPop()
+                ? PorcelainIconButton(
+                    icon: Icons.arrow_back_rounded,
+                    tooltip: 'Back',
+                    onPressed: navigator.maybePop,
+                  )
+                : null,
+            actions: [
+              PorcelainIconButton(
+                icon: Icons.refresh_rounded,
+                tooltip: 'Refresh',
+                onPressed: _reload,
+              ),
+            ],
+          ),
+          const SizedBox(height: 20),
+          // Time range: pill chips, the selected one solid black.
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            clipBehavior: Clip.none,
+            child: Row(
+              children: [
+                for (final (index, range) in _ranges.indexed) ...[
+                  if (index > 0) const SizedBox(width: 8),
+                  PorcelainFilterChip(
+                    label: width < 400 ? range.short : range.label,
+                    selected: _selectedTimeRange == range.value,
+                    onTap: () {
+                      setState(() {
+                        _selectedTimeRange = range.value;
+                        _analyticsFuture = _loadAnalyticsData();
+                      });
+                    },
+                  ),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(height: 28),
+          ...children,
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Analytics & Insights'),
-        actions: [
-          IconButton(
-            tooltip: 'Refresh',
-            icon: const Icon(Icons.refresh),
-            onPressed: () {
-              setState(() {
-                _analyticsFuture = _loadAnalyticsData();
-              });
-            },
-          ),
-        ],
-      ),
-      body: FutureBuilder<_AnalyticsData>(
-        future: _analyticsFuture,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Padding(
-              padding: EdgeInsets.all(16),
-              child: SkeletonList(itemCount: 10, itemHeight: 72),
-            );
-          }
-          if (snapshot.hasError) {
-            final error = snapshot.error!;
-            return NetworkUtils.isNetworkError(error)
-                ? NetworkErrorWidget(
-                    error: error,
-                    onRetry: () {
-                      setState(() {
-                        _analyticsFuture = _loadAnalyticsData();
-                      });
-                    },
-                  )
-                : ErrorRetryWidget(
-                    message: NetworkUtils.getErrorMessage(error),
-                    onRetry: () {
-                      setState(() {
-                        _analyticsFuture = _loadAnalyticsData();
-                      });
-                    },
-                  );
-          }
-          final data = snapshot.data!;
-
-          return RefreshIndicator(
-            onRefresh: () async {
-              setState(() {
-                _analyticsFuture = _loadAnalyticsData();
-              });
-              await _analyticsFuture;
-            },
-            child: ResponsiveHelper.responsiveContainer(
-              context,
-              ListView(
-                padding: ResponsiveHelper.responsivePadding(context),
-                children: [
-                  // Time Range Selector
-                  Card(
-                    child: Padding(
-                      padding: ResponsiveHelper.cardPadding(context),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Time Range',
-                            style: Theme.of(context)
-                                .textTheme
-                                .titleMedium
-                                ?.copyWith(
-                                  fontWeight: FontWeight.bold,
-                                ),
-                          ),
-                          SizedBox(
-                              height:
-                                  ResponsiveHelper.responsiveSpacing(context)),
-                          LayoutBuilder(
-                            builder: (context, constraints) {
-                              final isSmall = constraints.maxWidth < 400;
-                              // Wrapped in a horizontal scroll view so the
-                              // segmented button always gets its natural
-                              // width — otherwise, when a segment is
-                              // selected, Flutter squeezes its label to make
-                              // room for the checkmark and wraps the text
-                              // one character per line.
-                              return NotificationListener<ScrollNotification>(
-                                onNotification: (notification) => true,
-                                child: SingleChildScrollView(
-                                  scrollDirection: Axis.horizontal,
-                                  child: SegmentedButton<String>(
-                                    segments: [
-                                      ButtonSegment(
-                                        value: '7d',
-                                        label: Text(isSmall ? '7D' : '7 Days'),
-                                      ),
-                                      ButtonSegment(
-                                        value: '30d',
-                                        label:
-                                            Text(isSmall ? '30D' : '30 Days'),
-                                      ),
-                                      ButtonSegment(
-                                        value: '90d',
-                                        label:
-                                            Text(isSmall ? '90D' : '90 Days'),
-                                      ),
-                                      ButtonSegment(
-                                        value: '1y',
-                                        label: Text(isSmall ? '1Y' : '1 Year'),
-                                      ),
-                                      ButtonSegment(
-                                        value: 'all',
-                                        label:
-                                            Text(isSmall ? 'All' : 'All Time'),
-                                      ),
-                                    ],
-                                    selected: {_selectedTimeRange},
-                                    onSelectionChanged:
-                                        (Set<String> newSelection) {
-                                      setState(() {
-                                        _selectedTimeRange = newSelection.first;
-                                        _analyticsFuture = _loadAnalyticsData();
-                                      });
-                                    },
-                                  ),
-                                ),
-                              );
-                            },
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  SizedBox(
-                      height: ResponsiveHelper.responsiveSpacing(context) * 2),
-
-                  // Key Metrics
-                  Text(
-                    'Key Metrics',
-                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                          fontWeight: FontWeight.bold,
+      body: SafeArea(
+        child: FutureBuilder<_AnalyticsData>(
+          future: _analyticsFuture,
+          builder: (context, snapshot) {
+            if (snapshot.connectionState == ConnectionState.waiting) {
+              return _page(context, const [
+                SkeletonList(itemCount: 8, itemHeight: 72),
+              ]);
+            }
+            if (snapshot.hasError) {
+              final error = snapshot.error!;
+              return _page(context, [
+                SizedBox(
+                  height: 420,
+                  child: NetworkUtils.isNetworkError(error)
+                      ? NetworkErrorWidget(error: error, onRetry: _reload)
+                      : ErrorRetryWidget(
+                          message: NetworkUtils.getErrorMessage(error),
+                          onRetry: _reload,
                         ),
-                  ),
-                  SizedBox(height: ResponsiveHelper.responsiveSpacing(context)),
-                  _KeyMetricsGrid(data: data),
-                  SizedBox(
-                      height: ResponsiveHelper.responsiveSpacing(context) * 2),
+                ),
+              ]);
+            }
+            final data = snapshot.data!;
 
-                  // Enhanced Charts
-                  Text(
-                    'Visual Analytics',
-                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                          fontWeight: FontWeight.bold,
-                        ),
-                  ),
-                  SizedBox(height: ResponsiveHelper.responsiveSpacing(context)),
-                  EnhancedDashboardCharts(
-                    items: data.items,
+            return RefreshIndicator(
+              onRefresh: () async {
+                setState(() {
+                  _analyticsFuture = _loadAnalyticsData();
+                });
+                await _analyticsFuture;
+              },
+              child: _page(context, [
+                _KeyMetricsGrid(data: data),
+                const SizedBox(height: 36),
+
+                // Enhanced Charts
+                const PorcelainDashboardSection(title: 'Visual Analytics'),
+                const SizedBox(height: 14),
+                EnhancedDashboardCharts(
+                  items: data.items,
+                  departments: data.departments,
+                  categories: data.categories,
+                  history: data.history,
+                ),
+                const SizedBox(height: 36),
+
+                // Activity Trends
+                const PorcelainDashboardSection(title: 'Activity Trends'),
+                const SizedBox(height: 14),
+                _ActivityTrendsChart(dailyActivity: data.dailyActivity),
+                const SizedBox(height: 16),
+
+                // Monthly Trends
+                _MonthlyTrendsChart(monthlyActivity: data.monthlyActivity),
+
+                // Asset Value Analytics
+                if (data.valueByDepartment.isNotEmpty ||
+                    data.valueByCategory.isNotEmpty) ...[
+                  const SizedBox(height: 36),
+                  const PorcelainDashboardSection(
+                      title: 'Asset Value Analytics'),
+                  const SizedBox(height: 14),
+                  _ValueByDepartmentChart(
+                    valueByDepartment: data.valueByDepartment,
                     departments: data.departments,
+                  ),
+                  const SizedBox(height: 16),
+                  _ValueByCategoryChart(
+                    valueByCategory: data.valueByCategory,
                     categories: data.categories,
-                    history: data.history,
                   ),
-                  SizedBox(
-                      height: ResponsiveHelper.responsiveSpacing(context) * 2),
-
-                  // Activity Trends
-                  Text(
-                    'Activity Trends',
-                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                          fontWeight: FontWeight.bold,
-                        ),
-                  ),
-                  SizedBox(height: ResponsiveHelper.responsiveSpacing(context)),
-                  _ActivityTrendsChart(dailyActivity: data.dailyActivity),
-                  SizedBox(
-                      height: ResponsiveHelper.responsiveSpacing(context) * 2),
-
-                  // Monthly Trends
-                  _MonthlyTrendsChart(monthlyActivity: data.monthlyActivity),
-                  SizedBox(
-                      height: ResponsiveHelper.responsiveSpacing(context) * 2),
-
-                  // Asset Value Analytics
-                  if (data.valueByDepartment.isNotEmpty ||
-                      data.valueByCategory.isNotEmpty) ...[
-                    Text(
-                      'Asset Value Analytics',
-                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                            fontWeight: FontWeight.bold,
-                          ),
-                    ),
-                    SizedBox(
-                        height: ResponsiveHelper.responsiveSpacing(context)),
-                    _ValueByDepartmentChart(
-                      valueByDepartment: data.valueByDepartment,
-                      departments: data.departments,
-                    ),
-                    SizedBox(
-                        height: ResponsiveHelper.responsiveSpacing(context)),
-                    _ValueByCategoryChart(
-                      valueByCategory: data.valueByCategory,
-                      categories: data.categories,
-                    ),
-                    SizedBox(
-                        height:
-                            ResponsiveHelper.responsiveSpacing(context) * 2),
-                  ],
-
-                  // Staff Activity
-                  if (data.staffActivity.isNotEmpty) ...[
-                    Text(
-                      'Staff Activity',
-                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                            fontWeight: FontWeight.bold,
-                          ),
-                    ),
-                    SizedBox(
-                        height: ResponsiveHelper.responsiveSpacing(context)),
-                    _StaffActivityChart(
-                      staffActivity: data.staffActivity,
-                      staff: data.staff,
-                    ),
-                    SizedBox(
-                        height:
-                            ResponsiveHelper.responsiveSpacing(context) * 2),
-                  ],
-
-                  // Location Distribution
-                  if (data.locationCounts.isNotEmpty) ...[
-                    Text(
-                      'Location Distribution',
-                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                            fontWeight: FontWeight.bold,
-                          ),
-                    ),
-                    SizedBox(
-                        height: ResponsiveHelper.responsiveSpacing(context)),
-                    _LocationDistributionChart(
-                        locationCounts: data.locationCounts),
-                    SizedBox(
-                        height:
-                            ResponsiveHelper.responsiveSpacing(context) * 2),
-                  ],
                 ],
-              ),
-            ),
-          );
-        },
+
+                // Staff Activity
+                if (data.staffActivity.isNotEmpty) ...[
+                  const SizedBox(height: 36),
+                  const PorcelainDashboardSection(title: 'Staff Activity'),
+                  const SizedBox(height: 14),
+                  _StaffActivityChart(
+                    staffActivity: data.staffActivity,
+                    staff: data.staff,
+                  ),
+                ],
+
+                // Location Distribution
+                if (data.locationCounts.isNotEmpty) ...[
+                  const SizedBox(height: 36),
+                  const PorcelainDashboardSection(
+                      title: 'Location Distribution'),
+                  const SizedBox(height: 14),
+                  _LocationDistributionChart(
+                      locationCounts: data.locationCounts),
+                ],
+              ]),
+            );
+          },
+        ),
       ),
     );
   }
@@ -464,103 +391,42 @@ class _KeyMetricsGrid extends StatelessWidget {
     final checkOutCount =
         data.dailyCheckOuts.values.fold<int>(0, (sum, val) => sum + val);
 
-    const colors = AppTheme.chartColors;
-    final metrics = [
-      _MetricTile(
-        label: 'Total Assets',
-        value: data.items.length.toString(),
-        icon: Icons.inventory_2,
-        color: colors[0],
-      ),
-      _MetricTile(
-        label: 'Total Value',
-        value: '\$${totalValue.toStringAsFixed(0)}',
-        icon: Icons.attach_money,
-        color: colors[1],
-      ),
-      _MetricTile(
-        label: 'Avg Value/Item',
-        value: '\$${avgValuePerItem.toStringAsFixed(0)}',
-        icon: Icons.calculate,
-        color: colors[2],
-      ),
-      _MetricTile(
-        label: 'Total Activity',
-        value: activityCount.toString(),
-        icon: Icons.trending_up,
-        color: colors[3],
-      ),
-      _MetricTile(
-        label: 'Check-ins',
-        value: checkInCount.toString(),
-        icon: Icons.login,
-        color: colors[4],
-      ),
-      _MetricTile(
-        label: 'Check-outs',
-        value: checkOutCount.toString(),
-        icon: Icons.logout,
-        color: colors[5],
-      ),
-      _MetricTile(
-        label: 'Open Issues',
-        value: data.issues.length.toString(),
-        icon: Icons.warning_amber,
-        color: colors[6],
-      ),
-      _MetricTile(
-        label: 'Active Staff',
-        value: data.staffActivity.length.toString(),
-        icon: Icons.people,
-        color: colors[7],
-      ),
-    ];
-
-    return GridView.builder(
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: ResponsiveHelper.metricsGridColumns(context),
-        mainAxisSpacing: ResponsiveHelper.responsiveSpacing(context),
-        crossAxisSpacing: ResponsiveHelper.responsiveSpacing(context),
-        childAspectRatio: ResponsiveHelper.isMobile(context) ? 1.3 : 1.4,
-      ),
-      itemCount: metrics.length,
-      itemBuilder: (context, index) => Card(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        child: Padding(
-          padding: ResponsiveHelper.cardPadding(context),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(
-                metrics[index].icon,
-                size: ResponsiveHelper.iconSize(context, baseSize: 28),
-                color: metrics[index].color,
-              ),
-              SizedBox(height: ResponsiveHelper.responsiveSpacing(context)),
-              Text(
-                metrics[index].value,
-                style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                      fontWeight: FontWeight.bold,
-                      color: metrics[index].color,
-                      fontSize: ResponsiveHelper.isMobile(context) ? 18 : 22,
-                    ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                metrics[index].label,
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      fontSize: ResponsiveHelper.isMobile(context) ? 11 : 12,
-                    ),
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ],
-          ),
+    return PorcelainGrid(
+      columns: PorcelainGrid.statColumns,
+      children: [
+        PorcelainStatCard(
+          label: 'Total Assets',
+          value: data.items.length.toString(),
         ),
-      ),
+        PorcelainStatCard(
+          label: 'Total Value',
+          value: '\$${totalValue.toStringAsFixed(0)}',
+        ),
+        PorcelainStatCard(
+          label: 'Avg Value/Item',
+          value: '\$${avgValuePerItem.toStringAsFixed(0)}',
+        ),
+        PorcelainStatCard(
+          label: 'Total Activity',
+          value: activityCount.toString(),
+        ),
+        PorcelainStatCard(
+          label: 'Check-ins',
+          value: checkInCount.toString(),
+        ),
+        PorcelainStatCard(
+          label: 'Check-outs',
+          value: checkOutCount.toString(),
+        ),
+        PorcelainStatCard(
+          label: 'Open Issues',
+          value: data.issues.length.toString(),
+        ),
+        PorcelainStatCard(
+          label: 'Active Staff',
+          value: data.staffActivity.length.toString(),
+        ),
+      ],
     );
   }
 }
@@ -607,8 +473,7 @@ class _ActivityTrendsChart extends StatelessWidget {
     final tickInterval =
         chartMaxY <= 5 ? 1.0 : math.max(1.0, (chartMaxY / 4).roundToDouble());
 
-    const lineColor = Color(0xFF9CA3AF);
-    final gridColor = Theme.of(context).colorScheme.outlineVariant;
+    const lineColor = PorcelainChart.ink;
 
     return RepaintBoundary(
       child: Card(
@@ -632,8 +497,8 @@ class _ActivityTrendsChart extends StatelessWidget {
                       show: true,
                       drawVerticalLine: false,
                       horizontalInterval: tickInterval,
-                      getDrawingHorizontalLine: (value) => FlLine(
-                        color: gridColor.withValues(alpha: 0.4),
+                      getDrawingHorizontalLine: (value) => const FlLine(
+                        color: PorcelainChart.grid,
                         strokeWidth: 1,
                       ),
                     ),
@@ -701,7 +566,7 @@ class _ActivityTrendsChart extends StatelessWidget {
                     borderData: FlBorderData(show: false),
                     lineTouchData: LineTouchData(
                       touchTooltipData: LineTouchTooltipData(
-                        tooltipBgColor: Colors.grey[800]!,
+                        tooltipBgColor: PorcelainChart.tooltip,
                         getTooltipItems: (touchedSpots) => touchedSpots
                             .map(
                               (spot) => LineTooltipItem(
@@ -733,14 +598,7 @@ class _ActivityTrendsChart extends StatelessWidget {
                         ),
                         belowBarData: BarAreaData(
                           show: true,
-                          gradient: LinearGradient(
-                            begin: Alignment.topCenter,
-                            end: Alignment.bottomCenter,
-                            colors: [
-                              lineColor.withValues(alpha: 0.18),
-                              lineColor.withValues(alpha: 0.0),
-                            ],
-                          ),
+                          color: lineColor.withValues(alpha: 0.05),
                         ),
                       ),
                     ],
@@ -796,7 +654,7 @@ class _MonthlyTrendsChart extends StatelessWidget {
                     barTouchData: BarTouchData(
                       enabled: true,
                       touchTooltipData: BarTouchTooltipData(
-                        tooltipBgColor: Colors.grey[800]!,
+                        tooltipBgColor: PorcelainChart.tooltip,
                         getTooltipItem: (group, groupIndex, rod, rodIndex) {
                           if (groupIndex < 0 ||
                               groupIndex >= sortedMonths.length) {
@@ -857,8 +715,8 @@ class _MonthlyTrendsChart extends StatelessWidget {
                             color: Theme.of(context).colorScheme.primary,
                             width: 20,
                             borderRadius: const BorderRadius.vertical(
-                              top: Radius.circular(4),
-                            ),
+                top: Radius.circular(6),
+              ),
                           ),
                         ],
                       );
@@ -917,7 +775,7 @@ class _ValueByDepartmentChart extends StatelessWidget {
               color: Theme.of(context).colorScheme.primary,
               width: 18,
               borderRadius: const BorderRadius.vertical(
-                top: Radius.circular(4),
+                top: Radius.circular(6),
               ),
             ),
           ],
@@ -972,7 +830,7 @@ class _ValueByDepartmentChart extends StatelessWidget {
                                 barTouchData: BarTouchData(
                                   enabled: true,
                                   touchTooltipData: BarTouchTooltipData(
-                                    tooltipBgColor: Colors.grey[800]!,
+                                    tooltipBgColor: PorcelainChart.tooltip,
                                     fitInsideVertically: true,
                                     fitInsideHorizontally: true,
                                     getTooltipItem:
@@ -1070,29 +928,20 @@ class _ValueByDepartmentChart extends StatelessWidget {
                                   drawVerticalLine: false,
                                   horizontalInterval: tickInterval,
                                   getDrawingHorizontalLine: (value) {
-                                    return FlLine(
-                                      color: Theme.of(context)
-                                          .colorScheme
-                                          .outline
-                                          .withOpacity(0.2),
+                                    return const FlLine(
+                                      color: PorcelainChart.grid,
                                       strokeWidth: 1,
                                     );
                                   },
                                 ),
                                 borderData: FlBorderData(
                                   show: true,
-                                  border: Border(
+                                  border: const Border(
                                     bottom: BorderSide(
-                                      color: Theme.of(context)
-                                          .colorScheme
-                                          .outline
-                                          .withOpacity(0.35),
+                                      color: AppTheme.lightBorderStrong,
                                     ),
                                     left: BorderSide(
-                                      color: Theme.of(context)
-                                          .colorScheme
-                                          .outline
-                                          .withOpacity(0.35),
+                                      color: AppTheme.lightBorderStrong,
                                     ),
                                   ),
                                 ),
@@ -1147,7 +996,7 @@ class _ValueByCategoryChart extends StatelessWidget {
               color: Theme.of(context).colorScheme.secondary,
               width: 18,
               borderRadius: const BorderRadius.vertical(
-                top: Radius.circular(4),
+                top: Radius.circular(6),
               ),
             ),
           ],
@@ -1202,7 +1051,7 @@ class _ValueByCategoryChart extends StatelessWidget {
                                 barTouchData: BarTouchData(
                                   enabled: true,
                                   touchTooltipData: BarTouchTooltipData(
-                                    tooltipBgColor: Colors.grey[800]!,
+                                    tooltipBgColor: PorcelainChart.tooltip,
                                     fitInsideVertically: true,
                                     fitInsideHorizontally: true,
                                     getTooltipItem:
@@ -1300,29 +1149,20 @@ class _ValueByCategoryChart extends StatelessWidget {
                                   drawVerticalLine: false,
                                   horizontalInterval: tickInterval,
                                   getDrawingHorizontalLine: (value) {
-                                    return FlLine(
-                                      color: Theme.of(context)
-                                          .colorScheme
-                                          .outline
-                                          .withOpacity(0.2),
+                                    return const FlLine(
+                                      color: PorcelainChart.grid,
                                       strokeWidth: 1,
                                     );
                                   },
                                 ),
                                 borderData: FlBorderData(
                                   show: true,
-                                  border: Border(
+                                  border: const Border(
                                     bottom: BorderSide(
-                                      color: Theme.of(context)
-                                          .colorScheme
-                                          .outline
-                                          .withOpacity(0.35),
+                                      color: AppTheme.lightBorderStrong,
                                     ),
                                     left: BorderSide(
-                                      color: Theme.of(context)
-                                          .colorScheme
-                                          .outline
-                                          .withOpacity(0.35),
+                                      color: AppTheme.lightBorderStrong,
                                     ),
                                   ),
                                 ),
@@ -1389,7 +1229,7 @@ class _StaffActivityChart extends StatelessWidget {
                     barTouchData: BarTouchData(
                       enabled: true,
                       touchTooltipData: BarTouchTooltipData(
-                        tooltipBgColor: Colors.grey[800]!,
+                        tooltipBgColor: PorcelainChart.tooltip,
                         getTooltipItem: (group, groupIndex, rod, rodIndex) {
                           if (groupIndex < 0 || groupIndex >= top10.length) {
                             return null;
@@ -1454,8 +1294,8 @@ class _StaffActivityChart extends StatelessWidget {
                             color: Theme.of(context).colorScheme.tertiary,
                             width: 20,
                             borderRadius: const BorderRadius.vertical(
-                              top: Radius.circular(4),
-                            ),
+                top: Radius.circular(6),
+              ),
                           ),
                         ],
                       );
@@ -1516,13 +1356,15 @@ class _LocationDistributionChart extends StatelessWidget {
                       const SizedBox(width: 8),
                       SizedBox(
                         width: 100,
-                        child: LinearProgressIndicator(
-                          value: entry.value / sorted.first.value,
-                          backgroundColor: Theme.of(context)
-                              .colorScheme
-                              .surfaceContainerHighest,
-                          valueColor: AlwaysStoppedAnimation<Color>(
-                              Theme.of(context).colorScheme.primary),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(3),
+                          child: LinearProgressIndicator(
+                            value: entry.value / sorted.first.value,
+                            minHeight: 6,
+                            backgroundColor: AppTheme.lightSurfaceVariant,
+                            valueColor: const AlwaysStoppedAnimation<Color>(
+                                AppTheme.primary),
+                          ),
                         ),
                       ),
                     ],
@@ -1533,20 +1375,6 @@ class _LocationDistributionChart extends StatelessWidget {
       ),
     );
   }
-}
-
-class _MetricTile {
-  const _MetricTile({
-    required this.label,
-    required this.value,
-    required this.icon,
-    required this.color,
-  });
-
-  final String label;
-  final String value;
-  final IconData icon;
-  final Color color;
 }
 
 class _AnalyticsData {

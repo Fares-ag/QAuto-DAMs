@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:fl_chart/fl_chart.dart';
 
 import '../../models/firestore_models.dart';
-import '../../theme/app_theme.dart';
+import '../porcelain_dashboard.dart';
 
 class DashboardCharts extends StatelessWidget {
   const DashboardCharts({
@@ -48,7 +48,7 @@ class _StatusChart extends StatelessWidget {
       return const SizedBox.shrink();
     }
 
-    const colors = AppTheme.chartColors;
+    const colors = PorcelainChart.series;
 
     return Card(
       child: Padding(
@@ -206,8 +206,8 @@ class _DepartmentChart extends StatelessWidget {
                             color: Theme.of(context).colorScheme.primary,
                             width: 20,
                             borderRadius: const BorderRadius.vertical(
-                              top: Radius.circular(4),
-                            ),
+                top: Radius.circular(6),
+              ),
                           ),
                         ],
                       );

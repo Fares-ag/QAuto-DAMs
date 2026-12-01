@@ -52,7 +52,7 @@ class CachedCatalogService {
       _cache.setAndPersist<InventoryItem>(
         cacheKey,
         items,
-        (i) => i.toJson(),
+        (i) => i.toCacheJson(),
         (i) => i.id,
         ttl: const Duration(minutes: 5),
       );

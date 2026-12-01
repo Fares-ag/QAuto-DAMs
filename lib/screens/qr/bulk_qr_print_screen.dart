@@ -6,6 +6,10 @@ import '../../services/bulk_qr_pdf_service.dart';
 import '../../services/cache_service.dart';
 import '../../services/firebase_services.dart';
 import '../../services/simple_pdf_download.dart';
+import '../../theme/app_theme.dart';
+import '../../widgets/porcelain.dart';
+import '../../widgets/porcelain_form.dart';
+import '../../widgets/porcelain_item_row.dart' show porcelainCount;
 
 class BulkQrPrintScreen extends StatefulWidget {
   const BulkQrPrintScreen({super.key});
@@ -48,9 +52,8 @@ class _BulkQrPrintScreenState extends State<BulkQrPrintScreen> {
       final departments =
           await deptService.listDepartments(includeInactive: false);
       if (mounted) {
-        final filtered = _allItems.isNotEmpty
-            ? _applyFilter(_allItems, departments)
-            : null;
+        final filtered =
+            _allItems.isNotEmpty ? _applyFilter(_allItems, departments) : null;
         setState(() {
           _departments = departments;
           _departmentById = {
@@ -86,7 +89,8 @@ class _BulkQrPrintScreenState extends State<BulkQrPrintScreen> {
       if (itemDeptId.isEmpty) return false;
       if (itemDeptId == selectedDept.id) return true;
       final itemDeptNameUpper = itemDeptId.toUpperCase().trim();
-      return itemDeptNameUpper == deptNameUpper || itemDeptId == selectedDept.name;
+      return itemDeptNameUpper == deptNameUpper ||
+          itemDeptId == selectedDept.name;
     }).toList();
   }
 
@@ -106,10 +110,9 @@ class _BulkQrPrintScreenState extends State<BulkQrPrintScreen> {
           _cache.get<List<InventoryItem>>(CacheKeys.items(null, null));
       if (cached != null && cached.isNotEmpty) {
         _allItems = cached;
-        final departments =
-            _departments.isNotEmpty
-                ? _departments
-                : await deptService.listDepartments(includeInactive: false);
+        final departments = _departments.isNotEmpty
+            ? _departments
+            : await deptService.listDepartments(includeInactive: false);
         if (_departments.isEmpty && mounted) {
           setState(() {
             _departments = departments;
@@ -140,10 +143,9 @@ class _BulkQrPrintScreenState extends State<BulkQrPrintScreen> {
         allItems,
         ttl: const Duration(minutes: 30),
       );
-      final departments =
-          _departments.isNotEmpty
-              ? _departments
-              : await deptService.listDepartments(includeInactive: false);
+      final departments = _departments.isNotEmpty
+          ? _departments
+          : await deptService.listDepartments(includeInactive: false);
       if (_departments.isEmpty && mounted) {
         setState(() {
           _departments = departments;
@@ -223,7 +225,6 @@ class _BulkQrPrintScreenState extends State<BulkQrPrintScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('Error generating PDF: $error'),
-          backgroundColor: Theme.of(context).colorScheme.error,
           duration: const Duration(seconds: 5),
         ),
       );
@@ -245,193 +246,211 @@ class _BulkQrPrintScreenState extends State<BulkQrPrintScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final items = _safeItems;
+    final ready = !_isLoadingItems && _loadingError == null && items.isNotEmpty;
+
     return Scaffold(
-      appBar: AppBar(title: const Text('Bulk QR Labels')),
-      body: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Department Filter
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(12),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        const Icon(Icons.filter_list),
-                        const SizedBox(width: 8),
-                        Text(
-                          'Filter by Department',
-                          style: Theme.of(context).textTheme.titleSmall,
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    DropdownButtonFormField<String>(
-                      initialValue: _selectedDepartmentId,
-                      decoration: const InputDecoration(
-                        labelText: 'Department',
-                        border: OutlineInputBorder(),
-                        contentPadding: EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 8,
-                        ),
-                      ),
-                      items: [
-                        const DropdownMenuItem<String>(
-                          value: null,
-                          child: Text('All Departments'),
-                        ),
-                        ..._departments.map((dept) => DropdownMenuItem(
-                              value: dept.id,
-                              child: Text(dept.name),
-                            )),
-                      ],
-                      onChanged: (value) {
-                        final departments = _departments;
-                        setState(() {
-                          _selectedDepartmentId = value;
-                          _items = _applyFilter(_allItems, departments);
-                        });
-                      },
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 16),
-            if (_isLoadingItems)
-              Expanded(
-                child: Center(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      const CircularProgressIndicator(),
-                      const SizedBox(height: 16),
-                      Text(
-                        'Loading items...',
-                        style: Theme.of(context).textTheme.bodyMedium,
-                      ),
-                    ],
-                  ),
-                ),
-              )
-            else if (_loadingError != null)
-              Expanded(
-                child: Center(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(Icons.error_outline,
-                          size: 64, color: Theme.of(context).colorScheme.error),
-                      const SizedBox(height: 16),
-                      Text(
-                        'Error loading items',
-                        style: Theme.of(context).textTheme.titleMedium,
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        _loadingError!,
-                        style: Theme.of(context).textTheme.bodySmall,
-                        textAlign: TextAlign.center,
-                      ),
-                      const SizedBox(height: 16),
-                      FilledButton.icon(
-                        onPressed: _loadItems,
-                        icon: const Icon(Icons.refresh),
-                        label: const Text('Retry'),
-                      ),
-                    ],
-                  ),
-                ),
-              )
-            else if (_safeItems.isEmpty)
-              Expanded(
-                child: Center(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(Icons.info_outline,
-                          size: 64, color: Theme.of(context).colorScheme.outline),
-                      const SizedBox(height: 16),
-                      Text(
-                        _selectedDepartmentId != null
-                            ? 'No items found for selected department.'
-                            : 'No items found.',
-                        style: const TextStyle(fontSize: 16),
-                        textAlign: TextAlign.center,
-                      ),
-                    ],
-                  ),
-                ),
-              )
-            else ...[
-              Card(
-                color: Theme.of(context).colorScheme.primaryContainer,
-                child: Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: Row(
-                    children: [
-                      Icon(
-                        Icons.info_outline,
-                        color: Theme.of(context).colorScheme.onPrimaryContainer,
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          _selectedDepartmentId != null
-                              ? 'Showing ${_safeItems.length} of $_totalItemCount items for selected department.'
-                              : 'Showing all $_totalItemCount items.',
-                          style: TextStyle(
-                            color: Theme.of(context)
-                                .colorScheme
-                                .onPrimaryContainer,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(height: 16),
-              Text(
-                '${_safeItems.length} items ready for QR printing.',
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-              const SizedBox(height: 16),
-              FilledButton.icon(
-                onPressed: _isGenerating
-                    ? null
-                    : () => _generateAndDownload(_safeItems),
-                icon: const Icon(Icons.picture_as_pdf_outlined),
-                label: const Text('Generate PDF'),
-              ),
-              if (_statusMessage != null) ...[
-                const SizedBox(height: 16),
-                Text(_statusMessage!),
-              ],
-              const SizedBox(height: 24),
+      body: SafeArea(
+        bottom: false,
+        child: PorcelainFormWidth(
+          child: Column(
+            children: [
+              PorcelainTopBar(enabled: !_isGenerating),
               Expanded(
                 child: ListView.builder(
-                  itemCount: _safeItems.length,
+                  padding: const EdgeInsets.fromLTRB(22, 18, 22, 24),
+                  // Row 0 is the header (title, filter, status).
+                  itemCount: (ready ? items.length : 0) + 1,
                   itemBuilder: (context, index) {
-                    final item = _safeItems[index];
-                    return ListTile(
-                      leading: const Icon(Icons.qr_code_2),
-                      title: Text(item.name),
-                      subtitle: Text(
-                          '${item.assetId} • Dept: ${_departmentLabelForItem(item)}'),
+                    if (index == 0) return _buildHeader(context, ready);
+                    final item = items[index - 1];
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: PorcelainCard(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 16, vertical: 14),
+                        child: Row(
+                          children: [
+                            const PorcelainIconTile(
+                                icon: Icons.qr_code_2_rounded),
+                            const SizedBox(width: 14),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    item.name,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w800,
+                                      letterSpacing: -0.2,
+                                      color: AppTheme.primary,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 3),
+                                  Text(
+                                    '${item.assetId} \u2022 Dept: '
+                                    '${_departmentLabelForItem(item)}',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w600,
+                                      color: AppTheme.lightTextSecondary,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     );
                   },
                 ),
               ),
             ],
-          ],
+          ),
         ),
       ),
+      bottomNavigationBar: ready
+          ? PorcelainFormWidth(
+              child: PorcelainSubmitBar(
+                label: 'Print ${porcelainCount(items.length)} '
+                    '${items.length == 1 ? 'label' : 'labels'}',
+                icon: Icons.picture_as_pdf_outlined,
+                busyLabel: _statusMessage ?? 'Generating PDF\u2026',
+                busy: _isGenerating,
+                onPressed: () => _generateAndDownload(_safeItems),
+              ),
+            )
+          : null,
+    );
+  }
+
+  Widget _buildHeader(BuildContext context, bool ready) {
+    const secondary = TextStyle(
+      fontSize: 14,
+      height: 1.45,
+      fontWeight: FontWeight.w500,
+      color: AppTheme.lightTextSecondary,
+    );
+    final items = _safeItems;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const PorcelainPageTitle(title: 'QR labels'),
+        const SizedBox(height: 22),
+        PorcelainFormCard(
+          title: 'Filter by department',
+          children: [
+            DropdownButtonFormField<String>(
+              initialValue: _selectedDepartmentId,
+              isExpanded: true,
+              decoration: const InputDecoration(
+                labelText: 'Department',
+              ),
+              items: [
+                const DropdownMenuItem<String>(
+                  value: null,
+                  child: Text('All Departments'),
+                ),
+                ..._departments.map((dept) => DropdownMenuItem(
+                      value: dept.id,
+                      child: Text(dept.name, overflow: TextOverflow.ellipsis),
+                    )),
+              ],
+              onChanged: (value) {
+                final departments = _departments;
+                setState(() {
+                  _selectedDepartmentId = value;
+                  _items = _applyFilter(_allItems, departments);
+                });
+              },
+            ),
+          ],
+        ),
+        if (_isLoadingItems)
+          const Padding(
+            padding: EdgeInsets.only(top: 48),
+            child: Column(
+              children: [
+                CircularProgressIndicator(),
+                SizedBox(height: 16),
+                Text('Loading items...', style: secondary),
+              ],
+            ),
+          )
+        else if (_loadingError != null)
+          PorcelainCard(
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Error loading items',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                    color: AppTheme.primary,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(_loadingError!, style: secondary),
+                const SizedBox(height: 14),
+                OutlinedButton.icon(
+                  onPressed: _loadItems,
+                  icon: const Icon(Icons.refresh),
+                  label: const Text('Retry'),
+                ),
+              ],
+            ),
+          )
+        else if (items.isEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 40),
+            child: Text(
+              _selectedDepartmentId != null
+                  ? 'No items found for selected department.'
+                  : 'No items found.',
+              textAlign: TextAlign.center,
+              style: secondary,
+            ),
+          )
+        else ...[
+          Text(
+            '${items.length} items ready for QR printing.',
+            style: const TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w800,
+              letterSpacing: -0.2,
+              color: AppTheme.primary,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            _selectedDepartmentId != null
+                ? 'Showing ${items.length} of $_totalItemCount items for '
+                    'selected department.'
+                : 'Showing all $_totalItemCount items.',
+            style: secondary,
+          ),
+          if (_statusMessage != null) ...[
+            const SizedBox(height: 8),
+            Text(
+              _statusMessage!,
+              style: secondary.copyWith(
+                fontWeight: FontWeight.w700,
+                color: AppTheme.primary,
+              ),
+            ),
+          ],
+          const SizedBox(height: 16),
+        ],
+      ],
     );
   }
 }

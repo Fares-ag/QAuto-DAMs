@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../models/firestore_models.dart';
 import '../../services/firebase_services.dart';
+import '../../widgets/admin_porcelain.dart';
 import '../../widgets/permission_guard.dart';
 import '../../widgets/skeleton_list.dart';
 
@@ -12,43 +13,62 @@ class VehicleCheckInOutScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final svc = context.read<VehicleService>();
-    return Scaffold(
-      appBar: AppBar(title: const Text('Active Vehicle Check-outs')),
-      body: AdminOnly(
-        showError: true,
-        child: StreamBuilder<List<VehicleCheckInOut>>(
-          stream: svc.watchActiveCheckouts(),
-          builder: (context, snapshot) {
-            if (snapshot.connectionState == ConnectionState.waiting) {
-              return const Padding(
-                padding: EdgeInsets.all(16),
-                child: SkeletonList(itemCount: 8, itemHeight: 64),
-              );
-            }
-            if (snapshot.hasError) {
-              return Center(child: Text('Failed to load: ${snapshot.error}'));
-            }
-            final records = snapshot.data ?? const [];
-            if (records.isEmpty) {
-              return const Center(child: Text('No active check-outs'));
-            }
-            return ListView.builder(
-              padding: const EdgeInsets.all(16),
-              itemCount: records.length,
-              itemBuilder: (context, index) {
-                final r = records[index];
-                return Card(
-                  child: ListTile(
-                    leading: const Icon(Icons.directions_car_outlined),
-                    title: Text('Vehicle: ${r.vehicleId}'),
-                    subtitle: Text('User: ${r.userId} • Time: ${r.timestamp?.toLocal().toString().split(' ').first ?? '-'}'),
-                  ),
-                );
-              },
-            );
-          },
-        ),
-      ),
+    return StreamBuilder<List<VehicleCheckInOut>>(
+      stream: svc.watchActiveCheckouts(),
+      builder: (context, snapshot) {
+        final loading = snapshot.connectionState == ConnectionState.waiting;
+        final records = snapshot.data ?? const <VehicleCheckInOut>[];
+
+        Widget body;
+        if (loading) {
+          body = Padding(
+            padding: adminListPadding(context),
+            child: const SkeletonList(itemCount: 8, itemHeight: 64),
+          );
+        } else if (snapshot.hasError) {
+          body = AdminMessage(
+            icon: Icons.wifi_off_rounded,
+            title: 'Could not load check-outs',
+            message: 'Failed to load: ${snapshot.error}',
+          );
+        } else if (records.isEmpty) {
+          body = const AdminMessage(
+            icon: Icons.directions_car_outlined,
+            title: 'No active check-outs',
+            message: 'Vehicles that are checked out will appear here.',
+          );
+        } else {
+          body = ListView(
+            padding: adminListPadding(context),
+            children: [
+              AdminListCard(
+                children: [
+                  for (final r in records)
+                    AdminRow(
+                      leading:
+                          const AdminIconTile(Icons.directions_car_outlined),
+                      title: 'Vehicle ${r.vehicleId}',
+                      lines: [
+                        'User ${r.userId}',
+                        if (r.timestamp != null)
+                          'Since ${formatShortDate(r.timestamp!.toLocal())}',
+                      ],
+                    ),
+                ],
+              ),
+            ],
+          );
+        }
+
+        return AdminPage(
+          title: 'Check-outs',
+          eyebrow: loading || snapshot.hasError
+              ? 'Active vehicle check-outs'
+              : adminCountLabel(records.length, 'vehicle out', 'vehicles out'),
+          maxWidth: 760,
+          body: AdminOnly(showError: true, child: body),
+        );
+      },
     );
   }
 }

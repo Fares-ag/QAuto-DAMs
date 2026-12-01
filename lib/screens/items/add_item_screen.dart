@@ -4,8 +4,8 @@ import 'package:provider/provider.dart';
 import '../../models/firestore_models.dart';
 import '../../models/item_status.dart';
 import '../../services/firebase_services.dart';
-import '../../theme/app_theme.dart';
 import '../../widgets/image_upload_widget.dart';
+import '../../widgets/porcelain_form.dart';
 
 const Map<String, Map<String, String>> _assetClassMeta = {
   'Office Equipment': {'cocd': '8000', 'sap': '2600', 'apc': '110170'},
@@ -389,36 +389,7 @@ class _AddItemScreenState extends State<AddItemScreen> {
     required String title,
     required List<Widget> children,
   }) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final borderColor =
-        isDark ? AppTheme.darkBorder : AppTheme.lightBorder;
-    final bg = isDark ? AppTheme.darkCard : AppTheme.lightSurface;
-
-    return Container(
-      margin: const EdgeInsets.only(bottom: 16),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: borderColor),
-        boxShadow: isDark ? const <BoxShadow>[] : AppTheme.shadowSm,
-      ),
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            title.toUpperCase(),
-            style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: 0.9,
-                ),
-          ),
-          const SizedBox(height: 14),
-          ...children,
-        ],
-      ),
-    );
+    return PorcelainFormCard(title: title, children: children);
   }
 
   @override
@@ -457,32 +428,19 @@ class _AddItemScreenState extends State<AddItemScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Add New Item'),
-        actions: [
-          if (_isLoading)
-            const Padding(
-              padding: EdgeInsets.all(16),
-              child: SizedBox(
-                width: 20,
-                height: 20,
-                child: CircularProgressIndicator(strokeWidth: 2),
-              ),
-            )
-          else
-            IconButton(
-              icon: const Icon(Icons.save),
-              onPressed: _saveItem,
-            ),
-        ],
-      ),
-      body: Form(
-        key: _formKey,
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
-          children: [
-            _formSection(context, title: 'Identity', children: [
+    return Form(
+      key: _formKey,
+      child: PorcelainPage(
+        title: 'Add item',
+        backEnabled: !_isLoading,
+        bottomBar: PorcelainSubmitBar(
+          label: 'Create item',
+          busyLabel: 'Creating\u2026',
+          busy: _isLoading,
+          onPressed: _saveItem,
+        ),
+        children: [
+          _formSection(context, title: 'Basics', children: [
             TextFormField(
               controller: _assetIdController,
               decoration: InputDecoration(
@@ -530,7 +488,6 @@ class _AddItemScreenState extends State<AddItemScreen> {
               decoration: const InputDecoration(
                 labelText: 'Item Name *',
                 hintText: 'Enter item name',
-                border: OutlineInputBorder(),
               ),
               validator: (value) {
                 if (value == null || value.trim().isEmpty) {
@@ -547,7 +504,6 @@ class _AddItemScreenState extends State<AddItemScreen> {
               decoration: const InputDecoration(
                 labelText: 'Description',
                 hintText: 'Enter description',
-                border: OutlineInputBorder(),
               ),
               maxLines: 3,
             ),
@@ -558,7 +514,6 @@ class _AddItemScreenState extends State<AddItemScreen> {
               decoration: const InputDecoration(
                 labelText: 'Variants',
                 hintText: 'Color, size, options…',
-                border: OutlineInputBorder(),
               ),
             ),
             const SizedBox(height: 16),
@@ -567,7 +522,6 @@ class _AddItemScreenState extends State<AddItemScreen> {
               controller: _supplierController,
               decoration: const InputDecoration(
                 labelText: 'Supplier',
-                border: OutlineInputBorder(),
               ),
             ),
             const SizedBox(height: 16),
@@ -576,7 +530,6 @@ class _AddItemScreenState extends State<AddItemScreen> {
               controller: _companyController,
               decoration: const InputDecoration(
                 labelText: 'Company',
-                border: OutlineInputBorder(),
               ),
             ),
             const SizedBox(height: 16),
@@ -585,18 +538,15 @@ class _AddItemScreenState extends State<AddItemScreen> {
               controller: _assignedToController,
               decoration: const InputDecoration(
                 labelText: 'Assigned To',
-                border: OutlineInputBorder(),
               ),
             ),
-            const SizedBox(height: 16),
-            ]),
-            _formSection(context, title: 'Classification & placement', children: [
+          ]),
+          _formSection(context, title: 'Where it lives', children: [
             // Category
             DropdownButtonFormField<String>(
               initialValue: _selectedCategoryId,
               decoration: const InputDecoration(
                 labelText: 'Category *',
-                border: OutlineInputBorder(),
               ),
               items: _categories
                   .where((c) => c.isActive)
@@ -620,7 +570,6 @@ class _AddItemScreenState extends State<AddItemScreen> {
               initialValue: _selectedDepartmentId,
               decoration: const InputDecoration(
                 labelText: 'Department *',
-                border: OutlineInputBorder(),
               ),
               items: _departments
                   .where((d) => d.isActive)
@@ -645,7 +594,6 @@ class _AddItemScreenState extends State<AddItemScreen> {
               initialValue: _selectedLocationId,
               decoration: const InputDecoration(
                 labelText: 'Location',
-                border: OutlineInputBorder(),
               ),
               items: [
                 const DropdownMenuItem(value: null, child: Text('None')),
@@ -664,7 +612,6 @@ class _AddItemScreenState extends State<AddItemScreen> {
               decoration: const InputDecoration(
                 labelText: 'Quantity',
                 hintText: '1',
-                border: OutlineInputBorder(),
               ),
               keyboardType: TextInputType.number,
             ),
@@ -675,7 +622,6 @@ class _AddItemScreenState extends State<AddItemScreen> {
               initialValue: _selectedStatus,
               decoration: const InputDecoration(
                 labelText: 'Status *',
-                border: OutlineInputBorder(),
               ),
               items: [
                 for (final status in ItemStatus.creatable)
@@ -686,14 +632,13 @@ class _AddItemScreenState extends State<AddItemScreen> {
               ],
               onChanged: (value) => setState(() => _selectedStatus = value),
             ),
-            const SizedBox(height: 16),
-
+          ]),
+          _formSection(context, title: 'Purchase', children: [
             TextFormField(
               controller: _purchasePriceController,
               decoration: const InputDecoration(
                 labelText: 'Purchase Price',
                 prefixText: '\$ ',
-                border: OutlineInputBorder(),
               ),
               keyboardType:
                   const TextInputType.numberWithOptions(decimal: true),
@@ -703,38 +648,26 @@ class _AddItemScreenState extends State<AddItemScreen> {
             const SizedBox(height: 16),
 
             // Purchase Date
-            ListTile(
-              title: const Text('Purchase Date'),
-              subtitle: Text(_purchaseDate == null
-                  ? 'Not set'
-                  : '${_purchaseDate!.day}/${_purchaseDate!.month}/${_purchaseDate!.year}'),
-              trailing: IconButton(
-                icon: const Icon(Icons.calendar_today),
-                onPressed: () => _selectDate(context, 0),
-              ),
+            PorcelainDateField(
+              label: 'Purchase Date',
+              value: _purchaseDate,
+              onTap: () => _selectDate(context, 0),
             ),
             const SizedBox(height: 8),
 
             // Warranty Expiry
-            ListTile(
-              title: const Text('Warranty Expiry'),
-              subtitle: Text(_warrantyExpiry == null
-                  ? 'Not set'
-                  : '${_warrantyExpiry!.day}/${_warrantyExpiry!.month}/${_warrantyExpiry!.year}'),
-              trailing: IconButton(
-                icon: const Icon(Icons.calendar_today),
-                onPressed: () => _selectDate(context, 1),
-              ),
+            PorcelainDateField(
+              label: 'Warranty Expiry',
+              value: _warrantyExpiry,
+              onTap: () => _selectDate(context, 1),
             ),
-            const SizedBox(height: 16),
-            ]),
-            _formSection(context, title: 'Specs & ownership', children: [
+          ]),
+          _formSection(context, title: 'Details', children: [
             // Sub Department
             TextFormField(
               controller: _subDepartmentController,
               decoration: const InputDecoration(
                 labelText: 'Sub Department',
-                border: OutlineInputBorder(),
               ),
             ),
             const SizedBox(height: 16),
@@ -745,7 +678,6 @@ class _AddItemScreenState extends State<AddItemScreen> {
               decoration: const InputDecoration(
                 labelText: 'Item Type',
                 hintText: 'e.g., other, vehicle, equipment',
-                border: OutlineInputBorder(),
               ),
             ),
             const SizedBox(height: 16),
@@ -755,7 +687,6 @@ class _AddItemScreenState extends State<AddItemScreen> {
               controller: _assetTypeController,
               decoration: const InputDecoration(
                 labelText: 'Asset Type',
-                border: OutlineInputBorder(),
               ),
             ),
             const SizedBox(height: 16),
@@ -768,7 +699,6 @@ class _AddItemScreenState extends State<AddItemScreen> {
                     controller: _modelCodeController,
                     decoration: const InputDecoration(
                       labelText: 'Model Code',
-                      border: OutlineInputBorder(),
                     ),
                   ),
                 ),
@@ -778,7 +708,6 @@ class _AddItemScreenState extends State<AddItemScreen> {
                     controller: _modelYearController,
                     decoration: const InputDecoration(
                       labelText: 'Model Year',
-                      border: OutlineInputBorder(),
                     ),
                   ),
                 ),
@@ -790,7 +719,6 @@ class _AddItemScreenState extends State<AddItemScreen> {
               controller: _modelDescController,
               decoration: const InputDecoration(
                 labelText: 'Model Description',
-                border: OutlineInputBorder(),
               ),
             ),
             const SizedBox(height: 16),
@@ -800,7 +728,6 @@ class _AddItemScreenState extends State<AddItemScreen> {
               controller: _serialNumberController,
               decoration: const InputDecoration(
                 labelText: 'Serial Number',
-                border: OutlineInputBorder(),
               ),
             ),
             const SizedBox(height: 16),
@@ -810,7 +737,6 @@ class _AddItemScreenState extends State<AddItemScreen> {
               controller: _ownerController,
               decoration: const InputDecoration(
                 labelText: 'Owner',
-                border: OutlineInputBorder(),
               ),
             ),
             const SizedBox(height: 16),
@@ -820,12 +746,10 @@ class _AddItemScreenState extends State<AddItemScreen> {
               controller: _plantController,
               decoration: const InputDecoration(
                 labelText: 'Plant',
-                border: OutlineInputBorder(),
               ),
             ),
-            const SizedBox(height: 16),
-            ]),
-            _formSection(context, title: 'Vehicle', children: [
+          ]),
+          _formSection(context, title: 'Vehicle', children: [
             Row(
               children: [
                 Expanded(
@@ -833,7 +757,6 @@ class _AddItemScreenState extends State<AddItemScreen> {
                     controller: _licensePlateController,
                     decoration: const InputDecoration(
                       labelText: 'License Plate',
-                      border: OutlineInputBorder(),
                     ),
                   ),
                 ),
@@ -843,14 +766,12 @@ class _AddItemScreenState extends State<AddItemScreen> {
                     controller: _vehicleIdController,
                     decoration: const InputDecoration(
                       labelText: 'Vehicle ID',
-                      border: OutlineInputBorder(),
                     ),
                   ),
                 ),
               ],
             ),
             const SizedBox(height: 16),
-
             Row(
               children: [
                 Expanded(
@@ -858,54 +779,37 @@ class _AddItemScreenState extends State<AddItemScreen> {
                     controller: _mileageController,
                     decoration: const InputDecoration(
                       labelText: 'Mileage (km)',
-                      border: OutlineInputBorder(),
                     ),
                     keyboardType: TextInputType.number,
                   ),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
-                  child: ListTile(
-                    title: const Text('Registration Date'),
-                    subtitle: Text(_registrationDate == null
-                        ? 'Not set'
-                        : '${_registrationDate!.day}/${_registrationDate!.month}/${_registrationDate!.year}'),
-                    trailing: IconButton(
-                      icon: const Icon(Icons.calendar_today, size: 20),
-                      onPressed: () => _selectDate(context, 2),
-                    ),
+                  child: PorcelainDateField(
+                    label: 'Registration Date',
+                    value: _registrationDate,
+                    onTap: () => _selectDate(context, 2),
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 16),
-            ]),
-            _formSection(context, title: 'Maintenance', children: [
+          ]),
+          _formSection(context, title: 'Maintenance', children: [
             Row(
               children: [
                 Expanded(
-                  child: ListTile(
-                    title: const Text('Last Maintenance'),
-                    subtitle: Text(_lastMaintenanceDate == null
-                        ? 'Not set'
-                        : '${_lastMaintenanceDate!.day}/${_lastMaintenanceDate!.month}/${_lastMaintenanceDate!.year}'),
-                    trailing: IconButton(
-                      icon: const Icon(Icons.calendar_today, size: 20),
-                      onPressed: () => _selectDate(context, 3),
-                    ),
+                  child: PorcelainDateField(
+                    label: 'Last Maintenance',
+                    value: _lastMaintenanceDate,
+                    onTap: () => _selectDate(context, 3),
                   ),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
-                  child: ListTile(
-                    title: const Text('Next Maintenance'),
-                    subtitle: Text(_nextMaintenanceDate == null
-                        ? 'Not set'
-                        : '${_nextMaintenanceDate!.day}/${_nextMaintenanceDate!.month}/${_nextMaintenanceDate!.year}'),
-                    trailing: IconButton(
-                      icon: const Icon(Icons.calendar_today, size: 20),
-                      onPressed: () => _selectDate(context, 4),
-                    ),
+                  child: PorcelainDateField(
+                    label: 'Next Maintenance',
+                    value: _nextMaintenanceDate,
+                    onTap: () => _selectDate(context, 4),
                   ),
                 ),
               ],
@@ -916,7 +820,6 @@ class _AddItemScreenState extends State<AddItemScreen> {
               controller: _maintenanceScheduleController,
               decoration: const InputDecoration(
                 labelText: 'Maintenance Schedule',
-                border: OutlineInputBorder(),
               ),
             ),
             const SizedBox(height: 16),
@@ -926,46 +829,40 @@ class _AddItemScreenState extends State<AddItemScreen> {
               controller: _warrantyController,
               decoration: const InputDecoration(
                 labelText: 'Warranty',
-                border: OutlineInputBorder(),
               ),
             ),
-            const SizedBox(height: 16),
-            ]),
-            _formSection(context, title: 'Status & accounting', children: [
-            CheckboxListTile(
-              title: const Text('Available'),
+          ]),
+          _formSection(context, title: 'Finance', children: [
+            PorcelainSwitchRow(
+              label: 'Available',
               value: _isAvailable,
-              onChanged: (value) => setState(() => _isAvailable = value ?? true),
+              onChanged: (value) => setState(() => _isAvailable = value),
             ),
-            CheckboxListTile(
-              title: const Text('Tagged'),
+            PorcelainSwitchRow(
+              label: 'Tagged',
               value: _isTagged,
-              onChanged: (value) => setState(() => _isTagged = value ?? false),
+              onChanged: (value) => setState(() => _isTagged = value),
             ),
-            CheckboxListTile(
-              title: const Text('Written Off'),
+            PorcelainSwitchRow(
+              label: 'Written Off',
               value: _isWrittenOff,
-              onChanged: (value) => setState(() => _isWrittenOff = value ?? false),
+              onChanged: (value) => setState(() => _isWrittenOff = value),
             ),
             const SizedBox(height: 16),
-
             TextFormField(
               controller: _shelfLifeController,
               decoration: const InputDecoration(
                 labelText: 'Shelf Life (Years)',
-                border: OutlineInputBorder(),
               ),
               keyboardType: TextInputType.number,
               onChanged: (value) =>
                   setState(() => _shelfLife = int.tryParse(value)),
             ),
             const SizedBox(height: 24),
-
             DropdownButtonFormField<String>(
               initialValue: _selectedAssetClass,
               decoration: const InputDecoration(
                 labelText: 'Asset Class',
-                border: OutlineInputBorder(),
               ),
               items: _assetClassMeta.keys
                   .map((label) =>
@@ -990,7 +887,6 @@ class _AddItemScreenState extends State<AddItemScreen> {
                     readOnly: true,
                     decoration: const InputDecoration(
                       labelText: 'CoCD',
-                      border: OutlineInputBorder(),
                     ),
                   ),
                 ),
@@ -1001,7 +897,6 @@ class _AddItemScreenState extends State<AddItemScreen> {
                     readOnly: true,
                     decoration: const InputDecoration(
                       labelText: 'SAP Class',
-                      border: OutlineInputBorder(),
                     ),
                   ),
                 ),
@@ -1013,12 +908,10 @@ class _AddItemScreenState extends State<AddItemScreen> {
               readOnly: true,
               decoration: const InputDecoration(
                 labelText: 'APC Account',
-                border: OutlineInputBorder(),
               ),
             ),
-            const SizedBox(height: 24),
-            ]),
-            _formSection(context, title: 'Photo', children: [
+          ]),
+          _formSection(context, title: 'Photo', children: [
             ImageUploadWidget(
               itemId: 'temp',
               currentImageUrl: _uploadedImageUrl,
@@ -1026,18 +919,8 @@ class _AddItemScreenState extends State<AddItemScreen> {
                 setState(() => _uploadedImageUrl = url);
               },
             ),
-            const SizedBox(height: 16),
-            ]),
-            // Save Button
-            FilledButton(
-              onPressed: _isLoading ? null : _saveItem,
-              style: FilledButton.styleFrom(
-                padding: const EdgeInsets.symmetric(vertical: 16),
-              ),
-              child: const Text('Create Item'),
-            ),
-          ],
-        ),
+          ]),
+        ],
       ),
     );
   }

@@ -3,6 +3,10 @@ import 'package:provider/provider.dart';
 
 import '../../models/firestore_models.dart';
 import '../../services/firebase_services.dart';
+import '../../theme/app_theme.dart';
+import '../../widgets/porcelain.dart';
+import '../../widgets/porcelain_form.dart';
+import '../../widgets/porcelain_item_row.dart';
 
 class BulkAssignScreen extends StatefulWidget {
   const BulkAssignScreen({super.key});
@@ -56,9 +60,11 @@ class _BulkAssignScreenState extends State<BulkAssignScreen> {
       final staffService = context.read<StaffService>();
 
       final items = await catalog.listItems(limit: 1000);
-      final departments = await deptService.listDepartments(includeInactive: false);
+      final departments =
+          await deptService.listDepartments(includeInactive: false);
       final staff = await staffService.listStaff(activeOnly: true);
 
+      if (!mounted) return;
       setState(() {
         _items = items;
         _departments = departments;
@@ -87,7 +93,8 @@ class _BulkAssignScreenState extends State<BulkAssignScreen> {
 
     if (_selectedDepartmentId == null && _selectedStaffId == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please select a department or staff member')),
+        const SnackBar(
+            content: Text('Please select a department or staff member')),
       );
       return;
     }
@@ -155,132 +162,195 @@ class _BulkAssignScreenState extends State<BulkAssignScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final items = _filteredItems;
+    final count = _selectedItemIds.length;
+
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Bulk Assign Items'),
-        actions: [
-          if (_isAssigning)
-            const Padding(
-              padding: EdgeInsets.all(16),
-              child: SizedBox(
-                width: 20,
-                height: 20,
-                child: CircularProgressIndicator(strokeWidth: 2),
-              ),
-            )
-          else
-            IconButton(
-              icon: const Icon(Icons.check),
-              onPressed: _assignItems,
-              tooltip: 'Assign Selected',
-            ),
-        ],
-      ),
-      body: _isLoading
-          ? const Center(child: CircularProgressIndicator())
-          : Column(
-              children: [
-                // Assignment options
-                Card(
-                  margin: const EdgeInsets.all(16),
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Assign to:',
-                          style: Theme.of(context).textTheme.titleMedium,
-                        ),
-                        const SizedBox(height: 16),
-                        DropdownButtonFormField<String>(
-                          initialValue: _selectedDepartmentId,
-                          decoration: const InputDecoration(
-                            labelText: 'Department',
-                            border: OutlineInputBorder(),
-                          ),
-                          items: [
-                            const DropdownMenuItem(value: null, child: Text('None')),
-                            ..._departments.map((dept) => DropdownMenuItem(
-                                  value: dept.id,
-                                  child: Text(dept.name),
-                                )),
-                          ],
-                          onChanged: (value) =>
-                              setState(() => _selectedDepartmentId = value),
-                        ),
-                        const SizedBox(height: 16),
-                        DropdownButtonFormField<String>(
-                          initialValue: _selectedStaffId,
-                          decoration: const InputDecoration(
-                            labelText: 'Staff Member',
-                            border: OutlineInputBorder(),
-                          ),
-                          items: [
-                            const DropdownMenuItem(value: null, child: Text('None')),
-                            ..._staff.map((member) => DropdownMenuItem(
-                                  value: member.id,
-                                  child: Text(member.displayName),
-                                )),
-                          ],
-                          onChanged: (value) =>
-                              setState(() => _selectedStaffId = value),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                // Search bar
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: TextField(
-                    controller: _searchController,
-                    decoration: InputDecoration(
-                      labelText: 'Search items',
-                      hintText: 'Search by name or asset ID',
-                      prefixIcon: const Icon(Icons.search),
-                      border: const OutlineInputBorder(),
-                      suffixIcon: _searchQuery.isEmpty
-                          ? null
-                          : IconButton(
-                              icon: const Icon(Icons.clear),
-                              onPressed: _searchController.clear,
+      body: SafeArea(
+        bottom: false,
+        child: PorcelainFormWidth(
+          child: Column(
+            children: [
+              PorcelainTopBar(enabled: !_isAssigning),
+              Expanded(
+                child: _isLoading
+                    ? const Center(child: CircularProgressIndicator())
+                    : ListView.builder(
+                        padding: const EdgeInsets.fromLTRB(22, 18, 22, 24),
+                        // Row 0 is the header (title, options, search).
+                        itemCount: items.length + 1,
+                        itemBuilder: (context, index) {
+                          if (index == 0) return _buildHeader(context, count);
+                          final item = items[index - 1];
+                          return Padding(
+                            padding: const EdgeInsets.only(bottom: 10),
+                            child: _SelectableItemRow(
+                              item: item,
+                              selected: _selectedItemIds.contains(item.id),
+                              onTap: () => _toggleItem(item.id),
                             ),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                // Selection info
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: Text(
-                    '${_selectedItemIds.length} item(s) selected',
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                // Items list
-                Expanded(
-                  child: ListView.builder(
-                    itemCount: _filteredItems.length,
-                    itemBuilder: (context, index) {
-                      final item = _filteredItems[index];
-                      final isSelected = _selectedItemIds.contains(item.id);
-                      return CheckboxListTile(
-                        value: isSelected,
-                        onChanged: (_) => _toggleItem(item.id),
-                        title: Text(item.name),
-                        subtitle: Text('${item.assetId} • ${item.departmentId}'),
-                        secondary: CircleAvatar(
-                          child: Text(item.name[0].toUpperCase()),
-                        ),
-                      );
-                    },
-                  ),
-                ),
-              ],
+                          );
+                        },
+                      ),
+              ),
+            ],
+          ),
+        ),
+      ),
+      bottomNavigationBar: _isLoading
+          ? null
+          : PorcelainFormWidth(
+              child: PorcelainSubmitBar(
+                label: count == 0
+                    ? 'Assign items'
+                    : 'Assign $count ${count == 1 ? 'item' : 'items'}',
+                busyLabel: 'Assigning\u2026',
+                busy: _isAssigning,
+                onPressed: _assignItems,
+              ),
             ),
+    );
+  }
+
+  Widget _buildHeader(BuildContext context, int count) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const PorcelainPageTitle(title: 'Bulk assign'),
+        const SizedBox(height: 22),
+        PorcelainFormCard(
+          title: 'Assign to',
+          children: [
+            DropdownButtonFormField<String>(
+              initialValue: _selectedDepartmentId,
+              isExpanded: true,
+              decoration: const InputDecoration(
+                labelText: 'Department',
+              ),
+              items: [
+                const DropdownMenuItem(value: null, child: Text('None')),
+                ..._departments.map((dept) => DropdownMenuItem(
+                      value: dept.id,
+                      child: Text(dept.name, overflow: TextOverflow.ellipsis),
+                    )),
+              ],
+              onChanged: (value) =>
+                  setState(() => _selectedDepartmentId = value),
+            ),
+            const SizedBox(height: 16),
+            DropdownButtonFormField<String>(
+              initialValue: _selectedStaffId,
+              isExpanded: true,
+              decoration: const InputDecoration(
+                labelText: 'Staff Member',
+              ),
+              items: [
+                const DropdownMenuItem(value: null, child: Text('None')),
+                ..._staff.map((member) => DropdownMenuItem(
+                      value: member.id,
+                      child: Text(member.displayName,
+                          overflow: TextOverflow.ellipsis),
+                    )),
+              ],
+              onChanged: (value) => setState(() => _selectedStaffId = value),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        PorcelainSearchField(
+          controller: _searchController,
+          hintText: 'Search by name or asset ID',
+        ),
+        const SizedBox(height: 18),
+        Text(
+          '$count item(s) selected',
+          style: const TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.w700,
+            color: AppTheme.lightTextSecondary,
+          ),
+        ),
+        const SizedBox(height: 12),
+        if (_filteredItems.isEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 24),
+            child: Text(
+              _items.isEmpty
+                  ? 'There are no items to assign.'
+                  : 'No items match "${_searchQuery.trim()}".',
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w500,
+                color: AppTheme.lightTextSecondary,
+              ),
+            ),
+          ),
+      ],
     );
   }
 }
 
+/// One item that can be ticked: a white card with a round check mark.
+class _SelectableItemRow extends StatelessWidget {
+  const _SelectableItemRow({
+    required this.item,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final InventoryItem item;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final details = [
+      item.assetId,
+      if (item.departmentId.trim().isNotEmpty) item.departmentId,
+    ].join(' \u2022 ');
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: PorcelainCard(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        onTap: onTap,
+        child: Row(
+          children: [
+            PorcelainCheckMark(selected: selected),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    item.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -0.2,
+                      color: AppTheme.primary,
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    details,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: AppTheme.lightTextSecondary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

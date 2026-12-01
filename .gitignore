@@ -57,6 +57,12 @@ analyze_*.txt
 .env
 .env.*
 *.local
+secrets/
+*firebase-adminsdk*.json
+*-service-account*.json
+*-sa.json
+.tmp-xdg-config/
+.tmp-firebase-cli/
 .firebase/
 firebase-debug.log
 firebase-debug.*.log

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -5,16 +7,29 @@ import '../../models/firestore_models.dart';
 import '../../navigation/app_router.dart';
 import '../../services/firebase_services.dart';
 import '../../services/cache_service.dart';
-import '../../utils/date_formatter.dart';
+import '../../services/item_list_sync.dart';
+import '../../theme/app_theme.dart';
 import '../../utils/network_utils.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/error_retry_widget.dart';
 import '../../widgets/network_error_widget.dart';
+import '../../widgets/porcelain.dart';
+import '../../widgets/porcelain_item_row.dart';
+import '../../widgets/skeleton_list.dart';
 
 class AllItemsScreen extends StatefulWidget {
-  const AllItemsScreen({super.key, this.items});
+  const AllItemsScreen({
+    super.key,
+    this.items,
+    this.itemsAreComplete = false,
+  });
 
+  /// Items to show straight away. When null the screen loads everything.
   final List<InventoryItem>? items;
+
+  /// True when [items] is the whole collection rather than a filtered subset.
+  /// Filters and search then run locally with no further network reads.
+  final bool itemsAreComplete;
 
   @override
   State<AllItemsScreen> createState() => _AllItemsScreenState();
@@ -22,11 +37,22 @@ class AllItemsScreen extends StatefulWidget {
 
 class _AllItemsScreenState extends State<AllItemsScreen> {
   final _searchController = TextEditingController();
+  Timer? _searchDebounce;
+  String _lastSearchQuery = '';
   static const String _filtersCacheKey = 'all_items_filters_v1';
   String? _selectedDepartmentId;
   String? _selectedCategoryId;
   String _sortBy = 'name';
   bool _sortAscending = true;
+
+  /// Everything the filters are applied to.
+  List<InventoryItem> _sourceItems = const [];
+
+  /// False while [_sourceItems] is only the subset handed in by the caller;
+  /// the first filter change then loads the whole collection.
+  bool _sourceComplete = false;
+
+  /// [_sourceItems] after the current filters and sort.
   List<InventoryItem> _filteredItems = [];
   List<Department> _departments = [];
   List<Category> _categories = [];
@@ -38,29 +64,40 @@ class _AllItemsScreenState extends State<AllItemsScreen> {
   Object? _error;
   final _cache = CacheService.instance;
 
+  // Bumped whenever a load starts; a load that is no longer the latest drops
+  // its result instead of overwriting newer data.
+  int _loadGeneration = 0;
+
+  // Live updates for items created or changed while the screen is open.
+  ItemChangeFeed? _feed;
+
   @override
   void initState() {
     super.initState();
     _restoreFilters();
-    // Load from cache instantly if available
-    _loadFromCache();
-    _loadFilters();
-    if (widget.items == null) {
-      _loadItems();
+    _lastSearchQuery = _searchController.text.trim();
+
+    final handedIn = widget.items;
+    if (handedIn != null) {
+      // Copy: sorting must not reorder the caller's list.
+      _sourceItems = List<InventoryItem>.of(handedIn);
+      _sourceComplete = widget.itemsAreComplete;
     } else {
-      _filteredItems = widget.items!;
+      // Show the shared in-memory copy instantly, then bring it up to date.
+      final cached =
+          _cache.get<List<InventoryItem>>(CacheKeys.items(null, null));
+      if (cached != null && cached.isNotEmpty) {
+        _sourceItems = List<InventoryItem>.of(cached);
+        _sourceComplete = true;
+      }
     }
-  }
-  
-  void _loadFromCache() {
-    // Try to load from cache first for instant display
-    final cached = _cache.get<List<InventoryItem>>(CacheKeys.items(null, null));
-    if (cached != null && cached.isNotEmpty) {
-      setState(() {
-        _filteredItems = cached;
-        _isLoading = false;
-      });
-      _sortItems();
+    _filteredItems = _computeFiltered();
+
+    _searchController.addListener(_onSearchChanged);
+    _loadFilters();
+    _startLiveSync();
+    if (handedIn == null) {
+      _loadItems();
     }
   }
 
@@ -68,22 +105,31 @@ class _AllItemsScreenState extends State<AllItemsScreen> {
     final deptService = context.read<DepartmentService>();
     final catalog = context.read<CatalogService>();
 
-    final departments =
-        await deptService.listDepartments(includeInactive: false);
-    final categories = await catalog.listCategories();
+    try {
+      final departments =
+          await deptService.listDepartments(includeInactive: false);
+      final categories = await catalog.listCategories();
+      if (!mounted) return;
 
-    setState(() {
-      _departments = departments;
-      _categories = categories;
-      _deptMap = {for (final d in departments) d.id: d};
-      _deptNameMapLower = {
-        for (final d in departments) d.name.trim().toLowerCase(): d
-      };
-      _catMap = {for (final c in categories) c.id: c};
-      _catNameMapLower = {
-        for (final c in categories) c.name.trim().toLowerCase(): c
-      };
-    });
+      setState(() {
+        _departments = departments;
+        _categories = categories;
+        _deptMap = {for (final d in departments) d.id: d};
+        _deptNameMapLower = {
+          for (final d in departments) d.name.trim().toLowerCase(): d
+        };
+        _catMap = {for (final c in categories) c.id: c};
+        _catNameMapLower = {
+          for (final c in categories) c.name.trim().toLowerCase(): c
+        };
+        // A restored department/category filter can only be applied once the
+        // lookups exist.
+        _filteredItems = _computeFiltered();
+      });
+    } catch (e) {
+      // The list still works without the filter dropdowns.
+      debugPrint('Could not load departments/categories: $e');
+    }
   }
 
   bool _matchesDepartment(InventoryItem item, Department dept) {
@@ -98,6 +144,14 @@ class _AllItemsScreenState extends State<AllItemsScreen> {
     if (itemCat.isEmpty) return false;
     if (itemCat == cat.id) return true;
     return itemCat.toLowerCase() == cat.name.trim().toLowerCase();
+  }
+
+  /// Second-line label for a row: the department, or the category when the
+  /// item has no department.
+  String _placeLabelFor(InventoryItem item) {
+    if (item.departmentId.trim().isNotEmpty) return _departmentLabelFor(item);
+    if (item.categoryId.trim().isNotEmpty) return _categoryLabelFor(item);
+    return '';
   }
 
   String _departmentLabelFor(InventoryItem item) {
@@ -120,126 +174,218 @@ class _AllItemsScreenState extends State<AllItemsScreen> {
     return catId;
   }
 
+  // ── Local filter + sort ──────────────────────────────────────────────────
+
+  int _compareItems(InventoryItem a, InventoryItem b) {
+    int comparison = 0;
+    switch (_sortBy) {
+      case 'name':
+        comparison = a.name.compareTo(b.name);
+        break;
+      case 'assetId':
+        comparison = a.assetId.compareTo(b.assetId);
+        break;
+      case 'status':
+        comparison = (a.status ?? '').compareTo(b.status ?? '');
+        break;
+      case 'purchaseDate':
+        final aDate = a.purchaseDate ?? DateTime(1970);
+        final bDate = b.purchaseDate ?? DateTime(1970);
+        comparison = aDate.compareTo(bDate);
+        break;
+    }
+    return _sortAscending ? comparison : -comparison;
+  }
+
+  /// [_sourceItems] narrowed by department, category and search, then sorted.
+  /// Pure and local: no network.
+  List<InventoryItem> _computeFiltered() {
+    final dept = (_selectedDepartmentId != null &&
+            _selectedDepartmentId!.isNotEmpty)
+        ? _deptMap[_selectedDepartmentId]
+        : null;
+    final cat =
+        (_selectedCategoryId != null && _selectedCategoryId!.isNotEmpty)
+            ? _catMap[_selectedCategoryId]
+            : null;
+    final query = _searchController.text.trim().toLowerCase();
+
+    final result = <InventoryItem>[];
+    for (final item in _sourceItems) {
+      if (dept != null && !_matchesDepartment(item, dept)) continue;
+      if (cat != null && !_matchesCategory(item, cat)) continue;
+      if (query.isNotEmpty &&
+          !item.name.toLowerCase().contains(query) &&
+          !item.assetId.toLowerCase().contains(query) &&
+          !(item.description?.toLowerCase().contains(query) ?? false)) {
+        continue;
+      }
+      result.add(item);
+    }
+    result.sort(_compareItems);
+    return result;
+  }
+
+  void _applyLocalFilters() {
+    if (!mounted) return;
+    setState(() => _filteredItems = _computeFiltered());
+  }
+
+  /// A filter or the search text changed. Filtering is local once the whole
+  /// collection is in memory; a handed-in subset has to be widened first.
+  void _applyFilters() {
+    _persistFilters();
+    if (_sourceComplete) {
+      _applyLocalFilters();
+    } else {
+      _loadItems();
+    }
+  }
+
+  void _onSearchChanged() {
+    final query = _searchController.text.trim();
+    if (query == _lastSearchQuery) return; // cursor move, not an edit
+    final emptinessChanged = query.isEmpty != _lastSearchQuery.isEmpty;
+    _lastSearchQuery = query;
+    if (emptinessChanged && mounted) setState(() {}); // clear button
+    _searchDebounce?.cancel();
+    _searchDebounce = Timer(const Duration(milliseconds: 300), () {
+      if (!mounted) return;
+      _applyFilters();
+    });
+  }
+
+  void _sortItems() {
+    _applyLocalFilters();
+    _persistFilters();
+  }
+
+  // ── Network load ─────────────────────────────────────────────────────────
+
+  /// Reads the whole collection and swaps it in. The current list stays on
+  /// screen meanwhile.
   Future<void> _loadItems() async {
+    final generation = ++_loadGeneration;
+    bool isCurrent() => mounted && generation == _loadGeneration;
+
     setState(() {
       _isLoading = true;
       _error = null;
     });
 
     // Read the service before the first await (no BuildContext across gaps).
+    // The ScaffoldMessenger is looked up only when a failure is shown: the
+    // first load runs inside initState, where inherited lookups are not
+    // allowed.
     final catalog = context.read<CatalogService>();
     try {
-      // Check network connection first
+      // Offline, queries answer from a possibly partial local cache; never
+      // let that replace the list.
       final hasConnection = await NetworkUtils.hasInternetConnection();
+      if (!isCurrent()) return;
       if (!hasConnection) {
         throw Exception('No internet connection');
       }
 
-      
       // Load ALL items from database (no limit)
       final allItems = await catalog.listAllItems();
-      
-      // Apply filters client-side
-      var items = allItems;
-      
-      if (_selectedDepartmentId != null && _selectedDepartmentId!.isNotEmpty) {
-        final dept = _deptMap[_selectedDepartmentId];
-        if (dept != null) {
-          items = items.where((item) => _matchesDepartment(item, dept)).toList();
-        }
-      }
-      
-      if (_selectedCategoryId != null && _selectedCategoryId!.isNotEmpty) {
-        final cat = _catMap[_selectedCategoryId];
-        if (cat != null) {
-          items = items.where((item) => _matchesCategory(item, cat)).toList();
-        }
-      }
-      
-      if (_searchController.text.trim().isNotEmpty) {
-        final query = _searchController.text.trim().toLowerCase();
-        items = items.where((item) =>
-          item.name.toLowerCase().contains(query) ||
-          item.assetId.toLowerCase().contains(query) ||
-          (item.description?.toLowerCase().contains(query) ?? false)
-        ).toList();
-      }
+      if (!isCurrent()) return;
 
-      if (!context.mounted) return;
+      // The fresh copy wins, except for live changes that arrived while it
+      // was being read and are newer than what the read returned.
+      final merged = _sourceComplete
+          ? ItemListSync.merge(
+              allItems,
+              _sourceItems,
+              appendNew: false,
+              incomingMustBeNewer: true,
+            )
+          : ItemListSync.merge(allItems, const <InventoryItem>[]);
 
       setState(() {
-        _filteredItems = items;
+        _sourceItems = merged;
+        _sourceComplete = true;
         _isLoading = false;
         _error = null;
+        _filteredItems = _computeFiltered();
       });
-      _sortItems(); // Apply sorting after loading
       _persistFilters();
+      // Listen from the newest stamp just read.
+      _startLiveSync();
     } catch (e) {
-      if (!mounted) return;
+      if (!isCurrent()) return;
 
       setState(() {
         _isLoading = false;
         _error = e;
       });
 
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(NetworkUtils.getErrorMessage(e)),
-            action: SnackBarAction(
-              label: 'Retry',
-              onPressed: _loadItems,
-            ),
+      if (!mounted) return;
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+        SnackBar(
+          content: Text(NetworkUtils.getErrorMessage(e)),
+          action: SnackBarAction(
+            label: 'Retry',
+            onPressed: _loadItems,
           ),
-        );
-      }
+        ),
+      );
     }
   }
 
-  void _applyFilters() {
-    _loadItems();
-    _persistFilters();
+  // ── Live updates ─────────────────────────────────────────────────────────
+
+  void _startLiveSync() {
+    if (!mounted) return;
+    try {
+      final feed = _feed ??= ItemChangeFeed();
+      feed.start(
+        since: ItemListSync.listenFrom(_sourceItems, now: DateTime.now()),
+        onChanges: _onLiveChanges,
+        onError: (error) => debugPrint(
+            'Live item updates stopped ($error); refresh still works.'),
+      );
+    } catch (e) {
+      debugPrint('Live item updates unavailable: $e');
+    }
   }
 
-  void _sortItems() {
+  void _onLiveChanges(ItemChangeBatch batch) {
+    if (!mounted || batch.isEmpty) return;
+    final merged = ItemListSync.applyBatch(
+      _sourceItems,
+      batch,
+      // A handed-in subset only gets its own rows refreshed; new items would
+      // not necessarily match the filters it was built with.
+      appendNew: _sourceComplete,
+    );
     setState(() {
-      _filteredItems.sort((a, b) {
-        int comparison = 0;
-        switch (_sortBy) {
-          case 'name':
-            comparison = a.name.compareTo(b.name);
-            break;
-          case 'assetId':
-            comparison = a.assetId.compareTo(b.assetId);
-            break;
-          case 'status':
-            comparison = (a.status ?? '').compareTo(b.status ?? '');
-            break;
-          case 'purchaseDate':
-            final aDate = a.purchaseDate ?? DateTime(1970);
-            final bDate = b.purchaseDate ?? DateTime(1970);
-            comparison = aDate.compareTo(bDate);
-            break;
-        }
-        return _sortAscending ? comparison : -comparison;
-      });
+      _sourceItems = merged;
+      _filteredItems = _computeFiltered();
     });
-    _persistFilters();
+  }
+
+  /// A delete made on the detail page is not reported by the change listener
+  /// unless the item was recently edited, so check once when the page closes.
+  Future<void> _onItemDetailClosed(String itemId) async {
+    final feed = _feed;
+    if (feed == null) return;
+    final batch = await feed.refetch(itemId, preferCache: true);
+    if (batch == null || !mounted) return;
+    _onLiveChanges(batch);
   }
 
   void _restoreFilters() {
     final cached = _cache.get<Map<String, dynamic>>(_filtersCacheKey);
     if (cached == null) return;
-    setState(() {
-      _selectedDepartmentId = cached['deptId'] as String?;
-      _selectedCategoryId = cached['categoryId'] as String?;
-      _sortBy = (cached['sortBy'] as String?) ?? _sortBy;
-      _sortAscending = (cached['sortAscending'] as bool?) ?? _sortAscending;
-      final search = cached['search'] as String?;
-      if (search != null && search.isNotEmpty) {
-        _searchController.text = search;
-      }
-    });
+    _selectedDepartmentId = cached['deptId'] as String?;
+    _selectedCategoryId = cached['categoryId'] as String?;
+    _sortBy = (cached['sortBy'] as String?) ?? _sortBy;
+    _sortAscending = (cached['sortAscending'] as bool?) ?? _sortAscending;
+    final search = cached['search'] as String?;
+    if (search != null && search.isNotEmpty) {
+      _searchController.text = search;
+    }
   }
 
   void _persistFilters() {
@@ -313,194 +459,196 @@ class _AllItemsScreenState extends State<AllItemsScreen> {
 
   @override
   void dispose() {
+    _loadGeneration++; // abandon any load still in flight
+    _feed?.stop();
+    _searchDebounce?.cancel();
+    _searchController.removeListener(_onSearchChanged);
     _searchController.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
+    final count = _filteredItems.length;
+    final navigator = Navigator.of(context);
+
     return Scaffold(
-      appBar: AppBar(
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+      body: SafeArea(
+        bottom: false,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text('All Assets'),
-            if (_filteredItems.isNotEmpty)
-              Text(
-                '${_filteredItems.length} items',
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: Theme.of(context).colorScheme.onSurface.withOpacity(0.7),
-                    ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+              child: PorcelainPageHeader(
+                leading: navigator.canPop()
+                    ? PorcelainIconButton(
+                        icon: Icons.arrow_back_rounded,
+                        tooltip: 'Back',
+                        onPressed: navigator.maybePop,
+                      )
+                    : null,
+                eyebrow: count == 0
+                    ? null
+                    : '${porcelainCount(count)} ${count == 1 ? 'item' : 'items'}',
+                title: 'All assets',
+                actions: [
+                  PorcelainIconButton(
+                    icon: Icons.sort_rounded,
+                    tooltip: 'Sort',
+                    onPressed: _showSortDialog,
+                  ),
+                ],
               ),
-          ],
-        ),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.sort),
-            tooltip: 'Sort',
-            onPressed: _showSortDialog,
-          ),
-        ],
-        bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(120),
-          child: Padding(
-            padding: const EdgeInsets.all(8.0),
-            child: Column(
-              children: [
-                TextField(
-                  controller: _searchController,
-                  decoration: InputDecoration(
-                    hintText: 'Search items...',
-                    prefixIcon: const Icon(Icons.search),
-                    suffixIcon: _searchController.text.isNotEmpty
-                        ? IconButton(
-                            icon: const Icon(Icons.clear),
-                            onPressed: () {
-                              _searchController.clear();
-                              _applyFilters();
-                            },
-                          )
-                        : null,
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+              child: PorcelainSearchField(
+                controller: _searchController,
+                hintText: 'Search items',
+                onSubmitted: (_) {
+                  _searchDebounce?.cancel();
+                  _applyFilters();
+                },
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: DropdownButtonFormField<String>(
+                      initialValue: _selectedDepartmentId,
+                      isExpanded: true,
+                      decoration: const InputDecoration(
+                        labelText: 'Department',
+                        filled: true,
+                        fillColor: AppTheme.lightSurface,
+                        contentPadding:
+                            EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                      ),
+                      items: [
+                        const DropdownMenuItem(value: null, child: Text('All')),
+                        ..._departments.map((dept) => DropdownMenuItem(
+                              value: dept.id,
+                              child: Text(dept.name,
+                                  overflow: TextOverflow.ellipsis),
+                            )),
+                      ],
+                      onChanged: (value) {
+                        setState(() => _selectedDepartmentId = value);
+                        _applyFilters();
+                      },
                     ),
                   ),
-                  onSubmitted: (_) => _applyFilters(),
-                ),
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    Expanded(
-                      child: DropdownButtonFormField<String>(
-                        initialValue: _selectedDepartmentId,
-                        decoration: const InputDecoration(
-                          labelText: 'Department',
-                          border: OutlineInputBorder(),
-                          contentPadding:
-                              EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                        ),
-                        items: [
-                          const DropdownMenuItem(
-                              value: null, child: Text('All')),
-                          ..._departments.map((dept) => DropdownMenuItem(
-                                value: dept.id,
-                                child: Text(dept.name),
-                              )),
-                        ],
-                        onChanged: (value) {
-                          setState(() => _selectedDepartmentId = value);
-                          _applyFilters();
-                        },
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: DropdownButtonFormField<String>(
+                      initialValue: _selectedCategoryId,
+                      isExpanded: true,
+                      decoration: const InputDecoration(
+                        labelText: 'Category',
+                        filled: true,
+                        fillColor: AppTheme.lightSurface,
+                        contentPadding:
+                            EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                       ),
+                      items: [
+                        const DropdownMenuItem(value: null, child: Text('All')),
+                        ..._categories
+                            .where((c) => c.isActive)
+                            .map((cat) => DropdownMenuItem(
+                                  value: cat.id,
+                                  child: Text(cat.name,
+                                      overflow: TextOverflow.ellipsis),
+                                )),
+                      ],
+                      onChanged: (value) {
+                        setState(() => _selectedCategoryId = value);
+                        _applyFilters();
+                      },
                     ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: DropdownButtonFormField<String>(
-                        initialValue: _selectedCategoryId,
-                        decoration: const InputDecoration(
-                          labelText: 'Category',
-                          border: OutlineInputBorder(),
-                          contentPadding:
-                              EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                        ),
-                        items: [
-                          const DropdownMenuItem(
-                              value: null, child: Text('All')),
-                          ..._categories
-                              .where((c) => c.isActive)
-                              .map((cat) => DropdownMenuItem(
-                                    value: cat.id,
-                                    child: Text(cat.name),
-                                  )),
-                        ],
-                        onChanged: (value) {
-                          setState(() => _selectedCategoryId = value);
-                          _applyFilters();
-                        },
-                      ),
-                    ),
-                  ],
-                ),
-              ],
+                  ),
+                ],
+              ),
             ),
-          ),
+            Expanded(
+              child: RefreshIndicator(
+                onRefresh: _loadItems,
+                child: _buildList(context),
+              ),
+            ),
+          ],
         ),
       ),
-      body: RefreshIndicator(
-        onRefresh: () async {
-          await _loadItems();
-        },
-        child: _isLoading && _filteredItems.isEmpty
-            ? const Center(child: CircularProgressIndicator())
-            : _error != null && _filteredItems.isEmpty
-                ? NetworkUtils.isNetworkError(_error!)
-                    ? NetworkErrorWidget(
-                        error: _error,
-                        onRetry: _loadItems,
-                      )
-                    : ErrorRetryWidget(
-                        message: NetworkUtils.getErrorMessage(_error!),
-                        onRetry: _loadItems,
-                      )
-                : _filteredItems.isEmpty
-                    ? EmptyState(
-                        icon: Icons.inventory_2_outlined,
-                        title: 'No Items Found',
-                        message: _searchController.text.isNotEmpty ||
-                                _selectedDepartmentId != null ||
-                                _selectedCategoryId != null
-                            ? 'Try adjusting your filters'
-                            : 'Get started by adding your first item',
-                        action: _searchController.text.isEmpty &&
-                                _selectedDepartmentId == null &&
-                                _selectedCategoryId == null
-                            ? FilledButton.icon(
-                                onPressed: () => Navigator.of(context)
-                                    .pushNamed(AppRouter.addItemRoute),
-                                icon: const Icon(Icons.add),
-                                label: const Text('Add Item'),
-                              )
-                            : null,
-                      )
-                    : ListView.builder(
-                        itemCount: _filteredItems.length,
-                        itemBuilder: (context, index) {
-                          final item = _filteredItems[index];
-                          return ListTile(
-                            leading: CircleAvatar(
-                              child: Text(item.name[0].toUpperCase()),
-                            ),
-                            title: Text(item.name),
-                            subtitle: Text(
-                              'Asset: ${item.assetId} • Dept: ${_departmentLabelFor(item)} • Cat: ${_categoryLabelFor(item)}'
-                              '${item.purchaseDate != null ? '\n${DateFormatter.formatDate(item.purchaseDate)}' : ''}',
-                            ),
-                            trailing: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                if (item.status == 'active')
-                                  Icon(Icons.check_circle,
-                                      color: Theme.of(context).colorScheme.primary, size: 20)
-                                else if (item.status == 'pending')
-                                  Icon(Icons.pending,
-                                      color: Theme.of(context).colorScheme.secondary, size: 20)
-                                else
-                                  Icon(Icons.cancel,
-                                      color: Theme.of(context).colorScheme.outline, size: 20),
-                                const SizedBox(width: 8),
-                                const Icon(Icons.chevron_right),
-                              ],
-                            ),
-                            onTap: () {
-                              Navigator.of(context).pushNamed(
-                                AppRouter.itemDetailsRoute,
-                                arguments: ItemDetailArgs(item: item),
-                              );
-                            },
-                          );
-                        },
-                      ),
-      ),
+    );
+  }
+
+  Widget _buildList(BuildContext context) {
+    if (_isLoading && _filteredItems.isEmpty) {
+      return ListView(
+        padding: const EdgeInsets.fromLTRB(20, 4, 20, 32),
+        children: const [
+          SkeletonList(itemCount: 10, itemHeight: 80),
+        ],
+      );
+    }
+
+    if (_error != null && _filteredItems.isEmpty) {
+      return NetworkUtils.isNetworkError(_error!)
+          ? NetworkErrorWidget(
+              error: _error,
+              onRetry: _loadItems,
+            )
+          : ErrorRetryWidget(
+              message: NetworkUtils.getErrorMessage(_error!),
+              onRetry: _loadItems,
+            );
+    }
+
+    if (_filteredItems.isEmpty) {
+      final unfiltered = _searchController.text.isEmpty &&
+          _selectedDepartmentId == null &&
+          _selectedCategoryId == null;
+      return EmptyState(
+        icon: Icons.inventory_2_outlined,
+        title: 'No Items Found',
+        message: unfiltered
+            ? 'Get started by adding your first item'
+            : 'Try adjusting your filters',
+        action: unfiltered
+            ? FilledButton.icon(
+                onPressed: () =>
+                    Navigator.of(context).pushNamed(AppRouter.addItemRoute),
+                icon: const Icon(Icons.add),
+                label: const Text('Add Item'),
+              )
+            : null,
+      );
+    }
+
+    return ListView.builder(
+      padding: EdgeInsets.fromLTRB(
+          20, 4, 20, 32 + MediaQuery.paddingOf(context).bottom),
+      itemCount: _filteredItems.length,
+      itemBuilder: (context, index) {
+        final item = _filteredItems[index];
+        return Padding(
+          key: ValueKey(item.id),
+          padding: const EdgeInsets.only(bottom: 10),
+          child: PorcelainItemRow(
+            item: item,
+            place: _placeLabelFor(item),
+            onTap: () async {
+              await Navigator.of(context).pushNamed(
+                AppRouter.itemDetailsRoute,
+                arguments: ItemDetailArgs(item: item),
+              );
+              unawaited(_onItemDetailClosed(item.id));
+            },
+          ),
+        );
+      },
     );
   }
 }

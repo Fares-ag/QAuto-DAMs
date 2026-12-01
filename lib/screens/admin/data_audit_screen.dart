@@ -1,7 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+import '../../theme/app_theme.dart';
+import '../../widgets/admin_porcelain.dart';
 import '../../widgets/permission_guard.dart';
+import '../../widgets/porcelain.dart';
+import '../../widgets/porcelain_item_row.dart';
+import '../../widgets/skeleton_list.dart';
 
 class DataAuditScreen extends StatefulWidget {
   const DataAuditScreen({super.key});
@@ -84,35 +89,56 @@ class _DataAuditScreenState extends State<DataAuditScreen> {
         );
         return;
       }
-      await showModalBottomSheet(
+      await showAdminDialog<void>(
         context: context,
-        isScrollControlled: true,
-        showDragHandle: true,
-        builder: (context) => Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          child: SafeArea(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('$name preview',
-                    style: Theme.of(context).textTheme.titleMedium),
-                const SizedBox(height: 12),
-                ...snapshot.docs.map((doc) {
-                  final data = doc.data();
-                  return Card(
-                    margin: const EdgeInsets.only(bottom: 12),
-                    child: ListTile(
-                      title: Text(doc.id),
-                      subtitle: Text(_formatPreview(data)),
+        title: name,
+        message: 'First ${snapshot.docs.length} '
+            '${snapshot.docs.length == 1 ? 'document' : 'documents'}',
+        maxWidth: 560,
+        builder: (dialogContext) => Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final doc in snapshot.docs)
+              Container(
+                margin: const EdgeInsets.only(bottom: 10),
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: AppTheme.lightBg,
+                  borderRadius: BorderRadius.circular(18),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      doc.id,
+                      style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w800,
+                        color: AppTheme.primary,
+                      ),
                     ),
-                  );
-                }),
-                const SizedBox(height: 8),
-              ],
-            ),
-          ),
+                    const SizedBox(height: 4),
+                    Text(
+                      _formatPreview(doc.data()),
+                      style: const TextStyle(
+                        fontSize: 13,
+                        height: 1.45,
+                        fontWeight: FontWeight.w500,
+                        color: AppTheme.lightTextSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          ],
         ),
+        actions: (dialogContext) => [
+          AdminPrimaryButton(
+            label: 'Done',
+            onPressed: () => Navigator.pop(dialogContext),
+          ),
+        ],
       );
     } catch (e) {
       if (!mounted) return;
@@ -129,40 +155,72 @@ class _DataAuditScreenState extends State<DataAuditScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final error = _error;
+    Widget body;
+    if (_loading) {
+      body = Padding(
+        padding: adminListPadding(context),
+        child: const SkeletonList(itemCount: 10, itemHeight: 60),
+      );
+    } else if (error != null) {
+      body = AdminMessage(
+        icon: Icons.wifi_off_rounded,
+        title: 'Could not count the data',
+        message: 'Error: $error',
+        action: AdminPrimaryButton(
+          label: 'Try again',
+          icon: Icons.refresh_rounded,
+          onPressed: _loadCounts,
+        ),
+      );
+    } else {
+      body = ListView(
+        padding: adminListPadding(context),
+        children: [
+          AdminListCard(
+            children: [
+              for (final name in _collections)
+                AdminRow(
+                  leading: const AdminIconTile(Icons.storage_outlined),
+                  title: name,
+                  trailing: [
+                    Text(
+                      _counts[name] == null
+                          ? '—'
+                          : porcelainCount(_counts[name]!),
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w800,
+                        color: AppTheme.primary,
+                        fontFeatures: [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    const Icon(Icons.chevron_right_rounded,
+                        size: 20, color: AppTheme.lightTextTertiary),
+                  ],
+                  onTap: () => _showPreview(name),
+                ),
+            ],
+          ),
+        ],
+      );
+    }
+
     return AdminOnly(
       showError: true,
-      child: Scaffold(
-        appBar: AppBar(
-          title: const Text('Data Audit'),
-          actions: [
-            IconButton(
-              onPressed: _loading ? null : _loadCounts,
-              icon: const Icon(Icons.refresh),
-              tooltip: 'Refresh',
-            ),
-          ],
-        ),
-        body: Padding(
-          padding: const EdgeInsets.all(16),
-          child: _loading
-              ? const Center(child: CircularProgressIndicator())
-              : _error != null
-                  ? Center(child: Text('Error: $_error'))
-                  : ListView.separated(
-                      itemCount: _collections.length,
-                      separatorBuilder: (_, __) => const Divider(height: 1),
-                      itemBuilder: (context, index) {
-                        final name = _collections[index];
-                        final count = _counts[name];
-                        return ListTile(
-                          leading: const Icon(Icons.storage_outlined),
-                          title: Text(name),
-                          trailing: Text(count == null ? '—' : count.toString()),
-                          onTap: () => _showPreview(name),
-                        );
-                      },
-                    ),
-        ),
+      child: AdminPage(
+        title: 'Data audit',
+        eyebrow: adminCountLabel(_collections.length, 'collection'),
+        maxWidth: 760,
+        actions: [
+          PorcelainIconButton(
+            icon: Icons.refresh_rounded,
+            tooltip: 'Refresh',
+            onPressed: _loading ? null : _loadCounts,
+          ),
+        ],
+        body: body,
       ),
     );
   }

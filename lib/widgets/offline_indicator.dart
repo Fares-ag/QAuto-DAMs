@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../services/offline_queue_service.dart';
+import '../theme/app_theme.dart';
 import '../utils/network_utils.dart';
 
 /// Widget that shows an offline indicator when device is offline
@@ -45,48 +46,64 @@ class _OfflineIndicatorState extends State<OfflineIndicator> {
   @override
   Widget build(BuildContext context) {
     final queue = context.watch<OfflineQueueService>();
-    if (_isOnline) {
-      if (queue.queuedCount == 0) {
-        return const SizedBox.shrink();
-      }
-      return Container(
-        width: double.infinity,
-        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 16),
-        color: Theme.of(context).colorScheme.primary,
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(Icons.sync, color: Theme.of(context).colorScheme.onPrimary, size: 20),
-            const SizedBox(width: 8),
-            Text(
-              queue.isFlushing
-                  ? 'Syncing ${queue.queuedCount} queued action(s)...'
-                  : '${queue.queuedCount} action(s) queued to sync',
-              style: TextStyle(color: Theme.of(context).colorScheme.onPrimary, fontSize: 12),
-            ),
-          ],
-        ),
-      );
+    if (_isOnline && queue.queuedCount == 0) {
+      return const SizedBox.shrink();
     }
 
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 16),
-      color: Theme.of(context).colorScheme.secondary,
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(Icons.wifi_off, color: Theme.of(context).colorScheme.onPrimary, size: 20),
-          const SizedBox(width: 8),
-          Text(
-            queue.queuedCount > 0
-                ? 'Offline. ${queue.queuedCount} action(s) queued.'
-                : 'You are offline. Some features may not be available.',
-            style: TextStyle(color: Theme.of(context).colorScheme.onPrimary, fontSize: 12),
+    // Offline is the one state to notice, so it gets the solid black pill;
+    // "syncing" is informational and stays pale.
+    final offline = !_isOnline;
+    final String message;
+    if (offline) {
+      message = queue.queuedCount > 0
+          ? 'Offline. ${queue.queuedCount} action(s) queued.'
+          : 'You are offline. Some features may not be available.';
+    } else {
+      message = queue.isFlushing
+          ? 'Syncing ${queue.queuedCount} queued action(s)...'
+          : '${queue.queuedCount} action(s) queued to sync';
+    }
+    final foreground = offline ? Colors.white : AppTheme.primary;
+
+    return SafeArea(
+      bottom: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(22, 8, 22, 4),
+        child: Semantics(
+          liveRegion: true,
+          child: Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 16),
+            decoration: BoxDecoration(
+              color: offline ? AppTheme.primary : AppTheme.lightSurfaceDim,
+              borderRadius: BorderRadius.circular(999),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(
+                  offline ? Icons.wifi_off_rounded : Icons.sync_rounded,
+                  color: foreground,
+                  size: 18,
+                ),
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Text(
+                    message,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: foreground,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
-        ],
+        ),
       ),
     );
   }
 }
-

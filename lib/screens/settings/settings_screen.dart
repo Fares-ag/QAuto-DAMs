@@ -1,98 +1,114 @@
 import 'package:flutter/material.dart';
 
+import '../../theme/app_theme.dart';
 import '../../widgets/permission_guard.dart';
+import '../../widgets/porcelain_layout.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
+    void go(String route) => Navigator.of(context).pushNamed(route);
+
     return Scaffold(
-      appBar: AppBar(title: const Text('Settings')),
-      body: ListView(
-        children: [
-          DepartmentManagementOnly(
-            child: ListTile(
-              leading: const Icon(Icons.apartment_outlined),
-              title: const Text('Departments'),
-              subtitle: const Text('Manage departments and sub-departments'),
-              onTap: () => Navigator.of(context).pushNamed('/admin/departments'),
+      backgroundColor: AppTheme.lightBg,
+      body: SafeArea(
+        bottom: false,
+        child: ListView(
+          padding: porcelainPagePadding(context),
+          children: [
+            const PorcelainSubpageHeader(title: 'Settings'),
+            const SizedBox(height: 22),
+            // Rows are permission-guarded; a hidden row takes no space, so
+            // each account sees one tidy card of what it can manage.
+            PorcelainMenuCard(
+              children: [
+                DepartmentManagementOnly(
+                  child: PorcelainMenuRow(
+                    icon: Icons.apartment_outlined,
+                    title: 'Departments',
+                    subtitle: 'Manage departments and sub-departments',
+                    onTap: () => go('/admin/departments'),
+                  ),
+                ),
+                StaffManagementOnly(
+                  child: PorcelainMenuRow(
+                    icon: Icons.people_outline,
+                    title: 'Staff',
+                    subtitle: 'Invite and manage team members',
+                    onTap: () => go('/admin/staff'),
+                  ),
+                ),
+                ReportsOnly(
+                  child: PorcelainMenuRow(
+                    icon: Icons.picture_as_pdf_outlined,
+                    title: 'Reports',
+                    subtitle: 'Configure PDF and data exports',
+                    onTap: () => go('/reports'),
+                  ),
+                ),
+                ItemManagementOnly(
+                  child: PorcelainMenuRow(
+                    icon: Icons.upload_file_outlined,
+                    title: 'Import from Excel',
+                    subtitle: 'Import items from Excel file',
+                    onTap: () => go('/admin/import'),
+                  ),
+                ),
+                DepartmentManagementOnly(
+                  child: PorcelainMenuRow(
+                    icon: Icons.place_outlined,
+                    title: 'Locations',
+                    subtitle: 'Manage locations',
+                    onTap: () => go('/admin/locations'),
+                  ),
+                ),
+                ItemManagementOnly(
+                  child: PorcelainMenuRow(
+                    icon: Icons.category_outlined,
+                    title: 'Categories',
+                    subtitle: 'Manage item categories',
+                    onTap: () => go('/admin/categories'),
+                  ),
+                ),
+              ],
             ),
-          ),
-          StaffManagementOnly(
-            child: ListTile(
-              leading: const Icon(Icons.people_outline),
-              title: const Text('Staff'),
-              subtitle: const Text('Invite and manage team members'),
-              onTap: () => Navigator.of(context).pushNamed('/admin/staff'),
+            const SizedBox(height: 14),
+            // Admin-only tools sit in their own card; the wrapper hides the
+            // whole card (not just its rows) from everyone else.
+            AdminOnly(
+              child: PorcelainMenuCard(
+                children: [
+                  PorcelainMenuRow(
+                    icon: Icons.tune_outlined,
+                    title: 'System Settings',
+                    subtitle: 'Configure global system settings',
+                    onTap: () => go('/admin/system-settings'),
+                  ),
+                  PorcelainMenuRow(
+                    icon: Icons.directions_car_outlined,
+                    title: 'Vehicle Check-outs',
+                    subtitle: 'View active vehicle check-outs',
+                    onTap: () => go('/admin/vehicle-checkouts'),
+                  ),
+                  PorcelainMenuRow(
+                    icon: Icons.build_outlined,
+                    title: 'Vehicle Maintenance',
+                    subtitle: 'View scheduled maintenance',
+                    onTap: () => go('/admin/vehicle-maintenance'),
+                  ),
+                  PorcelainMenuRow(
+                    icon: Icons.admin_panel_settings_outlined,
+                    title: 'Super Admin',
+                    subtitle: 'Access super admin dashboard',
+                    onTap: () => go('/admin/super'),
+                  ),
+                ],
+              ),
             ),
-          ),
-          ReportsOnly(
-            child: ListTile(
-              leading: const Icon(Icons.picture_as_pdf_outlined),
-              title: const Text('Reports'),
-              subtitle: const Text('Configure PDF and data exports'),
-              onTap: () => Navigator.of(context).pushNamed('/reports'),
-            ),
-          ),
-          ItemManagementOnly(
-            child: ListTile(
-              leading: const Icon(Icons.upload_file),
-              title: const Text('Import from Excel'),
-              subtitle: const Text('Import items from Excel file'),
-              onTap: () => Navigator.of(context).pushNamed('/admin/import'),
-            ),
-          ),
-          DepartmentManagementOnly(
-            child: ListTile(
-              leading: const Icon(Icons.place_outlined),
-              title: const Text('Locations'),
-              subtitle: const Text('Manage locations'),
-              onTap: () => Navigator.of(context).pushNamed('/admin/locations'),
-            ),
-          ),
-          AdminOnly(
-            child: ListTile(
-              leading: const Icon(Icons.tune_outlined),
-              title: const Text('System Settings'),
-              subtitle: const Text('Configure global system settings'),
-              onTap: () => Navigator.of(context).pushNamed('/admin/system-settings'),
-            ),
-          ),
-          AdminOnly(
-            child: ListTile(
-              leading: const Icon(Icons.directions_car_outlined),
-              title: const Text('Vehicle Check-outs'),
-              subtitle: const Text('View active vehicle check-outs'),
-              onTap: () => Navigator.of(context).pushNamed('/admin/vehicle-checkouts'),
-            ),
-          ),
-          AdminOnly(
-            child: ListTile(
-              leading: const Icon(Icons.build_outlined),
-              title: const Text('Vehicle Maintenance'),
-              subtitle: const Text('View scheduled maintenance'),
-              onTap: () => Navigator.of(context).pushNamed('/admin/vehicle-maintenance'),
-            ),
-          ),
-          const Divider(),
-          ItemManagementOnly(
-            child: ListTile(
-              leading: const Icon(Icons.category_outlined),
-              title: const Text('Categories'),
-              subtitle: const Text('Manage item categories'),
-              onTap: () => Navigator.of(context).pushNamed('/admin/categories'),
-            ),
-          ),
-          AdminOnly(
-            child: ListTile(
-              leading: const Icon(Icons.admin_panel_settings),
-              title: const Text('Super Admin'),
-              subtitle: const Text('Access super admin dashboard'),
-              onTap: () => Navigator.of(context).pushNamed('/admin/super'),
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

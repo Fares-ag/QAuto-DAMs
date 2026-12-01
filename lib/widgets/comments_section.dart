@@ -5,7 +5,9 @@ import 'package:provider/provider.dart';
 import '../models/firestore_models.dart';
 import '../services/firebase_services.dart';
 import '../utils/date_formatter.dart';
+import '../theme/app_theme.dart';
 import 'empty_state.dart';
+import 'porcelain.dart';
 
 class CommentsSection extends StatefulWidget {
   const CommentsSection({super.key, required this.itemId});
@@ -80,16 +82,19 @@ class _CommentsSectionState extends State<CommentsSection> {
                     icon: Icons.comment_outlined,
                     title: 'No Comments',
                     message: 'Be the first to add a comment',
+                    compact: true,
                   );
                 }
                 return Column(
                   children: comments.map((comment) => RepaintBoundary(
-                    child: Card(
+                    child: Container(
                       margin: const EdgeInsets.only(bottom: 8),
+                      decoration: BoxDecoration(
+                        color: AppTheme.lightBg,
+                        borderRadius: BorderRadius.circular(16),
+                      ),
                       child: ListTile(
-                        leading: CircleAvatar(
-                          child: Text(comment.authorId.isNotEmpty ? comment.authorId[0].toUpperCase() : '?'),
-                        ),
+                        leading: PorcelainAvatar(name: comment.authorId, size: 38),
                         title: Text(comment.authorId),
                         subtitle: Text(comment.content),
                         trailing: Column(
@@ -124,7 +129,6 @@ class _CommentsSectionState extends State<CommentsSection> {
                 controller: _commentController,
                 decoration: const InputDecoration(
                   hintText: 'Add a comment...',
-                  border: OutlineInputBorder(),
                 ),
                 maxLines: 2,
               ),
@@ -137,7 +141,13 @@ class _CommentsSectionState extends State<CommentsSection> {
                       height: 20,
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
-                  : const Icon(Icons.send),
+                  : const Icon(Icons.arrow_upward_rounded),
+              tooltip: 'Send comment',
+              style: IconButton.styleFrom(
+                backgroundColor: AppTheme.primary,
+                foregroundColor: Colors.white,
+                fixedSize: const Size(48, 48),
+              ),
               onPressed: _isAdding ? null : _addComment,
             ),
           ],

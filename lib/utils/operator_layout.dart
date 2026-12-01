@@ -10,6 +10,7 @@ bool isOperatorLayoutRole(String? role) {
 double rootShellTabScrollBottomInset(BuildContext context,
     {required bool compact}) {
   final safe = MediaQuery.paddingOf(context).bottom;
-  final core = compact ? 72.0 : 96.0;
+  // Floating navigation pill (70) plus its margins.
+  final core = compact ? 104.0 : 112.0;
   return core + safe;
 }

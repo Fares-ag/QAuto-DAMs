@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
@@ -9,10 +10,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../models/firestore_models.dart';
 import '../../models/item_status.dart';
 import '../../providers/permission_providers.dart';
+import '../../providers/service_providers.dart';
 import '../../services/firebase_services.dart';
 import '../../services/cache_service.dart';
+import '../../services/item_list_sync.dart';
 import '../../theme/app_theme.dart';
-import '../../utils/date_formatter.dart';
 import '../../utils/network_utils.dart';
 import '../../utils/operator_layout.dart';
 import '../../utils/responsive_helper.dart';
@@ -21,6 +23,8 @@ import '../../widgets/empty_state.dart';
 import '../../widgets/error_retry_widget.dart';
 import '../../widgets/network_error_widget.dart';
 import '../../widgets/permission_guard.dart';
+import '../../widgets/porcelain.dart';
+import '../../widgets/porcelain_item_row.dart';
 import '../../widgets/skeleton_list.dart';
 import '../qr/bulk_qr_print_screen.dart';
 import '../qr/qr_scanner_screen.dart';
@@ -50,6 +54,11 @@ class _ItemsScreenState extends ConsumerState<ItemsScreen> {
   String? _selectedDeptId;
   String? _selectedCategoryId;
   String? _selectedStatus;
+  // Check-out filter: null (all), [_checkoutFilterOut] or
+  // [_checkoutFilterOverdue].
+  String? _checkoutFilter;
+  static const String _checkoutFilterOut = 'checked_out';
+  static const String _checkoutFilterOverdue = 'overdue';
   List<Department> _departments = const [];
   List<Category> _categories = const [];
   // Cache department/category lookups for O(1) access instead of O(n) firstWhere
@@ -74,9 +83,21 @@ class _ItemsScreenState extends ConsumerState<ItemsScreen> {
   // _allLoaded = true once the last page arrives.
   static const int _pageSize = 50;
   bool _allLoaded = false;
-  String? _pageCursorName;
-  String? _pageCursorId;
   Object? _error;
+
+  // Bumped every time a network load starts. A load that finds the counter
+  // has moved on drops its result, so a slow earlier load can never overwrite
+  // a newer one.
+  int _loadGeneration = 0;
+  // True while a refresh runs behind a list that is already on screen.
+  bool _isSilentRefreshing = false;
+
+  // Live updates: a listener for items created or changed since the list was
+  // loaded, merged into [_rawItems] by id. See [ItemChangeFeed].
+  ItemChangeFeed? _feed;
+  // Items reported deleted while a load is in flight, so a page that was read
+  // before the delete cannot put them back.
+  final Set<String> _removedDuringLoad = <String>{};
 
   // Display pagination (separate from the network fetch page size above):
   // _visibleItems is sliced into fixed-size pages, navigated via the
@@ -126,6 +147,11 @@ class _ItemsScreenState extends ConsumerState<ItemsScreen> {
       final cachedStatus = cached['status'] as String?;
       _selectedStatus =
           ItemStatus.all.contains(cachedStatus) ? cachedStatus : null;
+      final cachedCheckout = cached['checkout'] as String?;
+      _checkoutFilter = (cachedCheckout == _checkoutFilterOut ||
+              cachedCheckout == _checkoutFilterOverdue)
+          ? cachedCheckout
+          : null;
       _sortBy = (cached['sortBy'] as String?) ?? _sortBy;
       _sortAscending = (cached['sortAscending'] as bool?) ?? _sortAscending;
       _isGridView = (cached['gridView'] as bool?) ?? _isGridView;
@@ -143,6 +169,7 @@ class _ItemsScreenState extends ConsumerState<ItemsScreen> {
       'deptId': _selectedDeptId,
       'categoryId': _selectedCategoryId,
       'status': _selectedStatus,
+      'checkout': _checkoutFilter,
       'sortBy': _sortBy,
       'sortAscending': _sortAscending,
       'gridView': _isGridView,
@@ -151,25 +178,73 @@ class _ItemsScreenState extends ConsumerState<ItemsScreen> {
     });
   }
 
-  /// Force refetch from network. Use only for the explicit refresh button or
-  /// pull-to-refresh - NOT for filter/sort/search changes.
-  void _refreshItems() {
+  /// Full resync from the network. Use only for the explicit refresh button
+  /// or pull-to-refresh - NOT for filter/sort/search changes.
+  ///
+  /// The list stays on screen while the fresh copy loads and is swapped in
+  /// when complete; the skeleton only shows when there is nothing to keep.
+  /// Completes when the refresh has finished, so pull-to-refresh keeps its
+  /// indicator up for the right amount of time.
+  Future<void> _refreshItems() async {
     if (!mounted) return;
-    setState(() {
-      _rawItems.clear();
-      _visibleItems = const [];
-      _statsCache = null;
-      _statsCacheKey = null;
-      _allLoaded = false;
-      _pageCursorName = null;
-      _pageCursorId = null;
-      _error = null;
-      _lastNetworkFetch = null;
-      _currentPage = 1;
-    });
-    if (mounted) {
-      _loadItems();
+    await _fetchItemsProgressively(
+      showSpinner: _rawItems.isEmpty,
+      userInitiated: true,
+    );
+  }
+
+  // ── Live updates ─────────────────────────────────────────────────────────
+
+  /// (Re)starts the change listener from the newest data now in the list.
+  /// If it cannot start or later fails, the list simply stops updating on its
+  /// own and manual refresh keeps working.
+  void _startLiveSync() {
+    if (!mounted) return;
+    try {
+      final feed =
+          _feed ??= ItemChangeFeed(firestore: ref.read(firestoreProvider));
+      feed.start(
+        since: ItemListSync.listenFrom(_rawItems, now: DateTime.now()),
+        onChanges: _onLiveChanges,
+        onError: (error) => debugPrint(
+            'Live item updates stopped ($error); refresh still works.'),
+      );
+    } catch (e) {
+      debugPrint('Live item updates unavailable: $e');
     }
+  }
+
+  /// Folds created/changed/deleted items into the list without a reload.
+  void _onLiveChanges(ItemChangeBatch batch) {
+    if (!mounted || batch.isEmpty) return;
+    _removedDuringLoad.addAll(batch.removedIds);
+    for (final item in batch.upserts) {
+      _removedDuringLoad.remove(item.id);
+    }
+    final merged = ItemListSync.applyBatch(_rawItems, batch);
+    _rawItems
+      ..clear()
+      ..addAll(merged);
+    _applyFiltersAndSort();
+    if (_allLoaded) {
+      // Keep the shared in-memory copy current for other screens.
+      _cache.set(
+        CacheKeys.items(null, null),
+        List<InventoryItem>.from(_rawItems),
+        ttl: const Duration(minutes: 30),
+      );
+    }
+  }
+
+  /// Called when the detail page for [itemId] closes. A delete made there is
+  /// not visible to the change listener unless the item was recently edited,
+  /// so look the item up once (local cache first) and drop it if it is gone.
+  Future<void> _onItemDetailClosed(String itemId) async {
+    final feed = _feed;
+    if (feed == null) return;
+    final batch = await feed.refetch(itemId, preferCache: true);
+    if (batch == null || !mounted) return;
+    _onLiveChanges(batch);
   }
 
   /// Apply filters + sort to the in-memory raw item list. This is local only,
@@ -179,7 +254,11 @@ class _ItemsScreenState extends ConsumerState<ItemsScreen> {
     final raw = _rawItems;
     if (raw.isEmpty) {
       if (_visibleItems.isNotEmpty) {
-        setState(() => _visibleItems = const []);
+        setState(() {
+          _visibleItems = const [];
+          _statsCacheKey = null;
+          _statsCache = null;
+        });
       }
       return;
     }
@@ -195,10 +274,16 @@ class _ItemsScreenState extends ConsumerState<ItemsScreen> {
     final statusLower = (_selectedStatus != null && _selectedStatus!.isNotEmpty)
         ? _selectedStatus!.toLowerCase()
         : null;
+    final checkoutFilter = _checkoutFilter;
+    final now = DateTime.now();
 
     // Single pass filter (avoids multiple .where().toList() copies).
     final filtered = <InventoryItem>[];
     for (final item in raw) {
+      if (checkoutFilter == _checkoutFilterOut && !item.isCheckedOut) continue;
+      if (checkoutFilter == _checkoutFilterOverdue && !item.isOverdueAt(now)) {
+        continue;
+      }
       if (dept != null && !_matchesDepartment(item, dept)) continue;
       if (cat != null && !_matchesCategory(item, cat)) continue;
       if (statusLower != null &&
@@ -331,9 +416,11 @@ class _ItemsScreenState extends ConsumerState<ItemsScreen> {
     return catId;
   }
 
-  Future<void> _loadItems({bool loadMore = false}) async {
+  /// First load: show whatever is cached straight away, then bring it up to
+  /// date from the network and start listening for changes.
+  Future<void> _loadItems() async {
     if (_isLoading) return;
-    if (!context.mounted) return;
+    if (!mounted) return;
 
     // Tier 1: in-memory cache — synchronous, instant.
     final cached = _cache.get<List<InventoryItem>>(CacheKeys.items(null, null));
@@ -347,6 +434,7 @@ class _ItemsScreenState extends ConsumerState<ItemsScreen> {
         _isLoading = false;
       });
       _applyFiltersAndSort();
+      _startLiveSync();
 
       // Skip background refetch if we already loaded recently this session.
       final lastFetch = _lastNetworkFetch;
@@ -354,139 +442,178 @@ class _ItemsScreenState extends ConsumerState<ItemsScreen> {
           DateTime.now().difference(lastFetch) < _networkFreshness) {
         return;
       }
-      // Silent background refresh — progressive.
+      // Silent background refresh, swapped in when complete.
       unawaited(_fetchItemsProgressively(showSpinner: false));
       return;
     }
 
     // Tier 2: Firestore disk cache — instant if items were ever loaded before.
-    if (!loadMore) {
-      try {
-        final catalog = context.read<CatalogService>();
-        final disk = await catalog.listAllItemsFromDisk();
-        if (disk.isNotEmpty && mounted) {
-          _cache.set(
-            CacheKeys.items(null, null),
-            disk,
-            ttl: const Duration(minutes: 30),
-          );
-          setState(() {
-            _rawItems
-              ..clear()
-              ..addAll(disk);
-            _allLoaded = true;
-            _isLoading = false;
-          });
-          _applyFiltersAndSort();
-          unawaited(_fetchItemsProgressively(showSpinner: false));
-          return;
-        }
-      } catch (_) {/* fall through to network */}
-    }
+    final generation = _loadGeneration;
+    try {
+      final catalog = context.read<CatalogService>();
+      final disk = await catalog.listAllItemsFromDisk();
+      // A refresh started while the disk read was running: let it win.
+      if (!mounted || generation != _loadGeneration) return;
+      if (disk.isNotEmpty) {
+        _cache.set(
+          CacheKeys.items(null, null),
+          disk,
+          ttl: const Duration(minutes: 30),
+        );
+        setState(() {
+          _rawItems
+            ..clear()
+            ..addAll(disk);
+          _allLoaded = true;
+          _isLoading = false;
+        });
+        _applyFiltersAndSort();
+        _startLiveSync();
+        unawaited(_fetchItemsProgressively(showSpinner: false));
+        return;
+      }
+    } catch (_) {/* fall through to network */}
+    if (!mounted || generation != _loadGeneration) return;
 
     // Tier 3: nothing cached — foreground progressive load with skeleton.
     await _fetchItemsProgressively(showSpinner: true);
   }
 
-  /// Progressive batch loader: fetches [_pageSize] items per page and emits
-  /// each batch to the UI immediately instead of waiting for all pages.
-  /// This means the first 50 items appear in ~200 ms while the rest silently
-  /// arrive in the background — no blocking spinner for the full dataset.
-  Future<void> _fetchItemsProgressively({required bool showSpinner}) async {
-    if (!mounted || !context.mounted) return;
+  /// Reads every item from the network, [_pageSize] at a time.
+  ///
+  /// With [showSpinner] (nothing on screen yet) each page is shown as it
+  /// arrives, so the first items appear quickly. Otherwise the current list
+  /// stays put and the fresh copy replaces it in one step when the last page
+  /// is in — no shrinking list, no flicker.
+  ///
+  /// Only the most recent call may touch the list: every call takes a new
+  /// [_loadGeneration] and gives up as soon as it is no longer the latest.
+  Future<void> _fetchItemsProgressively({
+    required bool showSpinner,
+    bool userInitiated = false,
+  }) async {
+    if (!mounted) return;
+    final generation = ++_loadGeneration;
+    bool isCurrent() => mounted && generation == _loadGeneration;
 
     final catalog = context.read<CatalogService>();
+    // Only a refresh the user started reports failures, and only those run
+    // after the first build. The automatic one can start inside initState,
+    // where looking up inherited widgets is not allowed.
+    final messenger =
+        userInitiated ? ScaffoldMessenger.maybeOf(context) : null;
+    _removedDuringLoad.clear();
+    // Listen from now, so changes made while the pages arrive are not missed.
+    if (!(_feed?.isRunning ?? false)) _startLiveSync();
 
-    if (showSpinner) {
-      setState(() {
-        _isLoading = true;
-        _allLoaded = false;
-        _pageCursorName = null;
-        _pageCursorId = null;
-        _error = null;
-      });
-    } else {
-      // Silent refresh: reset cursors and wipe raw list so we get fresh data.
-      // Must be inside setState so Flutter sees a consistent snapshot.
-      setState(() {
-        _pageCursorName = null;
-        _pageCursorId = null;
-        _rawItems.clear();
-        _allLoaded = false;
-        _isLoadingMore = true;
-      });
-    }
+    setState(() {
+      _error = null;
+      _isLoading = showSpinner;
+      _isLoadingMore = false;
+      _isSilentRefreshing = !showSpinner;
+      if (showSpinner) _allLoaded = false;
+    });
+
+    final fetched = <InventoryItem>[];
+    String? cursorName;
+    String? cursorId;
 
     try {
-      if (showSpinner) {
-        final hasNet = await NetworkUtils.hasInternetConnection();
-        if (!hasNet) throw Exception('No internet connection');
-        if (mounted) setState(() => _isLoadingMore = true);
-      }
-      if (!mounted) return;
+      // Offline, a query answers from the local cache, which may hold only
+      // part of the collection. Never let that replace a full list.
+      final hasNet = await NetworkUtils.hasInternetConnection();
+      if (!isCurrent()) return;
+      if (!hasNet) throw Exception('No internet connection');
+      if (showSpinner) setState(() => _isLoadingMore = true);
 
-      // Keep fetching pages until the last one arrives.
-      // _isLoadingMore is already true; we only setState per-page when new
-      // data arrives to avoid triggering a rebuild on every loop iteration.
-      while (mounted) {
+      while (true) {
         final page = await catalog.listItemsPage(
           limit: _pageSize,
-          startAfterName: _pageCursorName,
-          startAfterId: _pageCursorId,
+          startAfterName: cursorName,
+          startAfterId: cursorId,
         );
+        if (!isCurrent()) return;
 
-        if (!mounted) return;
-
-        if (page.isEmpty) {
-          // Last (empty) page — we're done.
-          setState(() {
-            _allLoaded = true;
-            _isLoading = false;
-            _isLoadingMore = false;
-          });
-          break;
+        fetched.addAll(page);
+        if (page.isNotEmpty) {
+          cursorName = page.last.name;
+          cursorId = page.last.id;
         }
-
-        _rawItems.addAll(page);
-
-        // Advance cursor to the last item of this page.
-        _pageCursorName = page.last.name;
-        _pageCursorId = page.last.id;
-
         final isLastPage = page.length < _pageSize;
 
-        setState(() {
-          _allLoaded = isLastPage;
-          _isLoading = false;
-          _isLoadingMore = !isLastPage;
-        });
+        if (showSpinner) {
+          // Fold the page into what is on screen by id: a live change may
+          // already have delivered some of these items.
+          final merged = ItemListSync.merge(
+            _rawItems,
+            page,
+            removedIds: _removedDuringLoad,
+          );
+          setState(() {
+            _rawItems
+              ..clear()
+              ..addAll(merged);
+            _allLoaded = isLastPage;
+            _isLoading = false;
+            _isLoadingMore = !isLastPage;
+          });
+          // Re-filter/sort after each batch so new items appear immediately.
+          _applyFiltersAndSort();
+        } else if (isLastPage) {
+          // The fresh copy is the truth (it also drops items deleted on other
+          // devices). Keep only live changes that landed during the fetch and
+          // are newer than the page that was read.
+          final merged = ItemListSync.merge(
+            fetched,
+            _rawItems,
+            removedIds: _removedDuringLoad,
+            appendNew: false,
+            incomingMustBeNewer: true,
+          );
+          setState(() {
+            _rawItems
+              ..clear()
+              ..addAll(merged);
+            _allLoaded = true;
+            _isSilentRefreshing = false;
+          });
+          _applyFiltersAndSort();
+        }
 
-        // Re-filter/sort after each batch so new items appear immediately.
-        _applyFiltersAndSort();
+        if (!isLastPage) {
+          if (showSpinner) {
+            // Let other screens see partial results while the rest arrives.
+            _cache.set(
+              CacheKeys.items(null, null),
+              List<InventoryItem>.from(_rawItems),
+              ttl: const Duration(minutes: 30),
+            );
+          }
+          continue;
+        }
 
-        // Update the in-memory cache incrementally so other screens see partial
-        // results. Persist only on the final page — repeated SharedPreferences
-        // writes for hundreds of items per fetch would be wasteful.
-        if (isLastPage) {
+        // Last page: persist once (repeated SharedPreferences writes for
+        // hundreds of items per fetch would be wasteful).
+        if (_rawItems.isNotEmpty) {
           _cache.setAndPersist<InventoryItem>(
             CacheKeys.items(null, null),
             List<InventoryItem>.from(_rawItems),
-            (i) => i.toJson(),
+            (i) => i.toCacheJson(),
             (i) => i.id,
             ttl: const Duration(minutes: 30),
           );
-          _lastNetworkFetch = DateTime.now();
-          break;
         } else {
-          _cache.set(
-            CacheKeys.items(null, null),
-            List<InventoryItem>.from(_rawItems),
-            ttl: const Duration(minutes: 30),
-          );
+          _cache.remove(CacheKeys.items(null, null));
         }
+        _lastNetworkFetch = DateTime.now();
+        _removedDuringLoad.clear();
+        // Restart the listener from the newest server stamp just read, so it
+        // also covers anything that changed while the pages were loading.
+        _startLiveSync();
+        break;
       }
     } catch (e) {
-      if (!mounted) return;
+      if (!isCurrent()) return;
       if (showSpinner) {
         setState(() {
           _isLoading = false;
@@ -495,7 +622,17 @@ class _ItemsScreenState extends ConsumerState<ItemsScreen> {
         });
       } else {
         debugPrint('Background items refresh error: $e');
-        if (mounted) setState(() => _isLoadingMore = false);
+        setState(() => _isSilentRefreshing = false);
+        if (userInitiated) {
+          messenger?.showSnackBar(
+            SnackBar(
+              content: Text(
+                'Could not refresh, so this is the last loaded list. '
+                '${NetworkUtils.getErrorMessage(e)}',
+              ),
+            ),
+          );
+        }
       }
     }
   }
@@ -538,6 +675,8 @@ class _ItemsScreenState extends ConsumerState<ItemsScreen> {
 
   @override
   void dispose() {
+    _loadGeneration++; // abandon any load still in flight
+    _feed?.stop();
     _searchDebounce?.cancel();
     _searchCtrl.removeListener(_onSearchChanged);
     _searchCtrl.dispose();
@@ -547,62 +686,157 @@ class _ItemsScreenState extends ConsumerState<ItemsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Inventory Items'),
-        actions: [
-          // View All Assets button - shows all cached items instantly
-          IconButton(
-            icon: const Icon(Icons.view_list),
-            tooltip: 'View All Assets',
-            onPressed: () {
-              // Load from cache instantly
-              final cached =
-                  _cache.get<List<InventoryItem>>(CacheKeys.items(null, null));
-              Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) => AllItemsScreen(
-                    items: cached ?? _rawItems,
-                  ),
-                ),
-              );
-            },
-          ),
-          IconButton(
-            icon: const Icon(Icons.print),
-            tooltip: 'Bulk Print QR Codes',
-            onPressed: () {
-              Navigator.of(context).pushNamed(BulkQrPrintScreen.routeName);
-            },
-          ),
-          IconButton(
-            icon: Icon(_isGridView ? Icons.view_list : Icons.grid_view),
-            tooltip: _isGridView ? 'List View' : 'Grid View',
-            onPressed: () {
-              setState(() {
-                _isGridView = !_isGridView;
-              });
-              _persistFilters();
-            },
-          ),
-          IconButton(
-            icon: const Icon(Icons.refresh),
-            tooltip: 'Refresh',
-            onPressed: _refreshItems,
-          ),
-        ],
+      body: SafeArea(bottom: false, child: _buildBody()),
+    );
+  }
+
+  /// Second-line label for a row: the department, or the category when the
+  /// item has no department.
+  String _placeLabelFor(InventoryItem item) {
+    if (item.departmentId.trim().isNotEmpty) return _departmentLabelFor(item);
+    if (item.categoryId.trim().isNotEmpty) return _categoryLabelFor(item);
+    return '';
+  }
+
+  double _horizontalPadding(BuildContext context) =>
+      math.max(ResponsiveHelper.responsivePadding(context).left, 20);
+
+  /// Opens the full asset list from whatever is cached, so it shows at once.
+  void _openAllAssets() {
+    final cached = _cache.get<List<InventoryItem>>(CacheKeys.items(null, null));
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => AllItemsScreen(
+          items: cached ?? _rawItems,
+          // The whole collection, so its filters can run locally.
+          itemsAreComplete: _allLoaded,
+        ),
       ),
-      body: _buildBody(),
+    );
+  }
+
+  void _toggleGridView() {
+    setState(() {
+      _isGridView = !_isGridView;
+    });
+    _persistFilters();
+  }
+
+  /// Secondary actions, kept one tap away behind the header's "more" button.
+  Future<void> _showActionsSheet() async {
+    await showModalBottomSheet<void>(
+      context: context,
+      useRootNavigator: true,
+      showDragHandle: true,
+      builder: (sheetContext) {
+        void run(VoidCallback action) {
+          Navigator.of(sheetContext).pop();
+          if (mounted) action();
+        }
+
+        return SafeArea(
+          child: ListView(
+            shrinkWrap: true,
+            padding: const EdgeInsets.only(bottom: 8),
+            children: [
+              ListTile(
+                leading: const Icon(Icons.view_list_rounded),
+                title: const Text('View all assets'),
+                onTap: () => run(_openAllAssets),
+              ),
+              ListTile(
+                leading: const Icon(Icons.manage_search_rounded),
+                title: const Text('Advanced search'),
+                onTap: () => run(() {
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => AllItemsScreen(items: _visibleItems),
+                    ),
+                  );
+                }),
+              ),
+              ListTile(
+                leading: const Icon(Icons.qr_code_scanner_rounded),
+                title: const Text('Scan QR code'),
+                onTap: () => run(() {
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => const QrScannerScreen(),
+                    ),
+                  );
+                }),
+              ),
+              ListTile(
+                leading: const Icon(Icons.print_outlined),
+                title: const Text('Print QR codes'),
+                onTap: () => run(() {
+                  Navigator.of(context).pushNamed(BulkQrPrintScreen.routeName);
+                }),
+              ),
+              ItemManagementOnly(
+                child: ListTile(
+                  leading: const Icon(Icons.group_add_outlined),
+                  title: const Text('Bulk assign'),
+                  onTap: () => run(() {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => const BulkAssignScreen(),
+                      ),
+                    );
+                  }),
+                ),
+              ),
+              ListTile(
+                leading: Icon(_isGridView
+                    ? Icons.view_agenda_outlined
+                    : Icons.grid_view_rounded),
+                title: Text(_isGridView ? 'List view' : 'Grid view'),
+                onTap: () => run(_toggleGridView),
+              ),
+              ListTile(
+                leading: const Icon(Icons.refresh_rounded),
+                title: const Text('Refresh'),
+                onTap: () => run(_refreshItems),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildHeader(BuildContext context) {
+    final count = porcelainCount(_rawItems.length);
+    return PorcelainPageHeader(
+      eyebrow: _rawItems.isEmpty
+          ? null
+          : '$count${_allLoaded ? '' : '+'} ${_rawItems.length == 1 ? 'asset' : 'assets'}',
+      title: 'Items',
+      actions: [
+        PorcelainIconButton(
+          icon: Icons.more_horiz_rounded,
+          tooltip: 'More actions',
+          onPressed: _showActionsSheet,
+        ),
+        PorcelainInkButton(
+          icon: Icons.add_rounded,
+          tooltip: 'Add item',
+          onPressed: () => Navigator.of(context).pushNamed('/items/add'),
+        ),
+      ],
     );
   }
 
   Widget _buildBody() {
+    final hPad = _horizontalPadding(context);
+
     if (_isLoading && _rawItems.isEmpty) {
       return SingleChildScrollView(
-        padding: const EdgeInsets.all(AppSpacing.lg),
+        padding: EdgeInsets.fromLTRB(hPad, 20, hPad, AppSpacing.lg),
         child: Column(
           children: [
-            const SkeletonStatGrid(count: 4),
-            AppSpacing.gapLg,
+            _buildHeader(context),
+            AppSpacing.gapXl,
             const SkeletonList(itemCount: 8, itemHeight: 80),
           ],
         ),
@@ -624,6 +858,17 @@ class _ItemsScreenState extends ConsumerState<ItemsScreen> {
     final items = _visibleItems;
     final stats = _calculateStats(items);
 
+    // Counts for the quick filter chips, over everything loaded (not just
+    // the filtered view).
+    final now = DateTime.now();
+    var outCount = 0;
+    var overdueCount = 0;
+    for (final item in _rawItems) {
+      if (!item.isCheckedOut) continue;
+      outCount++;
+      if (item.isOverdueAt(now)) overdueCount++;
+    }
+
     // Slice the filtered list into a fixed-size page. _currentPage is
     // clamped here (rather than mutated) so a shrinking filtered set never
     // throws — it self-corrects once the user picks a valid page again.
@@ -641,10 +886,14 @@ class _ItemsScreenState extends ConsumerState<ItemsScreen> {
     final role = ref.watch(currentUserDataProvider).valueOrNull?.role;
     final compact = isOperatorLayoutRole(role);
 
+    // Room for the floating navigation bar under the last row.
+    final bottomInset = math.max(
+      rootShellTabScrollBottomInset(context, compact: compact),
+      110 + MediaQuery.paddingOf(context).bottom,
+    );
+
     return RefreshIndicator(
-      onRefresh: () async {
-        _refreshItems();
-      },
+      onRefresh: _refreshItems,
       child: CustomScrollView(
         // Keep ~1.5 viewports of items rendered above and below the visible
         // area so quick scrolls don't tear down image widgets and force a
@@ -652,6 +901,20 @@ class _ItemsScreenState extends ConsumerState<ItemsScreen> {
         // the 500 MB global imageCache configured in main.dart.
         cacheExtent: MediaQuery.of(context).size.height * 1.5,
         slivers: [
+          // Background refresh behind a list that is already on screen: a
+          // hairline bar, so nothing jumps.
+          if (_isSilentRefreshing)
+            const SliverToBoxAdapter(
+              child: LinearProgressIndicator(minHeight: 2),
+            ),
+
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(hPad, 20, hPad, 0),
+              child: _buildHeader(context),
+            ),
+          ),
+
           // Progressive-load progress banner — only shown while loading pages.
           if (_isLoadingMore || (!_allLoaded && _rawItems.isNotEmpty))
             SliverToBoxAdapter(
@@ -661,37 +924,37 @@ class _ItemsScreenState extends ConsumerState<ItemsScreen> {
               ),
             ),
 
-          // Quick Stats
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: ResponsiveHelper.responsivePadding(context)
-                  .copyWith(bottom: AppSpacing.sm),
-              child: _QuickStatsGrid(
-                stats: stats,
-                totalLoaded: _rawItems.length,
-                allLoaded: _allLoaded,
-              ),
-            ),
-          ),
-
           // Search and Filters
           SliverToBoxAdapter(
             child: Padding(
-              padding: EdgeInsets.fromLTRB(
-                ResponsiveHelper.responsivePadding(context).left,
-                0,
-                ResponsiveHelper.responsivePadding(context).right,
-                compact
-                    ? AppSpacing.sm
-                    : ResponsiveHelper.responsiveSpacing(context),
-              ),
+              padding: const EdgeInsets.only(top: 18),
               child: _EnhancedFiltersBar(
+                horizontalPadding: hPad,
                 searchController: _searchCtrl,
                 departments: _departments,
                 categories: _categories,
                 selectedDeptId: _selectedDeptId,
                 selectedCategoryId: _selectedCategoryId,
                 selectedStatus: _selectedStatus,
+                checkoutFilter: _checkoutFilter,
+                outCount: outCount,
+                overdueCount: overdueCount,
+                onCheckoutFilterChanged: (value) {
+                  _checkoutFilter = value;
+                  _currentPage = 1;
+                  _persistFilters();
+                  _applyFiltersAndSort();
+                  // Needed when the filtered list was and stays empty.
+                  setState(() {});
+                },
+                onQuickFiltersCleared: () {
+                  _checkoutFilter = null;
+                  _selectedStatus = null;
+                  _currentPage = 1;
+                  _persistFilters();
+                  _applyFiltersAndSort();
+                  setState(() {});
+                },
                 sortBy: _sortBy,
                 sortAscending: _sortAscending,
                 filtersExpanded: _filtersExpanded,
@@ -721,6 +984,9 @@ class _ItemsScreenState extends ConsumerState<ItemsScreen> {
                   _currentPage = 1;
                   _persistFilters();
                   _applyFiltersAndSort();
+                  // The chip must show its new state even when the filtered
+                  // list was and stays empty.
+                  setState(() {});
                 },
                 onSortChanged: (sortBy, ascending) {
                   _sortBy = sortBy;
@@ -733,45 +999,22 @@ class _ItemsScreenState extends ConsumerState<ItemsScreen> {
                   _selectedDeptId = null;
                   _selectedCategoryId = null;
                   _selectedStatus = null;
+                  _checkoutFilter = null;
                   _searchCtrl.clear();
                   _currentPage = 1;
                   _persistFilters();
                   _applyFiltersAndSort();
+                  setState(() {});
                 },
               ),
             ),
           ),
 
-          // Quick Actions
+          // Quick Stats: one quiet card.
           SliverToBoxAdapter(
             child: Padding(
-              padding: EdgeInsets.only(
-                left: ResponsiveHelper.responsivePadding(context).left,
-                right: ResponsiveHelper.responsivePadding(context).right,
-                bottom: AppSpacing.lg,
-              ),
-              child: _QuickActionsBar(
-                onAddNew: () => Navigator.of(context).pushNamed('/items/add'),
-                onScan: () => Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => const QrScannerScreen(),
-                  ),
-                ),
-                onGenerateQr: () => Navigator.of(context)
-                    .pushNamed(BulkQrPrintScreen.routeName),
-                onBulkAssign: () => Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => const BulkAssignScreen(),
-                  ),
-                ),
-                onAdvancedSearch: () {
-                  Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => AllItemsScreen(items: items),
-                    ),
-                  );
-                },
-              ),
+              padding: EdgeInsets.fromLTRB(hPad, 14, hPad, 0),
+              child: _QuickStatsCard(stats: stats, allLoaded: _allLoaded),
             ),
           ),
 
@@ -797,12 +1040,12 @@ class _ItemsScreenState extends ConsumerState<ItemsScreen> {
             )
           else if (_isGridView)
             SliverPadding(
-              padding: ResponsiveHelper.responsivePadding(context),
+              padding: EdgeInsets.fromLTRB(hPad, 16, hPad, 0),
               sliver: SliverGrid(
                 gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                   crossAxisCount: ResponsiveHelper.gridColumns(context),
-                  crossAxisSpacing: ResponsiveHelper.responsiveSpacing(context),
-                  mainAxisSpacing: ResponsiveHelper.responsiveSpacing(context),
+                  crossAxisSpacing: 12,
+                  mainAxisSpacing: 12,
                   childAspectRatio:
                       ResponsiveHelper.isMobile(context) ? 0.75 : 0.85,
                 ),
@@ -814,8 +1057,8 @@ class _ItemsScreenState extends ConsumerState<ItemsScreen> {
                       key: ValueKey(item.id),
                       child: _ItemCard(
                         item: item,
-                        departmentLabel: _departmentLabelFor(item),
-                        categoryLabel: _categoryLabelFor(item),
+                        departmentLabel: _placeLabelFor(item),
+                        onDetailClosed: () => _onItemDetailClosed(item.id),
                       ),
                     );
                   },
@@ -835,11 +1078,7 @@ class _ItemsScreenState extends ConsumerState<ItemsScreen> {
             )
           else
             SliverPadding(
-              padding: EdgeInsets.only(
-                left: ResponsiveHelper.responsivePadding(context).left,
-                right: ResponsiveHelper.responsivePadding(context).right,
-                top: AppSpacing.md,
-              ),
+              padding: EdgeInsets.fromLTRB(hPad, 16, hPad, 0),
               sliver: SliverList(
                 delegate: SliverChildBuilderDelegate(
                   (context, index) {
@@ -848,13 +1087,11 @@ class _ItemsScreenState extends ConsumerState<ItemsScreen> {
                     return RepaintBoundary(
                       key: ValueKey(item.id),
                       child: Padding(
-                        padding: EdgeInsets.only(
-                          bottom: ResponsiveHelper.responsiveSpacing(context),
-                        ),
+                        padding: const EdgeInsets.only(bottom: 10),
                         child: _EnhancedItemCard(
                           item: item,
-                          departmentLabel: _departmentLabelFor(item),
-                          categoryLabel: _categoryLabelFor(item),
+                          departmentLabel: _placeLabelFor(item),
+                          onDetailClosed: () => _onItemDetailClosed(item.id),
                         ),
                       ),
                     );
@@ -892,132 +1129,78 @@ class _ItemsScreenState extends ConsumerState<ItemsScreen> {
                 onPageChanged: (page) => setState(() => _currentPage = page),
               ),
             ),
-          SliverToBoxAdapter(
-            child: SizedBox(
-              height: rootShellTabScrollBottomInset(context, compact: compact),
-            ),
-          ),
+          SliverToBoxAdapter(child: SizedBox(height: bottomInset)),
         ],
       ),
     );
   }
 }
 
-class _QuickStatsGrid extends StatelessWidget {
-  const _QuickStatsGrid({
-    required this.stats,
-    required this.totalLoaded,
-    required this.allLoaded,
-  });
+/// The list's headline numbers in one quiet white card.
+class _QuickStatsCard extends StatelessWidget {
+  const _QuickStatsCard({required this.stats, required this.allLoaded});
 
   final Map<String, int> stats;
-  final int totalLoaded;
   final bool allLoaded;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final statItems = [
-      _StatItem(
-        'Total${allLoaded ? '' : '+'}',
-        stats['total'] ?? 0,
-        Icons.inventory_2,
-        theme.colorScheme.primary,
-      ),
-      _StatItem('Assigned', stats['assigned'] ?? 0, Icons.person,
-          AppTheme.statusAssigned),
-      _StatItem('Available', stats['available'] ?? 0, Icons.check_circle,
-          AppTheme.statusAvailable),
-      _StatItem('Maintenance', stats['maintenance'] ?? 0, Icons.build,
-          AppTheme.statusMaintenance),
+    final entries = <(String, int)>[
+      ('Total${allLoaded ? '' : '+'}', stats['total'] ?? 0),
+      ('Assigned', stats['assigned'] ?? 0),
+      ('Available', stats['available'] ?? 0),
+      ('Maintenance', stats['maintenance'] ?? 0),
     ];
 
-    final cross = ResponsiveHelper.metricsGridColumns(context);
-    final spacing = ResponsiveHelper.responsiveSpacing(context);
-    final aspect = ResponsiveHelper.isMobile(context) ? 1.3 : 1.4;
-
-    // Shrink-wrapped GridView inside a sliver can over-report height and leave
-    // a large blank band before the next sliver. Pin exact height instead.
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final maxW = constraints.maxWidth;
-        final tileW = (maxW - spacing * (cross - 1)) / cross;
-        final tileH = tileW / aspect;
-        final rows = (statItems.length / cross).ceil();
-        final gridH = rows * tileH + (rows > 1 ? (rows - 1) * spacing : 0);
-
-        return SizedBox(
-          height: gridH,
-          child: GridView.builder(
-            physics: const NeverScrollableScrollPhysics(),
-            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: cross,
-              crossAxisSpacing: spacing,
-              mainAxisSpacing: spacing,
-              mainAxisExtent: tileH,
-            ),
-            itemCount: statItems.length,
-            itemBuilder: (context, index) {
-              final item = statItems[index];
-              return Card(
-                shape: RoundedRectangleBorder(
-                  borderRadius: AppSpacing.roundedXl,
-                  side: const BorderSide(color: Color(0xFFE5E5E5), width: 1),
-                ),
+    return PorcelainCard(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 14),
+      child: IntrinsicHeight(
+        child: Row(
+          children: [
+            for (var i = 0; i < entries.length; i++) ...[
+              if (i > 0)
+                const VerticalDivider(
+                    width: 1, thickness: 1, color: AppTheme.lightBorder),
+              Expanded(
                 child: Padding(
-                  padding: ResponsiveHelper.cardPadding(context),
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
                   child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisAlignment: MainAxisAlignment.center,
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(
-                        item.icon,
-                        size: ResponsiveHelper.iconSize(context, baseSize: 28),
-                        color: item.color,
-                      ),
-                      SizedBox(
-                          height: ResponsiveHelper.responsiveSpacing(context)),
                       Text(
-                        '${item.value}',
-                        style: Theme.of(context)
-                            .textTheme
-                            .headlineSmall
-                            ?.copyWith(
-                              fontWeight: FontWeight.bold,
-                              color: item.color,
-                              fontSize:
-                                  ResponsiveHelper.isMobile(context) ? 18 : 22,
-                            ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        item.label,
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                              fontSize:
-                                  ResponsiveHelper.isMobile(context) ? 11 : 12,
-                            ),
-                        maxLines: 2,
+                        porcelainCount(entries[i].$2),
+                        maxLines: 1,
                         overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 20,
+                          height: 1.15,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -0.5,
+                          color: AppTheme.primary,
+                          fontFeatures: [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        entries[i].$1,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: AppTheme.lightTextSecondary,
+                        ),
                       ),
                     ],
                   ),
                 ),
-              );
-            },
-          ),
-        );
-      },
+              ),
+            ],
+          ],
+        ),
+      ),
     );
   }
-}
-
-class _StatItem {
-  const _StatItem(this.label, this.value, this.icon, this.color);
-
-  final String label;
-  final int value;
-  final IconData icon;
-  final Color color;
 }
 
 // ── Loading progress banner ──────────────────────────────────────────────────
@@ -1035,12 +1218,12 @@ class _LoadingProgressBanner extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+      padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
         decoration: BoxDecoration(
-          color: theme.colorScheme.surfaceContainerHighest,
-          borderRadius: BorderRadius.circular(10),
+          color: AppTheme.lightSurface,
+          borderRadius: BorderRadius.circular(22),
         ),
         child: Row(
           children: [
@@ -1158,12 +1341,9 @@ class _PaginationBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
-      decoration: const BoxDecoration(
-        border: Border(top: BorderSide(color: AppTheme.lightBorder)),
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
       child: Align(
-        alignment: Alignment.centerRight,
+        alignment: Alignment.center,
         child: SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           child: Row(
@@ -1222,15 +1402,16 @@ class _PageNumberButton extends StatelessWidget {
       height: 40,
       child: Material(
         color: isActive ? AppTheme.primary : Colors.transparent,
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(20),
         child: InkWell(
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(20),
           onTap: isActive ? null : onTap,
           child: Center(
             child: Text(
               '$page',
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                     color: isActive ? Colors.white : cs.onSurface,
+                    fontWeight: FontWeight.w700,
                   ),
             ),
           ),
@@ -1280,11 +1461,10 @@ class _PageArrowButton extends StatelessWidget {
       child: Material(
         color: cs.surface,
         shape: RoundedRectangleBorder(
-          side: const BorderSide(color: AppTheme.lightBorder),
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(20),
         ),
         child: InkWell(
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(20),
           onTap: enabled ? onTap : null,
           child: Icon(
             icon,
@@ -1297,14 +1477,21 @@ class _PageArrowButton extends StatelessWidget {
   }
 }
 
+/// Search pill, quick filter chips and the collapsible filter panel.
 class _EnhancedFiltersBar extends StatelessWidget {
   const _EnhancedFiltersBar({
+    required this.horizontalPadding,
     required this.searchController,
     required this.departments,
     required this.categories,
     required this.selectedDeptId,
     required this.selectedCategoryId,
     required this.selectedStatus,
+    required this.checkoutFilter,
+    required this.outCount,
+    required this.overdueCount,
+    required this.onCheckoutFilterChanged,
+    required this.onQuickFiltersCleared,
     required this.sortBy,
     required this.sortAscending,
     required this.filtersExpanded,
@@ -1316,12 +1503,21 @@ class _EnhancedFiltersBar extends StatelessWidget {
     required this.onClear,
   });
 
+  final double horizontalPadding;
   final TextEditingController searchController;
   final List<Department> departments;
   final List<Category> categories;
   final String? selectedDeptId;
   final String? selectedCategoryId;
   final String? selectedStatus;
+  final String? checkoutFilter;
+  final int outCount;
+  final int overdueCount;
+  final ValueChanged<String?> onCheckoutFilterChanged;
+
+  /// "All": clears the check-out and status chips, leaving search, department
+  /// and category as they are.
+  final VoidCallback onQuickFiltersCleared;
   final String sortBy;
   final bool sortAscending;
   final bool filtersExpanded;
@@ -1332,7 +1528,6 @@ class _EnhancedFiltersBar extends StatelessWidget {
   final void Function(String, bool) onSortChanged;
   final VoidCallback onClear;
 
-  static const _statusOptions = <String>['', ...ItemStatus.all];
   static const _sortOptions = <String>[
     'name',
     'assetId',
@@ -1345,77 +1540,100 @@ class _EnhancedFiltersBar extends StatelessWidget {
     final hasActiveFilters = selectedDeptId != null ||
         selectedCategoryId != null ||
         selectedStatus != null ||
+        checkoutFilter != null ||
         searchController.text.trim().isNotEmpty;
+    // Filters that live in the panel, so are not visible as chips.
+    final panelFiltersActive =
+        selectedDeptId != null || selectedCategoryId != null;
+    final outSelected =
+        checkoutFilter == _ItemsScreenState._checkoutFilterOut;
+    final overdueSelected =
+        checkoutFilter == _ItemsScreenState._checkoutFilterOverdue;
 
-    return Card(
-      shape: RoundedRectangleBorder(
-        borderRadius: AppSpacing.roundedXl,
-        side: const BorderSide(color: Color(0xFFE5E5E5), width: 1),
+    final chips = <Widget>[
+      PorcelainFilterChip(
+        label: 'All',
+        selected: checkoutFilter == null && selectedStatus == null,
+        onTap: onQuickFiltersCleared,
       ),
-      child: Column(
-        children: [
-          // Search Bar
-          Padding(
-            padding: ResponsiveHelper.cardPadding(context),
-            child: Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: searchController,
-                    decoration: InputDecoration(
-                      labelText: 'Search items...',
-                      hintText: 'Search by name, asset ID, or description',
-                      prefixIcon: const Icon(Icons.search),
-                      suffixIcon: searchController.text.isNotEmpty
-                          ? IconButton(
-                              icon: const Icon(Icons.clear),
-                              onPressed: () {
-                                searchController.clear();
-                              },
-                            )
-                          : null,
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                IconButton(
-                  icon: Icon(
-                      filtersExpanded ? Icons.expand_less : Icons.expand_more),
-                  tooltip: filtersExpanded ? 'Hide Filters' : 'Show Filters',
-                  onPressed: onFiltersToggle,
-                ),
-                if (hasActiveFilters)
-                  IconButton(
-                    icon: const Icon(Icons.clear_all),
-                    tooltip: 'Clear All Filters',
-                    onPressed: onClear,
-                    color: Theme.of(context).colorScheme.error,
-                  ),
-              ],
+      PorcelainFilterChip(
+        label: 'Checked out',
+        count: outCount,
+        selected: outSelected,
+        onTap: () => onCheckoutFilterChanged(
+          outSelected ? null : _ItemsScreenState._checkoutFilterOut,
+        ),
+      ),
+      PorcelainFilterChip(
+        label: 'Overdue',
+        count: overdueCount,
+        selected: overdueSelected,
+        onTap: () => onCheckoutFilterChanged(
+          overdueSelected ? null : _ItemsScreenState._checkoutFilterOverdue,
+        ),
+      ),
+      for (final status in ItemStatus.all)
+        PorcelainFilterChip(
+          label: ItemStatus.label(status),
+          selected: selectedStatus == status,
+          onTap: () =>
+              onStatusChanged(selectedStatus == status ? null : status),
+        ),
+      if (hasActiveFilters)
+        PorcelainFilterChip(
+          label: 'Clear all',
+          icon: Icons.close_rounded,
+          selected: false,
+          onTap: onClear,
+        ),
+    ];
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
+          child: PorcelainSearchField(
+            controller: searchController,
+            hintText: 'Name, asset ID or description',
+            trailing: PorcelainFieldButton(
+              icon: Icons.tune_rounded,
+              tooltip: filtersExpanded ? 'Hide filters' : 'Show filters',
+              active: filtersExpanded || panelFiltersActive,
+              onPressed: onFiltersToggle,
             ),
           ),
+        ),
+        const SizedBox(height: 14),
+        SizedBox(
+          height: 42,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
+            itemCount: chips.length,
+            separatorBuilder: (_, __) => const SizedBox(width: 8),
+            itemBuilder: (_, index) => chips[index],
+          ),
+        ),
 
-          // Filters (Collapsible)
-          if (filtersExpanded) ...[
-            const Divider(height: 1),
-            Padding(
-              padding: ResponsiveHelper.cardPadding(context),
+        // Filters (collapsible): department, category and sort.
+        if (filtersExpanded)
+          Padding(
+            padding: EdgeInsets.fromLTRB(
+                horizontalPadding, 14, horizontalPadding, 0),
+            child: PorcelainCard(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Filters & Sort',
-                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                          fontWeight: FontWeight.bold,
-                        ),
+                    'Filters and sort',
+                    style: Theme.of(context).textTheme.titleMedium,
                   ),
-                  SizedBox(height: ResponsiveHelper.responsiveSpacing(context)),
+                  const SizedBox(height: 14),
                   Wrap(
                     spacing: 12,
                     runSpacing: 12,
+                    crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
                       SizedBox(
                         width: ResponsiveHelper.isMobile(context)
@@ -1424,10 +1642,8 @@ class _EnhancedFiltersBar extends StatelessWidget {
                         child: DropdownButtonFormField<String>(
                           value: selectedDeptId ?? '',
                           isExpanded: true,
-                          decoration: const InputDecoration(
-                            labelText: 'Department',
-                            border: OutlineInputBorder(),
-                          ),
+                          decoration:
+                              const InputDecoration(labelText: 'Department'),
                           items: <DropdownMenuItem<String>>[
                             const DropdownMenuItem(
                                 value: '', child: Text('All Departments')),
@@ -1446,10 +1662,8 @@ class _EnhancedFiltersBar extends StatelessWidget {
                         child: DropdownButtonFormField<String>(
                           value: selectedCategoryId ?? '',
                           isExpanded: true,
-                          decoration: const InputDecoration(
-                            labelText: 'Category',
-                            border: OutlineInputBorder(),
-                          ),
+                          decoration:
+                              const InputDecoration(labelText: 'Category'),
                           items: <DropdownMenuItem<String>>[
                             const DropdownMenuItem(
                                 value: '', child: Text('All Categories')),
@@ -1461,686 +1675,162 @@ class _EnhancedFiltersBar extends StatelessWidget {
                           onChanged: onCategoryChanged,
                         ),
                       ),
-                      SizedBox(
-                        width: ResponsiveHelper.isMobile(context)
-                            ? double.infinity
-                            : 180,
-                        child: DropdownButtonFormField<String>(
-                          value: selectedStatus ?? '',
-                          isExpanded: true,
-                          decoration: const InputDecoration(
-                            labelText: 'Status',
-                            border: OutlineInputBorder(),
+                      Row(
+                        mainAxisSize: ResponsiveHelper.isMobile(context)
+                            ? MainAxisSize.max
+                            : MainAxisSize.min,
+                        children: [
+                          Flexible(
+                            child: SizedBox(
+                              width: ResponsiveHelper.isMobile(context)
+                                  ? double.infinity
+                                  : 180,
+                              child: DropdownButtonFormField<String>(
+                                value: sortBy,
+                                isExpanded: true,
+                                decoration: const InputDecoration(
+                                    labelText: 'Sort by'),
+                                items: _sortOptions
+                                    .map(
+                                      (s) => DropdownMenuItem(
+                                        value: s,
+                                        child: Text(s == 'purchaseDate'
+                                            ? 'Purchase Date'
+                                            : s == 'assetId'
+                                                ? 'Asset ID'
+                                                : s
+                                                        .substring(0, 1)
+                                                        .toUpperCase() +
+                                                    s.substring(1)),
+                                      ),
+                                    )
+                                    .toList(),
+                                onChanged: (value) {
+                                  if (value != null) {
+                                    onSortChanged(value, sortAscending);
+                                  }
+                                },
+                              ),
+                            ),
                           ),
-                          items: _statusOptions
-                              .map(
-                                (s) => DropdownMenuItem(
-                                  value: s,
-                                  child: Text(s.isEmpty
-                                      ? 'All Statuses'
-                                      : ItemStatus.label(s)),
-                                ),
-                              )
-                              .toList(),
-                          onChanged: onStatusChanged,
-                        ),
-                      ),
-                      SizedBox(
-                        width: ResponsiveHelper.isMobile(context)
-                            ? double.infinity
-                            : 180,
-                        child: DropdownButtonFormField<String>(
-                          value: sortBy,
-                          isExpanded: true,
-                          decoration: const InputDecoration(
-                            labelText: 'Sort By',
-                            border: OutlineInputBorder(),
+                          const SizedBox(width: 8),
+                          PorcelainFieldButton(
+                            icon: sortAscending
+                                ? Icons.arrow_upward_rounded
+                                : Icons.arrow_downward_rounded,
+                            tooltip: sortAscending ? 'Ascending' : 'Descending',
+                            onPressed: () =>
+                                onSortChanged(sortBy, !sortAscending),
                           ),
-                          items: _sortOptions
-                              .map(
-                                (s) => DropdownMenuItem(
-                                  value: s,
-                                  child: Text(s == 'purchaseDate'
-                                      ? 'Purchase Date'
-                                      : s.substring(0, 1).toUpperCase() +
-                                          s.substring(1)),
-                                ),
-                              )
-                              .toList(),
-                          onChanged: (value) {
-                            if (value != null) {
-                              onSortChanged(value, sortAscending);
-                            }
-                          },
-                        ),
-                      ),
-                      IconButton(
-                        icon: Icon(sortAscending
-                            ? Icons.arrow_upward
-                            : Icons.arrow_downward),
-                        tooltip: sortAscending ? 'Ascending' : 'Descending',
-                        onPressed: () {
-                          onSortChanged(sortBy, !sortAscending);
-                        },
+                        ],
                       ),
                     ],
                   ),
                 ],
               ),
             ),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-class _QuickActionsBar extends StatelessWidget {
-  const _QuickActionsBar({
-    required this.onAddNew,
-    required this.onScan,
-    required this.onGenerateQr,
-    required this.onBulkAssign,
-    required this.onAdvancedSearch,
-  });
-
-  final VoidCallback onAddNew;
-  final VoidCallback onScan;
-  final VoidCallback onGenerateQr;
-  final VoidCallback onBulkAssign;
-  final VoidCallback onAdvancedSearch;
-
-  @override
-  Widget build(BuildContext context) {
-    return Wrap(
-      spacing: ResponsiveHelper.responsiveSpacing(context),
-      runSpacing: ResponsiveHelper.responsiveSpacing(context),
-      children: [
-        FilledButton.icon(
-          onPressed: onAddNew,
-          icon: const Icon(Icons.add),
-          label: const Text('Add Item'),
-          style: FilledButton.styleFrom(
-            padding: EdgeInsets.symmetric(
-              horizontal: ResponsiveHelper.isMobile(context) ? 16 : 24,
-              vertical: 12,
-            ),
           ),
-        ),
-        OutlinedButton.icon(
-          onPressed: onScan,
-          icon: const Icon(Icons.qr_code_scanner),
-          label: const Text('Scan QR'),
-          style: OutlinedButton.styleFrom(
-            padding: EdgeInsets.symmetric(
-              horizontal: ResponsiveHelper.isMobile(context) ? 16 : 24,
-              vertical: 12,
-            ),
-          ),
-        ),
-        OutlinedButton.icon(
-          onPressed: onAdvancedSearch,
-          icon: const Icon(Icons.search),
-          label: const Text('Advanced Search'),
-          style: OutlinedButton.styleFrom(
-            padding: EdgeInsets.symmetric(
-              horizontal: ResponsiveHelper.isMobile(context) ? 16 : 24,
-              vertical: 12,
-            ),
-          ),
-        ),
-        OutlinedButton.icon(
-          onPressed: onGenerateQr,
-          icon: const Icon(Icons.qr_code_2),
-          label: const Text('Generate QR'),
-          style: OutlinedButton.styleFrom(
-            padding: EdgeInsets.symmetric(
-              horizontal: ResponsiveHelper.isMobile(context) ? 16 : 24,
-              vertical: 12,
-            ),
-          ),
-        ),
-        ItemManagementOnly(
-          child: OutlinedButton.icon(
-            onPressed: onBulkAssign,
-            icon: const Icon(Icons.grid_view),
-            label: const Text('Bulk Assign'),
-            style: OutlinedButton.styleFrom(
-              padding: EdgeInsets.symmetric(
-                horizontal: ResponsiveHelper.isMobile(context) ? 16 : 24,
-                vertical: 12,
-              ),
-            ),
-          ),
-        ),
       ],
     );
   }
 }
 
+/// The item's photo for a row tile or grid card, or null when it has none
+/// (the tile then shows its neutral icon).
+Widget? _itemPhoto(
+  InventoryItem item, {
+  required int cacheWidth,
+  double? size,
+}) {
+  final url = item.thumbnailUrl;
+  if (url == null || url.isEmpty) return null;
+  return CachedNetworkImage(
+    imageUrl: url,
+    width: size ?? double.infinity,
+    height: size ?? double.infinity,
+    fit: BoxFit.cover,
+    cacheManager: _imageCacheManager,
+    // Decode small: a row thumb is 48px and a grid photo ~200px wide, so
+    // thousands of them fit in the image cache instead of a few full-size
+    // bitmaps evicting each other.
+    memCacheWidth: cacheWidth,
+    // Keep showing the previously-decoded image when the widget is rebuilt,
+    // and no fade, so scrolling back to a seen item never flashes.
+    useOldImageOnUrlChange: true,
+    fadeInDuration: Duration.zero,
+    fadeOutDuration: Duration.zero,
+    httpHeaders: const {
+      'Cache-Control': 'max-age=2592000', // 30 days
+    },
+    placeholder: (context, url) => const SizedBox.shrink(),
+    errorWidget: (context, url, error) => const Icon(
+      Icons.broken_image_outlined,
+      size: 20,
+      color: AppTheme.lightTextSecondary,
+    ),
+  );
+}
+
+/// Grid card for one item.
 class _ItemCard extends StatelessWidget {
   const _ItemCard({
     required this.item,
     required this.departmentLabel,
-    required this.categoryLabel,
+    this.onDetailClosed,
   });
 
   final InventoryItem item;
   final String departmentLabel;
-  final String categoryLabel;
+
+  /// Called after the item's detail page has been closed.
+  final VoidCallback? onDetailClosed;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final statusColor = context.getStatusColor(item.status);
-
-    return Card(
-      clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(
-        borderRadius: AppSpacing.roundedXl,
-        side: const BorderSide(color: Color(0xFFE5E5E5), width: 1),
-      ),
-      child: InkWell(
-        onTap: () {
-          Navigator.of(context).push(
-            MaterialPageRoute(
-              builder: (_) => ItemDetailScreen(item: item),
-            ),
-          );
-        },
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Image
-            Expanded(
-              flex: 3,
-              child: Container(
-                width: double.infinity,
-                color: theme.colorScheme.surfaceContainerHighest,
-                child: item.thumbnailUrl != null &&
-                        item.thumbnailUrl!.isNotEmpty
-                    ? Builder(
-                        builder: (context) {
-                          final imageUrl = item.thumbnailUrl!;
-                          return CachedNetworkImage(
-                            imageUrl: imageUrl,
-                            fit: BoxFit.cover,
-                            cacheManager: _imageCacheManager,
-                            // Decode at most ~400px wide so the in-memory
-                            // bitmap is small enough that 1000s of items fit
-                            // in PaintingBinding.imageCache (configured to
-                            // 500MB in main.dart). Without this, each thumb
-                            // can be 5+MB decoded and quickly evicts others.
-                            memCacheWidth: 400,
-                            // Keep showing the previously-decoded image when
-                            // the widget is rebuilt — prevents the flash
-                            // back to the placeholder when scrolling away
-                            // and returning to the same item.
-                            useOldImageOnUrlChange: true,
-                            httpHeaders: const {
-                              'Cache-Control': 'max-age=86400', // 24 hours
-                            },
-                            placeholder: (context, url) => Container(
-                              color: theme.colorScheme.surfaceContainerHighest,
-                              child: Center(
-                                child: SizedBox(
-                                  width: 24,
-                                  height: 24,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                    color: theme.colorScheme.primary,
-                                  ),
-                                ),
-                              ),
-                            ),
-                            errorWidget: (context, url, error) {
-                              return Center(
-                                child: Column(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    Icon(
-                                      Icons.broken_image,
-                                      size: 32,
-                                      color: theme.colorScheme.error,
-                                    ),
-                                    const SizedBox(height: 4),
-                                    Text(
-                                      'Image failed',
-                                      style: TextStyle(
-                                        fontSize: 10,
-                                        color: theme.colorScheme.error,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              );
-                            },
-                            // No fade — already-cached images should appear
-                            // instantly with no visible animation when the
-                            // user scrolls back to a previously-seen item.
-                            fadeInDuration: Duration.zero,
-                            fadeOutDuration: Duration.zero,
-                          );
-                        },
-                      )
-                    : Center(
-                        child: Icon(
-                          Icons.inventory_2,
-                          size: 48,
-                          color: theme.colorScheme.outline,
-                        ),
-                      ),
-              ),
-            ),
-            // Content
-            Expanded(
-              flex: 2,
-              child: Padding(
-                padding: ResponsiveHelper.cardPadding(context),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          item.name,
-                          style:
-                              Theme.of(context).textTheme.titleSmall?.copyWith(
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          item.assetId,
-                          style:
-                              Theme.of(context).textTheme.bodySmall?.copyWith(
-                                    color: Theme.of(context)
-                                        .colorScheme
-                                        .onSurfaceVariant,
-                                  ),
-                        ),
-                        if (departmentLabel.isNotEmpty) ...[
-                          const SizedBox(height: 4),
-                          Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                Icons.apartment,
-                                size: 12,
-                                color: theme.colorScheme.onSurface
-                                    .withOpacity(0.6),
-                              ),
-                              const SizedBox(width: 4),
-                              Flexible(
-                                child: Text(
-                                  departmentLabel,
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .bodySmall
-                                      ?.copyWith(
-                                        color: theme.colorScheme.onSurface
-                                            .withOpacity(0.6),
-                                        fontSize: 11,
-                                      ),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                        if (categoryLabel.isNotEmpty) ...[
-                          const SizedBox(height: 4),
-                          Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                Icons.category,
-                                size: 12,
-                                color: theme.colorScheme.onSurface
-                                    .withOpacity(0.6),
-                              ),
-                              const SizedBox(width: 4),
-                              Flexible(
-                                child: Text(
-                                  categoryLabel,
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .bodySmall
-                                      ?.copyWith(
-                                        color: theme.colorScheme.onSurface
-                                            .withOpacity(0.6),
-                                        fontSize: 11,
-                                      ),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                        if (item.assignedTo != null &&
-                            item.assignedTo!.isNotEmpty) ...[
-                          const SizedBox(height: 4),
-                          Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                Icons.person,
-                                size: 12,
-                                color: AppTheme.statusAssigned,
-                              ),
-                              const SizedBox(width: 4),
-                              Flexible(
-                                child: Text(
-                                  item.assignedTo!,
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .bodySmall
-                                      ?.copyWith(
-                                        color: AppTheme.statusAssigned,
-                                        fontSize: 11,
-                                      ),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ],
-                    ),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: AppSpacing.sm,
-                              vertical: AppSpacing.xs),
-                          decoration: BoxDecoration(
-                            color: context.getStatusBgColor(item.status),
-                            borderRadius: AppSpacing.roundedSm,
-                          ),
-                          child: Text(
-                            (item.status ?? 'Unknown')
-                                    .substring(0, 1)
-                                    .toUpperCase() +
-                                (item.status ?? 'Unknown').substring(1),
-                            style: TextStyle(
-                                fontSize: 10,
-                                fontWeight: FontWeight.w600,
-                                color: statusColor),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
+    return PorcelainItemGridCard(
+      item: item,
+      place: departmentLabel,
+      image: _itemPhoto(item, cacheWidth: 400),
+      onTap: () async {
+        await Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) => ItemDetailScreen(item: item),
+          ),
+        );
+        onDetailClosed?.call();
+      },
     );
   }
 }
 
+/// List row for one item.
 class _EnhancedItemCard extends StatelessWidget {
   const _EnhancedItemCard({
     required this.item,
     required this.departmentLabel,
-    required this.categoryLabel,
+    this.onDetailClosed,
   });
 
   final InventoryItem item;
   final String departmentLabel;
-  final String categoryLabel;
 
-  Color _getStatusColor(BuildContext context, String? status) {
-    return context.getStatusColor(status);
-  }
+  /// Called after the item's detail page has been closed.
+  final VoidCallback? onDetailClosed;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final statusColor = _getStatusColor(context, item.status);
-
-    return Card(
-      shape: RoundedRectangleBorder(
-        borderRadius: AppSpacing.roundedXl,
-        side: const BorderSide(color: Color(0xFFE5E5E5), width: 1),
-      ),
-      child: InkWell(
-        onTap: () {
-          Navigator.of(context).push(
-            MaterialPageRoute(
-              builder: (_) => ItemDetailScreen(item: item),
-            ),
-          );
-        },
-        child: Padding(
-          padding: ResponsiveHelper.cardPadding(context),
-          child: Row(
-            children: [
-              // Thumbnail
-              ClipRRect(
-                borderRadius: BorderRadius.circular(12),
-                child: item.thumbnailUrl != null &&
-                        item.thumbnailUrl!.isNotEmpty
-                    ? Builder(
-                        builder: (context) {
-                          final imageUrl = item.thumbnailUrl!;
-                          return CachedNetworkImage(
-                            imageUrl: imageUrl,
-                            width: 80,
-                            height: 80,
-                            fit: BoxFit.cover,
-                            cacheManager: _imageCacheManager,
-                            // List thumbs render at 80x80; decode at 2x retina
-                            // so each in-memory bitmap is ~50KB instead of MBs.
-                            memCacheWidth: 160,
-                            memCacheHeight: 160,
-                            useOldImageOnUrlChange: true,
-                            // Instant when re-entering view from scroll.
-                            fadeInDuration: Duration.zero,
-                            fadeOutDuration: Duration.zero,
-                            httpHeaders: const {
-                              'Cache-Control': 'max-age=2592000', // 30 days
-                            },
-                            placeholder: (context, url) => Container(
-                              width: 80,
-                              height: 80,
-                              color: theme.colorScheme.surfaceContainerHighest,
-                              child: const Center(
-                                child: SizedBox(
-                                  width: 16,
-                                  height: 16,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                  ),
-                                ),
-                              ),
-                            ),
-                            errorWidget: (context, url, error) {
-                              return Container(
-                                width: 80,
-                                height: 80,
-                                color:
-                                    theme.colorScheme.surfaceContainerHighest,
-                                child: Icon(
-                                  Icons.broken_image,
-                                  color: theme.colorScheme.error,
-                                  size: 24,
-                                ),
-                              );
-                            },
-                          );
-                        },
-                      )
-                    : Container(
-                        width: 80,
-                        height: 80,
-                        color: theme.colorScheme.surfaceContainerHighest,
-                        child: Icon(
-                          Icons.inventory_2,
-                          color: theme.colorScheme.outline,
-                        ),
-                      ),
-              ),
-              const SizedBox(width: 16),
-              // Content
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            item.name,
-                            style: Theme.of(context)
-                                .textTheme
-                                .titleMedium
-                                ?.copyWith(
-                                  fontWeight: FontWeight.bold,
-                                ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                        Chip(
-                          label: Text(
-                            (item.status ?? 'Unknown')
-                                    .substring(0, 1)
-                                    .toUpperCase() +
-                                (item.status ?? 'Unknown').substring(1),
-                            style: const TextStyle(
-                                fontSize: 10, fontWeight: FontWeight.bold),
-                          ),
-                          backgroundColor:
-                              context.getStatusBgColor(item.status),
-                          labelStyle: TextStyle(color: statusColor),
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 8, vertical: 4),
-                          visualDensity: VisualDensity.compact,
-                          side: BorderSide.none,
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      'Asset ID: ${item.assetId}',
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: theme.colorScheme.onSurface.withOpacity(0.6),
-                          ),
-                    ),
-                    const SizedBox(height: 4),
-                    Wrap(
-                      spacing: 12,
-                      runSpacing: 4,
-                      children: [
-                        if (departmentLabel.isNotEmpty)
-                          Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(Icons.apartment,
-                                  size: 14,
-                                  color: theme.colorScheme.onSurface
-                                      .withOpacity(0.6)),
-                              const SizedBox(width: 4),
-                              Text(
-                                departmentLabel,
-                                style: Theme.of(context)
-                                    .textTheme
-                                    .bodySmall
-                                    ?.copyWith(
-                                      color: theme.colorScheme.onSurface
-                                          .withOpacity(0.6),
-                                    ),
-                              ),
-                            ],
-                          ),
-                        if (categoryLabel.isNotEmpty)
-                          Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(Icons.category,
-                                  size: 14,
-                                  color: theme.colorScheme.onSurface
-                                      .withOpacity(0.6)),
-                              const SizedBox(width: 4),
-                              Text(
-                                categoryLabel,
-                                style: Theme.of(context)
-                                    .textTheme
-                                    .bodySmall
-                                    ?.copyWith(
-                                      color: theme.colorScheme.onSurface
-                                          .withOpacity(0.6),
-                                    ),
-                              ),
-                            ],
-                          ),
-                        if (item.assignedTo != null &&
-                            item.assignedTo!.isNotEmpty)
-                          Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(Icons.person,
-                                  size: 14, color: AppTheme.statusAssigned),
-                              const SizedBox(width: 4),
-                              Flexible(
-                                child: Text(
-                                  item.assignedTo!,
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .bodySmall
-                                      ?.copyWith(
-                                        color: AppTheme.statusAssigned,
-                                      ),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                            ],
-                          ),
-                        if (item.purchaseDate != null)
-                          Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(Icons.calendar_today,
-                                  size: 14,
-                                  color: theme.colorScheme.onSurface
-                                      .withOpacity(0.6)),
-                              const SizedBox(width: 4),
-                              Text(
-                                DateFormatter.formatDateShort(
-                                    item.purchaseDate),
-                                style: Theme.of(context)
-                                    .textTheme
-                                    .bodySmall
-                                    ?.copyWith(
-                                      color: theme.colorScheme.onSurface
-                                          .withOpacity(0.6),
-                                    ),
-                              ),
-                            ],
-                          ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              Icon(Icons.chevron_right, color: theme.colorScheme.outline),
-            ],
+    return PorcelainItemRow(
+      item: item,
+      place: departmentLabel,
+      image: _itemPhoto(item, cacheWidth: 160, size: 48),
+      onTap: () async {
+        await Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) => ItemDetailScreen(item: item),
           ),
-        ),
-      ),
+        );
+        onDetailClosed?.call();
+      },
     );
   }
 }

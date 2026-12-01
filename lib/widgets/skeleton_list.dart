@@ -21,8 +21,8 @@ class SkeletonList extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final base = isDark ? AppTheme.darkSurfaceVariant : const Color(0xFFE8E8ED);
-    final highlight = isDark ? AppTheme.darkCard : Colors.white;
+    final base = isDark ? AppTheme.darkSurfaceVariant : AppTheme.lightSurfaceVariant;
+    final highlight = isDark ? AppTheme.darkCard : const Color(0xFFF8F8F9);
 
     return Shimmer.fromColors(
       baseColor: base,
@@ -54,8 +54,8 @@ class SkeletonCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final base = isDark ? AppTheme.darkSurfaceVariant : const Color(0xFFE8E8ED);
-    final highlight = isDark ? AppTheme.darkCard : Colors.white;
+    final base = isDark ? AppTheme.darkSurfaceVariant : AppTheme.lightSurfaceVariant;
+    final highlight = isDark ? AppTheme.darkCard : const Color(0xFFF8F8F9);
 
     return Shimmer.fromColors(
       baseColor: base,
@@ -65,7 +65,7 @@ class SkeletonCard extends StatelessWidget {
         width: width,
         decoration: BoxDecoration(
           color: base,
-          borderRadius: AppSpacing.roundedLg,
+          borderRadius: BorderRadius.circular(AppTheme.radiusCard),
         ),
       ),
     );
@@ -86,8 +86,8 @@ class SkeletonStatGrid extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final base = isDark ? AppTheme.darkSurfaceVariant : const Color(0xFFE8E8ED);
-    final highlight = isDark ? AppTheme.darkCard : Colors.white;
+    final base = isDark ? AppTheme.darkSurfaceVariant : AppTheme.lightSurfaceVariant;
+    final highlight = isDark ? AppTheme.darkCard : const Color(0xFFF8F8F9);
 
     return Shimmer.fromColors(
       baseColor: base,
@@ -105,7 +105,7 @@ class SkeletonStatGrid extends StatelessWidget {
         itemBuilder: (_, __) => Container(
           decoration: BoxDecoration(
             color: base,
-            borderRadius: AppSpacing.roundedLg,
+            borderRadius: BorderRadius.circular(22),
           ),
         ),
       ),
@@ -126,7 +126,7 @@ class _SkeletonTile extends StatelessWidget {
           height: height * 0.7,
           decoration: BoxDecoration(
             color: Colors.white,
-            borderRadius: AppSpacing.roundedMd,
+            borderRadius: BorderRadius.circular(16),
           ),
         ),
         AppSpacing.hGapMd,
@@ -140,7 +140,7 @@ class _SkeletonTile extends StatelessWidget {
                 width: double.infinity,
                 decoration: BoxDecoration(
                   color: Colors.white,
-                  borderRadius: AppSpacing.roundedSm,
+                  borderRadius: BorderRadius.circular(999),
                 ),
               ),
               AppSpacing.gapSm,
@@ -149,7 +149,7 @@ class _SkeletonTile extends StatelessWidget {
                 width: 160,
                 decoration: BoxDecoration(
                   color: Colors.white,
-                  borderRadius: AppSpacing.roundedSm,
+                  borderRadius: BorderRadius.circular(999),
                 ),
               ),
             ],

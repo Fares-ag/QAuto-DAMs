@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../theme/app_theme.dart';
+
 /// Shared chrome for the item-detail "edit X" popups (Edit SAP Finance Code,
 /// Edit Shelf Life, Report Issue, etc.) — slides up from the bottom of the
 /// screen as a rounded-top sheet, with a title and two equal-width action
@@ -64,9 +66,10 @@ class StyledActionDialog extends StatelessWidget {
     Widget? prefixIcon,
     Widget? suffixIcon,
   }) {
+    // Pale grey fill on the white sheet, no stroke; an ink ring on focus.
     const border = OutlineInputBorder(
-      borderRadius: BorderRadius.all(Radius.circular(8)),
-      borderSide: BorderSide(color: Color(0xFFD9D9D9)),
+      borderRadius: BorderRadius.all(Radius.circular(18)),
+      borderSide: BorderSide.none,
     );
     return InputDecoration(
       labelText: labelText,
@@ -75,11 +78,11 @@ class StyledActionDialog extends StatelessWidget {
       prefixIcon: prefixIcon,
       suffixIcon: suffixIcon,
       filled: true,
-      fillColor: Colors.white,
+      fillColor: AppTheme.lightSurfaceVariant,
       border: border,
       enabledBorder: border,
       focusedBorder: border.copyWith(
-        borderSide: const BorderSide(color: Colors.black, width: 1.5),
+        borderSide: const BorderSide(color: AppTheme.primary, width: 1.5),
       ),
     );
   }
@@ -95,15 +98,11 @@ class StyledActionDialog extends StatelessWidget {
           EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
       child: Container(
         decoration: const BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-          border: Border(
-            top: BorderSide(color: Color(0xFFE5E5E5)),
-            left: BorderSide(color: Color(0xFFE5E5E5)),
-            right: BorderSide(color: Color(0xFFE5E5E5)),
-          ),
+          color: AppTheme.lightSurface,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(32)),
+          boxShadow: AppTheme.shadowLg,
         ),
-        padding: EdgeInsets.fromLTRB(24, 12, 24, 24 + bottomSafeArea),
+        padding: EdgeInsets.fromLTRB(22, 12, 22, 22 + bottomSafeArea),
         child: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -115,14 +114,18 @@ class StyledActionDialog extends StatelessWidget {
                   height: 4,
                   margin: const EdgeInsets.only(bottom: 16),
                   decoration: BoxDecoration(
-                    color: Theme.of(context).colorScheme.outlineVariant,
+                    color: AppTheme.lightSurfaceDim,
                     borderRadius: BorderRadius.circular(2),
                   ),
                 ),
               ),
               Text(
                 title,
-                style: Theme.of(context).textTheme.headlineSmall,
+                style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                      fontSize: 22,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -0.6,
+                    ),
               ),
               const SizedBox(height: 16),
               content,

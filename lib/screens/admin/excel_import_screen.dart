@@ -3,10 +3,13 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:provider/provider.dart';
-import '../../widgets/permission_guard.dart';
-
+import '../../models/firestore_models.dart';
 import '../../services/excel_vehicle_import_service.dart';
 import '../../services/firebase_services.dart';
+import '../../theme/app_theme.dart';
+import '../../widgets/admin_porcelain.dart';
+import '../../widgets/permission_guard.dart';
+import '../../widgets/porcelain.dart';
 
 class ExcelImportScreen extends StatefulWidget {
   const ExcelImportScreen({super.key});
@@ -28,7 +31,45 @@ class _ExcelImportScreenState extends State<ExcelImportScreen> {
   List<String> _errors = [];
   List<String> _skipped = [];
 
+  // What the selected file contains, read when it is picked so problems show
+  // before anything is written. The import itself reads the file again.
+  List<InventoryItem> _previewItems = const [];
+  int _previewDuplicates = 0;
+  int _previewBlankRows = 0;
+  String? _previewError;
+
   bool get _hasFile => _selectedBytes != null;
+
+  /// A file is chosen and it can be imported (it has readable rows).
+  bool get _canImport =>
+      _hasFile && !_isImporting && _previewError == null;
+
+  void _readPreview(Uint8List bytes) {
+    try {
+      final parsed = ExcelVehicleImportService.parseBytes(bytes);
+      _previewItems = parsed.items;
+      _previewDuplicates = parsed.duplicateRows.length;
+      _previewBlankRows = parsed.blankRowsSkipped;
+      _previewError = null;
+    } catch (e) {
+      _previewItems = const [];
+      _previewDuplicates = 0;
+      _previewBlankRows = 0;
+      _previewError = e.toString();
+    }
+  }
+
+  void _removeFile() {
+    setState(() {
+      _selectedBytes = null;
+      _selectedFileName = null;
+      _status = null;
+      _previewItems = const [];
+      _previewDuplicates = 0;
+      _previewBlankRows = 0;
+      _previewError = null;
+    });
+  }
 
   Future<void> _pickFile() async {
     try {
@@ -58,6 +99,7 @@ class _ExcelImportScreenState extends State<ExcelImportScreen> {
         _errorCount = 0;
         _errors = [];
         _skipped = [];
+        _readPreview(bytes);
       });
     } catch (e) {
       if (mounted) {
@@ -196,260 +238,512 @@ class _ExcelImportScreenState extends State<ExcelImportScreen> {
   }
 
   Widget _buildScaffold(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Import from Excel'),
-        actions: [
-          ItemManagementOnly(
-            child: (_hasFile && !_isImporting)
-                ? IconButton(
-                    icon: const Icon(Icons.upload),
-                    tooltip: 'Import',
-                    onPressed: _importFile,
-                  )
-                : const SizedBox.shrink(),
+    return AdminPage(
+      title: 'Import',
+      eyebrow: 'Vehicles from Excel',
+      maxWidth: 760,
+      body: ItemManagementOnly(
+        showError: true,
+        child: ListView(
+          padding: adminListPadding(context),
+          children: [
+            _stepTitle('1', 'Choose a file'),
+            _buildChooseCard(),
+            const SizedBox(height: 26),
+            _stepTitle('2', 'Check what will be imported'),
+            _buildCheckCard(),
+            const SizedBox(height: 26),
+            _stepTitle('3', 'Results'),
+            _buildResultsCard(),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _stepTitle(String number, String title) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(4, 0, 4, 10),
+      child: Row(
+        children: [
+          Container(
+            width: 26,
+            height: 26,
+            alignment: Alignment.center,
+            decoration: const BoxDecoration(
+              color: AppTheme.primary,
+              shape: BoxShape.circle,
+            ),
+            child: Text(
+              number,
+              style: const TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w800,
+                color: Colors.white,
+              ),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              title,
+              style: const TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w800,
+                letterSpacing: -0.3,
+                color: AppTheme.primary,
+              ),
+            ),
           ),
         ],
       ),
-      body: ItemManagementOnly(
-        showError: true,
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Import Vehicles from Excel',
-                        style: Theme.of(context).textTheme.titleLarge,
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        'Select an Excel file (.xlsx) with the vehicle list to import into the inventory.',
-                        style: Theme.of(context).textTheme.bodyMedium,
-                      ),
-                      const SizedBox(height: 16),
-                      OutlinedButton.icon(
-                        onPressed: _isImporting ? null : _pickFile,
-                        icon: const Icon(Icons.folder_open),
-                        label: const Text('Select Excel File'),
-                      ),
-                      if (_hasFile) ...[
-                        const SizedBox(height: 16),
-                        Container(
-                          padding: const EdgeInsets.all(12),
-                          decoration: BoxDecoration(
-                            color: Theme.of(context).colorScheme.surfaceContainerHighest,
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(color: Theme.of(context).colorScheme.outline),
-                          ),
-                          child: Row(
-                            children: [
-                              Icon(Icons.check_circle, color: Theme.of(context).colorScheme.primary),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      'File selected',
-                                      style: Theme.of(context).textTheme.titleSmall,
-                                    ),
-                                    Text(
-                                      _selectedFileName ?? 'Excel file',
-                                      style: Theme.of(context).textTheme.bodySmall,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              IconButton(
-                                icon: const Icon(Icons.close),
-                                tooltip: 'Remove file',
-                                onPressed: _isImporting
-                                    ? null
-                                    : () {
-                                        setState(() {
-                                          _selectedBytes = null;
-                                          _selectedFileName = null;
-                                          _status = null;
-                                        });
-                                      },
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
+    );
+  }
+
+  static const _muted = TextStyle(
+    fontSize: 14,
+    height: 1.45,
+    fontWeight: FontWeight.w500,
+    color: AppTheme.lightTextSecondary,
+  );
+
+  Widget _buildChooseCard() {
+    return PorcelainCard(
+      padding: const EdgeInsets.all(18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          CustomPaint(
+            foregroundPainter: const _DashedRectPainter(),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 28),
+              decoration: BoxDecoration(
+                color: AppTheme.lightBg,
+                borderRadius: BorderRadius.circular(20),
               ),
-              if (_isImporting || _status != null) ...[
-                const SizedBox(height: 16),
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        if (_isImporting) ...[
-                          const LinearProgressIndicator(),
-                          const SizedBox(height: 12),
-                        ],
-                        Text(
-                          _status ?? 'Ready',
-                          style: Theme.of(context).textTheme.bodyLarge,
-                        ),
-                        if (_importedCount > 0 ||
-                            _skippedCount > 0 ||
-                            _errorCount > 0) ...[
-                          const SizedBox(height: 12),
-                          Wrap(
-                            spacing: 8,
-                            runSpacing: 8,
-                            children: [
-                              if (_importedCount > 0)
-                                Chip(
-                                  label: Text('✓ $_importedCount imported'),
-                                  backgroundColor: Theme.of(context).colorScheme.primaryContainer,
-                                ),
-                              if (_skippedCount > 0)
-                                Chip(
-                                  label: Text('$_skippedCount skipped'),
-                                  backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest,
-                                ),
-                              if (_errorCount > 0)
-                                Chip(
-                                  label: Text('✗ $_errorCount errors'),
-                                  backgroundColor: Theme.of(context).colorScheme.errorContainer,
-                                ),
-                            ],
-                          ),
-                        ],
-                      ],
+              child: Column(
+                children: [
+                  const AdminIconTile(Icons.table_chart_outlined),
+                  const SizedBox(height: 12),
+                  Text(
+                    _hasFile
+                        ? (_selectedFileName ?? 'Excel file')
+                        : 'An Excel file (.xlsx) with the vehicle list',
+                    textAlign: TextAlign.center,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w800,
+                      color: AppTheme.primary,
                     ),
                   ),
-                ),
-              ],
-              if (_skipped.isNotEmpty) ...[
-                const SizedBox(height: 16),
-                Card(
-                  child: ExpansionTile(
-                    title: Text('Skipped rows (${_skipped.length})'),
-                    leading: const Icon(Icons.info_outline),
+                  const SizedBox(height: 4),
+                  Text(
+                    _hasFile
+                        ? 'File selected'
+                        : 'The first sheet is read. Legacy .xls files are '
+                            'not supported.',
+                    textAlign: TextAlign.center,
+                    style: _muted.copyWith(fontSize: 13),
+                  ),
+                  const SizedBox(height: 16),
+                  Wrap(
+                    alignment: WrapAlignment.center,
+                    spacing: 8,
+                    runSpacing: 8,
                     children: [
-                      Padding(
-                        padding: const EdgeInsets.all(16),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            for (final message in _skipped.take(10))
-                              Padding(
-                                padding: const EdgeInsets.only(bottom: 8),
-                                child: Text(
-                                  message,
-                                  style: Theme.of(context).textTheme.bodySmall,
-                                ),
-                              ),
-                            if (_skipped.length > 10)
-                              Text(
-                                '…and ${_skipped.length - 10} more',
-                                style: Theme.of(context).textTheme.bodySmall,
-                              ),
-                          ],
+                      if (_hasFile)
+                        OutlinedButton.icon(
+                          onPressed: _isImporting ? null : _pickFile,
+                          icon: const Icon(Icons.folder_open_rounded, size: 18),
+                          label: const Text('Choose another file'),
+                        )
+                      else
+                        AdminPrimaryButton(
+                          label: 'Choose .xlsx file',
+                          icon: Icons.folder_open_rounded,
+                          onPressed: _isImporting ? null : _pickFile,
+                        ),
+                      if (_hasFile)
+                        TextButton(
+                          onPressed: _isImporting ? null : _removeFile,
+                          child: const Text('Remove file'),
+                        ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildCheckCard() {
+    final theme = Theme.of(context);
+    const columns = [
+      'Plate (or License Plate): used as the Asset ID',
+      'Name (or Description): item name',
+      'Model: item description',
+      'Assigned To (or Assigned)',
+      'Value (or Current Value)',
+    ];
+
+    Widget formatHelp() {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'The first row of the first sheet must be a header row. '
+            'At least one of Plate, Name or Model is required. '
+            'These column headers are read:',
+            style: _muted,
+          ),
+          const SizedBox(height: 10),
+          for (final col in columns)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Padding(
+                    padding: EdgeInsets.only(top: 2),
+                    child: Icon(Icons.check_rounded,
+                        size: 16, color: AppTheme.primary),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      col,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: AppTheme.primary,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          const SizedBox(height: 6),
+          Text(
+            'Every row is imported as a vehicle: category "vehicles", '
+            'department "fleet", status "In Use". Other columns are ignored. '
+            'Blank rows, rows that repeat an asset ID, and asset IDs '
+            'already in the inventory are skipped.',
+            style: _muted.copyWith(fontSize: 13),
+          ),
+        ],
+      );
+    }
+
+    if (!_hasFile) {
+      return PorcelainCard(padding: const EdgeInsets.all(20), child: formatHelp());
+    }
+
+    final previewError = _previewError;
+    if (previewError != null) {
+      return PorcelainCard(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'This file cannot be imported',
+              style: TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w800,
+                color: AppTheme.primary,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              previewError,
+              style: TextStyle(
+                fontSize: 14,
+                height: 1.45,
+                fontWeight: FontWeight.w600,
+                color: theme.colorScheme.error,
+              ),
+            ),
+            const SizedBox(height: 14),
+            const Divider(height: 1, color: AppTheme.lightBorder),
+            const SizedBox(height: 14),
+            formatHelp(),
+          ],
+        ),
+      );
+    }
+
+    return PorcelainCard(
+      padding: const EdgeInsets.all(20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _CountsRow(
+            counts: [
+              (_previewItems.length, 'rows to import'),
+              (_previewDuplicates, 'repeated IDs'),
+              (_previewBlankRows, 'blank rows'),
+            ],
+          ),
+          if (_previewItems.isNotEmpty) ...[
+            const SizedBox(height: 16),
+            const Divider(height: 1, color: AppTheme.lightBorder),
+            for (final item in _previewItems.take(5))
+              Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        item.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                          color: AppTheme.primary,
                         ),
                       ),
-                    ],
+                    ),
+                    const SizedBox(width: 12),
+                    Text(
+                      item.assetId,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: AppTheme.lightTextSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            if (_previewItems.length > 5)
+              Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: Text(
+                  '\u2026and ${_previewItems.length - 5} more',
+                  style: _muted.copyWith(fontSize: 13),
+                ),
+              ),
+          ],
+          const SizedBox(height: 14),
+          Text(
+            'Asset IDs already in the inventory are skipped during the '
+            'import, so importing the same sheet twice is safe.',
+            style: _muted.copyWith(fontSize: 13),
+          ),
+          if (_canImport && _previewItems.isNotEmpty) ...[
+            const SizedBox(height: 16),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: AdminPrimaryButton(
+                label: 'Import ${_previewItems.length} '
+                    '${_previewItems.length == 1 ? 'row' : 'rows'}',
+                icon: Icons.upload_rounded,
+                onPressed: _importFile,
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildResultsCard() {
+    final started = _isImporting || _status != null;
+    if (!started) {
+      return const PorcelainCard(
+        padding: EdgeInsets.all(20),
+        child: Text(
+          'Imported, skipped and failed counts appear here once the import '
+          'starts.',
+          style: _muted,
+        ),
+      );
+    }
+
+    return PorcelainCard(
+      padding: const EdgeInsets.all(20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (_isImporting) ...[
+            ClipRRect(
+              borderRadius: BorderRadius.circular(3),
+              child: const LinearProgressIndicator(
+                minHeight: 6,
+                color: AppTheme.primary,
+                backgroundColor: AppTheme.lightSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: 14),
+          ],
+          Text(
+            _status ?? 'Ready',
+            style: const TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w800,
+              color: AppTheme.primary,
+            ),
+          ),
+          const SizedBox(height: 16),
+          _CountsRow(
+            counts: [
+              (_importedCount, 'imported'),
+              (_skippedCount, 'skipped'),
+              (_errorCount, 'failed'),
+            ],
+          ),
+          if (_skipped.isNotEmpty)
+            _MessageList(
+              title: 'Skipped rows (${_skipped.length})',
+              messages: _skipped,
+            ),
+          if (_errors.isNotEmpty)
+            _MessageList(
+              title: 'Errors (${_errors.length})',
+              messages: _errors,
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Plain numbers side by side, each over a grey label.
+class _CountsRow extends StatelessWidget {
+  const _CountsRow({required this.counts});
+
+  final List<(int, String)> counts;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        for (final (value, label) in counts)
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '$value',
+                  style: const TextStyle(
+                    fontSize: 28,
+                    height: 1.1,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.8,
+                    color: AppTheme.primary,
+                    fontFeatures: [FontFeature.tabularFigures()],
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  label,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: AppTheme.lightTextSecondary,
                   ),
                 ),
               ],
-              if (_errors.isNotEmpty) ...[
-                const SizedBox(height: 16),
-                Card(
-                  color: Theme.of(context).colorScheme.errorContainer,
-                  child: ExpansionTile(
-                    title: Text('Errors (${_errors.length})'),
-                    leading: Icon(Icons.error_outline, color: Theme.of(context).colorScheme.error),
-                    children: [
-                      Padding(
-                        padding: const EdgeInsets.all(16),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: _errors.take(10).map((error) {
-                            return Padding(
-                              padding: const EdgeInsets.only(bottom: 8),
-                              child: Text(
-                                error,
-                                style: Theme.of(context).textTheme.bodySmall,
-                              ),
-                            );
-                          }).toList(),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-              const SizedBox(height: 24),
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Excel File Format',
-                        style: Theme.of(context).textTheme.titleMedium,
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        'The first row of the first sheet must be a header row. '
-                        'At least one of Plate, Name or Model is required. '
-                        'These column headers are read:',
-                        style: Theme.of(context).textTheme.bodyMedium,
-                      ),
-                      const SizedBox(height: 8),
-                      ...const [
-                        'Plate (or License Plate): used as the Asset ID',
-                        'Name (or Description): item name',
-                        'Model: item description',
-                        'Assigned To (or Assigned)',
-                        'Value (or Current Value)',
-                      ].map((col) => Padding(
-                            padding: const EdgeInsets.only(left: 16, bottom: 4),
-                            child: Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Icon(Icons.check, size: 16, color: Theme.of(context).colorScheme.primary),
-                                const SizedBox(width: 8),
-                                Expanded(
-                                  child: Text(col, style: Theme.of(context).textTheme.bodySmall),
-                                ),
-                              ],
-                            ),
-                          )),
-                      const SizedBox(height: 8),
-                      Text(
-                        'Every row is imported as a vehicle: category "vehicles", '
-                        'department "fleet", status "In Use". Other columns are ignored. '
-                        'Blank rows, rows that repeat an asset ID, and asset IDs '
-                        'already in the inventory are skipped.',
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
-                    ],
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// Collapsible list of row messages (first ten shown).
+class _MessageList extends StatelessWidget {
+  const _MessageList({required this.title, required this.messages});
+
+  final String title;
+  final List<String> messages;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 14),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: AppTheme.lightBg,
+          borderRadius: BorderRadius.circular(18),
+        ),
+        child: ExpansionTile(
+          shape: const Border(),
+          collapsedShape: const Border(),
+          tilePadding: const EdgeInsets.symmetric(horizontal: 16),
+          childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+          expandedCrossAxisAlignment: CrossAxisAlignment.start,
+          iconColor: AppTheme.primary,
+          collapsedIconColor: AppTheme.lightTextSecondary,
+          title: Text(
+            title,
+            style: const TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w800,
+              color: AppTheme.primary,
+            ),
+          ),
+          children: [
+            for (final message in messages.take(10))
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Text(
+                  message,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    height: 1.4,
+                    fontWeight: FontWeight.w600,
+                    color: AppTheme.lightTextSecondary,
                   ),
                 ),
               ),
-            ],
-          ),
+            if (messages.length > 10)
+              Text(
+                '\u2026and ${messages.length - 10} more',
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: AppTheme.lightTextSecondary,
+                ),
+              ),
+          ],
         ),
       ),
     );
   }
 }
 
+/// Dashed rounded outline for the file drop area.
+class _DashedRectPainter extends CustomPainter {
+  const _DashedRectPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = AppTheme.lightBorderStrong
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.5;
+    final path = Path()
+      ..addRRect(RRect.fromRectAndRadius(
+          Offset.zero & size, const Radius.circular(20)));
+    const dash = 7.0;
+    const gap = 5.0;
+    for (final metric in path.computeMetrics()) {
+      var distance = 0.0;
+      while (distance < metric.length) {
+        canvas.drawPath(
+            metric.extractPath(distance, distance + dash), paint);
+        distance += dash + gap;
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}

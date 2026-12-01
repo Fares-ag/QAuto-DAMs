@@ -3,9 +3,9 @@ import 'package:provider/provider.dart';
 
 import '../../models/firestore_models.dart';
 import '../../services/firebase_services.dart';
+import '../../widgets/admin_porcelain.dart';
 import '../../widgets/permission_guard.dart';
 import '../../widgets/skeleton_list.dart';
-import '../../widgets/styled_action_dialog.dart';
 
 class DepartmentManagementScreen extends StatefulWidget {
   const DepartmentManagementScreen({super.key});
@@ -20,37 +20,42 @@ class _DepartmentManagementScreenState extends State<DepartmentManagementScreen>
     final descriptionController = TextEditingController(text: department?.description ?? '');
     final service = context.read<DepartmentService>();
 
-    final result = await StyledActionDialog.show<bool>(
+    final result = await showAdminDialog<bool>(
       context: context,
-      title: department == null ? 'Add Department' : 'Edit Department',
-      content: Column(
+      title: department == null ? 'Add department' : 'Edit department',
+      builder: (dialogContext) => Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          TextField(
-            controller: nameController,
-            decoration: StyledActionDialog.fieldDecoration(
-                labelText: 'Department Name'),
+          AdminField(
+            label: 'Department name',
+            child: TextField(
+              controller: nameController,
+              textCapitalization: TextCapitalization.words,
+              decoration: adminFieldDecoration(hintText: 'For example, Workshop'),
+            ),
           ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: descriptionController,
-            maxLines: 2,
-            decoration:
-                StyledActionDialog.fieldDecoration(labelText: 'Description'),
+          const SizedBox(height: 14),
+          AdminField(
+            label: 'Description',
+            child: TextField(
+              controller: descriptionController,
+              maxLines: 2,
+              decoration: adminFieldDecoration(),
+            ),
           ),
         ],
       ),
-      actions: [
-        OutlinedButton(
-          onPressed: () => Navigator.pop(context, false),
+      actions: (dialogContext) => [
+        TextButton(
+          onPressed: () => Navigator.pop(dialogContext, false),
           child: const Text('Cancel'),
         ),
-        ElevatedButton(
+        AdminPrimaryButton(
+          label: 'Save',
           onPressed: () {
             if (nameController.text.trim().isEmpty) return;
-            Navigator.pop(context, true);
+            Navigator.pop(dialogContext, true);
           },
-          child: const Text('Save'),
         ),
       ],
     );
@@ -72,23 +77,15 @@ class _DepartmentManagementScreenState extends State<DepartmentManagementScreen>
 
   Future<void> _confirmDelete(BuildContext context, Department department) async {
     final service = context.read<DepartmentService>();
-    final confirm = await showDialog<bool>(
+    final confirm = await showAdminConfirm(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Delete Department'),
-        content: Text('Are you sure you want to delete "${department.name}"?'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
-          ElevatedButton(
-            onPressed: () => Navigator.pop(context, true),
-            style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary),
-            child: const Text('Delete'),
-          ),
-        ],
-      ),
+      title: 'Delete department',
+      message: 'Are you sure you want to delete "${department.name}"?',
+      confirmLabel: 'Delete',
+      destructive: true,
     );
 
-    if (confirm == true) {
+    if (confirm) {
       await service.deleteDepartment(department.id);
     }
   }
@@ -96,65 +93,86 @@ class _DepartmentManagementScreenState extends State<DepartmentManagementScreen>
   @override
   Widget build(BuildContext context) {
     final service = context.watch<DepartmentService>();
-    return Scaffold(
-      appBar: AppBar(title: const Text('Department Management')),
-      body: DepartmentManagementOnly(
-        showError: true,
-        child: StreamBuilder<List<Department>>(
-        stream: service.watchDepartments(),
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Padding(
-              padding: EdgeInsets.all(16),
-              child: SkeletonList(itemCount: 8, itemHeight: 64),
-            );
-          }
-          if (snapshot.hasError) {
-            return Center(child: Text('Failed to load departments: ${snapshot.error}'));
-          }
-          final departments = snapshot.data ?? const [];
-          if (departments.isEmpty) {
-            return const Center(child: Text('No departments found.'));
-          }
-          return ListView.separated(
-            padding: const EdgeInsets.symmetric(vertical: 12),
-            itemCount: departments.length,
-            separatorBuilder: (_, __) => const Divider(height: 1),
-            itemBuilder: (context, index) {
-              final department = departments[index];
-              return ListTile(
-                title: Text(department.name),
-                subtitle: Text(department.isActive ? 'Active' : 'Inactive', style: TextStyle(color: department.isActive ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.error)),
-                trailing: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    IconButton(
-                      icon: Icon(department.isActive ? Icons.visibility_off : Icons.visibility),
-                      tooltip: department.isActive ? 'Deactivate' : 'Activate',
-                      onPressed: () => service.setDepartmentStatus(department.id, !department.isActive),
-                    ),
-                    IconButton(
-                      icon: const Icon(Icons.edit),
-                      onPressed: () => _showDepartmentDialog(context, department: department),
-                    ),
-                    IconButton(
-                      icon: Icon(Icons.delete_outline, color: Theme.of(context).colorScheme.error),
-                      onPressed: () => _confirmDelete(context, department),
-                    ),
-                  ],
-                ),
-              );
-            },
+    return StreamBuilder<List<Department>>(
+      stream: service.watchDepartments(),
+      builder: (context, snapshot) {
+        final loading = snapshot.connectionState == ConnectionState.waiting;
+        final departments = snapshot.data ?? const <Department>[];
+
+        Widget body;
+        if (loading) {
+          body = Padding(
+            padding: adminListPadding(context),
+            child: const SkeletonList(itemCount: 8, itemHeight: 64),
           );
-        },
-      ),
-      ),
-      floatingActionButton: DepartmentManagementOnly(
-        child: FloatingActionButton(
-          onPressed: () => _showDepartmentDialog(context),
-          child: const Icon(Icons.add),
-        ),
-      ),
+        } else if (snapshot.hasError) {
+          body = AdminMessage(
+            icon: Icons.wifi_off_rounded,
+            title: 'Could not load departments',
+            message: 'Failed to load departments: ${snapshot.error}',
+          );
+        } else if (departments.isEmpty) {
+          body = const AdminMessage(
+            icon: Icons.apartment_rounded,
+            title: 'No departments found',
+            message: 'Add a department to group items and people.',
+          );
+        } else {
+          body = ListView(
+            padding: adminListPadding(context),
+            children: [
+              AdminListCard(
+                children: [
+                  for (final department in departments)
+                    AdminRow(
+                      leading: const AdminIconTile(Icons.apartment_rounded),
+                      title: department.name,
+                      lines: [department.description ?? ''],
+                      status: AdminStatusPill(active: department.isActive),
+                      trailing: [
+                        AdminRowButton(
+                          icon: department.isActive
+                              ? Icons.visibility_off_outlined
+                              : Icons.visibility_outlined,
+                          tooltip: department.isActive ? 'Deactivate' : 'Activate',
+                          onPressed: () => service.setDepartmentStatus(
+                              department.id, !department.isActive),
+                        ),
+                        AdminRowButton(
+                          icon: Icons.edit_outlined,
+                          tooltip: 'Edit department',
+                          onPressed: () => _showDepartmentDialog(context,
+                              department: department),
+                        ),
+                        AdminRowButton(
+                          icon: Icons.delete_outline_rounded,
+                          tooltip: 'Delete department',
+                          onPressed: () => _confirmDelete(context, department),
+                        ),
+                      ],
+                    ),
+                ],
+              ),
+            ],
+          );
+        }
+
+        return AdminPage(
+          title: 'Departments',
+          eyebrow: loading || snapshot.hasError
+              ? 'Department management'
+              : adminCountLabel(departments.length, 'department'),
+          actions: [
+            DepartmentManagementOnly(
+              child: AdminAddButton(
+                label: 'Add department',
+                onPressed: () => _showDepartmentDialog(context),
+              ),
+            ),
+          ],
+          body: DepartmentManagementOnly(showError: true, child: body),
+        );
+      },
     );
   }
 }

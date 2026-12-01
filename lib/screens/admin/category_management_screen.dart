@@ -3,9 +3,10 @@ import 'package:provider/provider.dart';
 
 import '../../models/firestore_models.dart';
 import '../../services/firebase_services.dart';
+import '../../widgets/admin_porcelain.dart';
 import '../../widgets/permission_guard.dart';
+import '../../widgets/porcelain_item_row.dart';
 import '../../widgets/skeleton_list.dart';
-import '../../widgets/styled_action_dialog.dart';
 
 class CategoryManagementScreen extends StatefulWidget {
   const CategoryManagementScreen({super.key});
@@ -16,6 +17,7 @@ class CategoryManagementScreen extends StatefulWidget {
 
 class _CategoryManagementScreenState extends State<CategoryManagementScreen> {
   late Future<List<Category>> _categoriesFuture;
+  final TextEditingController _searchController = TextEditingController();
   String _searchTerm = '';
   _SortField _sortField = _SortField.name;
 
@@ -23,6 +25,16 @@ class _CategoryManagementScreenState extends State<CategoryManagementScreen> {
   void initState() {
     super.initState();
     _reloadCategories();
+    _searchController.addListener(() {
+      final term = _searchController.text.toLowerCase();
+      if (term != _searchTerm) setState(() => _searchTerm = term);
+    });
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
   }
 
   void _reloadCategories() {
@@ -35,48 +47,54 @@ class _CategoryManagementScreenState extends State<CategoryManagementScreen> {
     final isActive = ValueNotifier<bool>(category?.isActive ?? true);
     final service = context.read<CatalogService>();
 
-    final result = await StyledActionDialog.show<bool>(
+    final result = await showAdminDialog<bool>(
       context: context,
-      title: category == null ? 'Add Category' : 'Edit Category',
-      content: Column(
+      title: category == null ? 'Add category' : 'Edit category',
+      builder: (dialogContext) => Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          TextField(
-            controller: nameController,
-            decoration:
-                StyledActionDialog.fieldDecoration(labelText: 'Category Name'),
+          AdminField(
+            label: 'Category name',
+            child: TextField(
+              controller: nameController,
+              textCapitalization: TextCapitalization.words,
+              decoration: adminFieldDecoration(hintText: 'For example, Vehicles'),
+            ),
           ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: descController,
-            maxLines: 2,
-            decoration:
-                StyledActionDialog.fieldDecoration(labelText: 'Description'),
+          const SizedBox(height: 14),
+          AdminField(
+            label: 'Description',
+            child: TextField(
+              controller: descController,
+              maxLines: 2,
+              decoration: adminFieldDecoration(),
+            ),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 14),
           ValueListenableBuilder<bool>(
             valueListenable: isActive,
             builder: (context, value, _) {
-              return SwitchListTile(
+              return AdminSwitchRow(
+                label: 'Active',
+                hint: 'Inactive categories cannot be chosen for new items',
                 value: value,
                 onChanged: (newValue) => isActive.value = newValue,
-                title: const Text('Active'),
               );
             },
           ),
         ],
       ),
-      actions: [
-        OutlinedButton(
-          onPressed: () => Navigator.pop(context, false),
+      actions: (dialogContext) => [
+        TextButton(
+          onPressed: () => Navigator.pop(dialogContext, false),
           child: const Text('Cancel'),
         ),
-        ElevatedButton(
+        AdminPrimaryButton(
+          label: 'Save',
           onPressed: () {
             if (nameController.text.trim().isEmpty) return;
-            Navigator.pop(context, true);
+            Navigator.pop(dialogContext, true);
           },
-          child: const Text('Save'),
         ),
       ],
     );
@@ -98,7 +116,7 @@ class _CategoryManagementScreenState extends State<CategoryManagementScreen> {
         );
         await service.updateCategory(updated);
       }
-      setState(_reloadCategories);
+      if (mounted) setState(_reloadCategories);
       // Dispose controllers after use
       nameController.dispose();
       descController.dispose();
@@ -113,143 +131,153 @@ class _CategoryManagementScreenState extends State<CategoryManagementScreen> {
 
   Future<void> _deleteCategory(Category category) async {
     final service = context.read<CatalogService>();
-    final confirm = await showDialog<bool>(
+    final confirm = await showAdminConfirm(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Delete Category'),
-        content: Text('Are you sure you want to delete "${category.name}"?'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
-          ElevatedButton(
-            onPressed: () => Navigator.pop(context, true),
-            style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary),
-            child: const Text('Delete'),
-          ),
-        ],
-      ),
+      title: 'Delete category',
+      message: 'Are you sure you want to delete "${category.name}"?',
+      confirmLabel: 'Delete',
+      destructive: true,
     );
 
-    if (confirm == true) {
+    if (confirm) {
       await service.deleteCategory(category.id);
-      setState(_reloadCategories);
+      if (mounted) setState(_reloadCategories);
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Category Management')),
-      body: ItemManagementOnly(
-        showError: true,
-        child: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+    return FutureBuilder<List<Category>>(
+      future: _categoriesFuture,
+      builder: (context, snapshot) {
+        final loading = snapshot.connectionState == ConnectionState.waiting;
+        final all = snapshot.data ?? const <Category>[];
+
+        Widget list;
+        if (loading) {
+          list = Padding(
+            padding: adminListPadding(context),
+            child: const SkeletonList(itemCount: 10, itemHeight: 64),
+          );
+        } else if (snapshot.hasError) {
+          list = AdminMessage(
+            icon: Icons.wifi_off_rounded,
+            title: 'Could not load categories',
+            message: 'Failed to load categories: ${snapshot.error}',
+            action: AdminPrimaryButton(
+              label: 'Try again',
+              icon: Icons.refresh_rounded,
+              onPressed: () => setState(_reloadCategories),
+            ),
+          );
+        } else {
+          // Work on a copy: sorting must not reorder the loaded list.
+          var categories = List<Category>.of(all);
+          if (_searchTerm.isNotEmpty) {
+            categories = categories
+                .where((category) => category.name.toLowerCase().contains(_searchTerm))
+                .toList();
+          }
+          categories.sort((a, b) {
+            switch (_sortField) {
+              case _SortField.name:
+                return a.name.toLowerCase().compareTo(b.name.toLowerCase());
+              case _SortField.status:
+                return b.isActive.toString().compareTo(a.isActive.toString());
+            }
+          });
+          if (categories.isEmpty) {
+            list = AdminMessage(
+              icon: Icons.category_outlined,
+              title: 'No categories found',
+              message: _searchTerm.isEmpty
+                  ? 'Add a category to start grouping items.'
+                  : 'Nothing matches "${_searchController.text.trim()}".',
+            );
+          } else {
+            list = ListView(
+              padding: adminListPadding(context),
               children: [
-                TextField(
-                  decoration: const InputDecoration(
-                    hintText: 'Search categories…',
-                    prefixIcon: Icon(Icons.search),
-                  ),
-                  onChanged: (value) => setState(() => _searchTerm = value.toLowerCase()),
-                ),
-                const SizedBox(height: 12),
-                Wrap(
-                  spacing: 8,
-                  children: _SortField.values.map((field) {
-                    final selected = field == _sortField;
-                    return ChoiceChip(
-                      label: Text(
-                        field == _SortField.name ? 'Name' : 'Status',
-                        style: TextStyle(
-                            color: selected ? Colors.white : Colors.black),
+                AdminListCard(
+                  children: [
+                    for (final category in categories)
+                      AdminRow(
+                        leading: const AdminIconTile(Icons.category_outlined),
+                        title: category.name,
+                        lines: [category.description ?? ''],
+                        status: AdminStatusPill(active: category.isActive),
+                        trailing: [
+                          AdminRowButton(
+                            icon: Icons.edit_outlined,
+                            tooltip: 'Edit category',
+                            onPressed: () => _showCategoryDialog(category: category),
+                          ),
+                          AdminRowButton(
+                            icon: Icons.delete_outline_rounded,
+                            tooltip: 'Delete category',
+                            onPressed: () => _deleteCategory(category),
+                          ),
+                        ],
+                        onTap: () => _showCategoryDialog(category: category),
                       ),
-                      selected: selected,
-                      onSelected: (_) => setState(() => _sortField = field),
-                      backgroundColor: Colors.white,
-                      selectedColor: Colors.black,
-                      side: BorderSide(
-                          color: selected ? Colors.black : Colors.black45),
-                    );
-                  }).toList(),
+                  ],
                 ),
+              ],
+            );
+          }
+        }
+
+        return AdminPage(
+          title: 'Categories',
+          eyebrow: loading || snapshot.hasError
+              ? 'Category management'
+              : adminCountLabel(all.length, 'category', 'categories'),
+          actions: [
+            ItemManagementOnly(
+              child: AdminAddButton(
+                label: 'Add category',
+                onPressed: () => _showCategoryDialog(),
+              ),
+            ),
+          ],
+          body: ItemManagementOnly(
+            showError: true,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
+                  child: PorcelainSearchField(
+                    controller: _searchController,
+                    hintText: 'Search categories',
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 12, 20, 6),
+                  child: Row(
+                    children: [
+                      const Text(
+                        'Sort by',
+                        style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+                      ),
+                      const SizedBox(width: 10),
+                      for (final field in _SortField.values) ...[
+                        PorcelainFilterChip(
+                          label: field == _SortField.name ? 'Name' : 'Status',
+                          selected: field == _sortField,
+                          onTap: () => setState(() => _sortField = field),
+                        ),
+                        const SizedBox(width: 8),
+                      ],
+                    ],
+                  ),
+                ),
+                Expanded(child: list),
               ],
             ),
           ),
-          Expanded(
-            child: FutureBuilder<List<Category>>(
-              future: _categoriesFuture,
-              builder: (context, snapshot) {
-                if (snapshot.connectionState == ConnectionState.waiting) {
-                  return const Padding(
-                    padding: EdgeInsets.all(16),
-                    child: SkeletonList(itemCount: 10, itemHeight: 64),
-                  );
-                }
-                if (snapshot.hasError) {
-                  return Center(child: Text('Failed to load categories: ${snapshot.error}'));
-                }
-                var categories = snapshot.data ?? const [];
-                if (_searchTerm.isNotEmpty) {
-                  categories = categories
-                      .where((category) => category.name.toLowerCase().contains(_searchTerm))
-                      .toList();
-                }
-                categories.sort((a, b) {
-                  switch (_sortField) {
-                    case _SortField.name:
-                      return a.name.toLowerCase().compareTo(b.name.toLowerCase());
-                    case _SortField.status:
-                      return b.isActive.toString().compareTo(a.isActive.toString());
-                  }
-                });
-                if (categories.isEmpty) {
-                  return const Center(child: Text('No categories found.'));
-                }
-                return ListView.builder(
-                  itemCount: categories.length,
-                  itemBuilder: (context, index) {
-                    final category = categories[index];
-                    return Card(
-                      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                      child: ListTile(
-                        leading: CircleAvatar(
-                          backgroundColor: Theme.of(context).colorScheme.primaryContainer,
-                          child: Icon(Icons.category, color: Theme.of(context).colorScheme.primary),
-                        ),
-                        title: Text(category.name),
-                        subtitle: Text(category.isActive ? 'Active' : 'Inactive', style: TextStyle(color: category.isActive ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.error)),
-                        trailing: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            IconButton(
-                              icon: Icon(Icons.edit, color: Theme.of(context).colorScheme.primary),
-                              onPressed: () => _showCategoryDialog(category: category),
-                            ),
-                            IconButton(
-                              icon: Icon(Icons.delete, color: Theme.of(context).colorScheme.error),
-                              onPressed: () => _deleteCategory(category),
-                            ),
-                          ],
-                        ),
-                      ),
-                    );
-                  },
-                );
-              },
-            ),
-          ),
-        ],
-      ),
-      ),
-      floatingActionButton: ItemManagementOnly(
-        child: FloatingActionButton(
-          onPressed: () => _showCategoryDialog(),
-          child: const Icon(Icons.add),
-        ),
-      ),
+        );
+      },
     );
   }
 }

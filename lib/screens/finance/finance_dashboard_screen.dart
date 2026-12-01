@@ -6,6 +6,9 @@ import 'package:provider/provider.dart';
 import '../../models/firestore_models.dart';
 import '../../services/firebase_services.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/porcelain.dart';
+import '../../widgets/porcelain_dashboard.dart';
+import '../../widgets/porcelain_item_row.dart';
 import '../../widgets/skeleton_list.dart';
 import '../../widgets/error_retry_widget.dart';
 import '../../widgets/network_error_widget.dart';
@@ -143,125 +146,119 @@ class _FinanceDashboardScreenState extends State<FinanceDashboardScreen> {
     );
   }
 
+  void _reload() {
+    setState(() {
+      _dashboardFuture = _loadFinanceData();
+    });
+  }
+
+  /// Page scaffold shared by the loading, error and loaded states so the
+  /// header never jumps.
+  Widget _page(BuildContext context, {String? eyebrow, required List<Widget> children}) {
+    final side = porcelainPagePadding(MediaQuery.sizeOf(context).width);
+    return PorcelainPageFrame(
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: EdgeInsets.fromLTRB(
+          side,
+          20,
+          side,
+          16 + rootShellTabScrollBottomInset(context, compact: true),
+        ),
+        children: [
+          PorcelainPageHeader(
+            eyebrow: eyebrow ?? 'Finance portal',
+            title: 'Finance',
+            actions: [
+              PorcelainIconButton(
+                icon: Icons.refresh_rounded,
+                tooltip: 'Refresh',
+                onPressed: _reload,
+              ),
+              PorcelainIconButton(
+                icon: Icons.person_outline_rounded,
+                tooltip: 'Profile',
+                onPressed: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const ProfileScreen()),
+                  );
+                },
+              ),
+            ],
+          ),
+          const SizedBox(height: 28),
+          ...children,
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Finance Portal'),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.refresh),
-            onPressed: () {
-              setState(() {
-                _dashboardFuture = _loadFinanceData();
-              });
-            },
-          ),
-          IconButton(
-            icon: const Icon(Icons.account_circle),
-            onPressed: () {
-              Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const ProfileScreen()),
-              );
-            },
-          ),
-        ],
-      ),
-      body: FutureBuilder<_FinanceData>(
-        future: _dashboardFuture ?? Future.value(const _FinanceData.empty()),
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Padding(
-              padding: EdgeInsets.fromLTRB(16, 16, 16, 16),
-              child: SkeletonList(itemCount: 10, itemHeight: 72),
-            );
-          }
-          if (snapshot.hasError) {
-            final error = snapshot.error!;
-            return NetworkUtils.isNetworkError(error)
-                ? NetworkErrorWidget(
-                    error: error,
-                    onRetry: () {
-                      setState(() {
-                        _dashboardFuture = _loadFinanceData();
-                      });
-                    },
-                  )
-                : ErrorRetryWidget(
-                    message: NetworkUtils.getErrorMessage(error),
-                    onRetry: () {
-                      setState(() {
-                        _dashboardFuture = _loadFinanceData();
-                      });
-                    },
-                  );
-          }
-          final data = snapshot.data ?? const _FinanceData.empty();
-          return RefreshIndicator(
-            onRefresh: () async {
-              setState(() {
-                _dashboardFuture = _loadFinanceData();
-              });
-              await _dashboardFuture;
-            },
-            child: SingleChildScrollView(
-              physics: const AlwaysScrollableScrollPhysics(),
-              padding: EdgeInsets.fromLTRB(
-                16,
-                16,
-                16,
-                16 + rootShellTabScrollBottomInset(context, compact: true),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+      body: SafeArea(
+        bottom: false,
+        child: FutureBuilder<_FinanceData>(
+          future: _dashboardFuture ?? Future.value(const _FinanceData.empty()),
+          builder: (context, snapshot) {
+            if (snapshot.connectionState == ConnectionState.waiting) {
+              return _page(context, children: const [
+                SkeletonList(itemCount: 8, itemHeight: 72),
+              ]);
+            }
+            if (snapshot.hasError) {
+              final error = snapshot.error!;
+              return _page(context, children: [
+                SizedBox(
+                  height: 420,
+                  child: NetworkUtils.isNetworkError(error)
+                      ? NetworkErrorWidget(error: error, onRetry: _reload)
+                      : ErrorRetryWidget(
+                          message: NetworkUtils.getErrorMessage(error),
+                          onRetry: _reload,
+                        ),
+                ),
+              ]);
+            }
+            final data = snapshot.data ?? const _FinanceData.empty();
+            return RefreshIndicator(
+              onRefresh: () async {
+                setState(() {
+                  _dashboardFuture = _loadFinanceData();
+                });
+                await _dashboardFuture;
+              },
+              child: _page(
+                context,
+                eyebrow: '${porcelainCount(data.totalItems)} assets',
                 children: [
-                  Text(
-                    'Financial Overview',
-                    style: Theme.of(context)
-                        .textTheme
-                        .titleMedium
-                        ?.copyWith(fontWeight: FontWeight.bold),
-                  ),
-                  const SizedBox(height: 12),
                   _FinancialMetricsGrid(data: data),
-                  const SizedBox(height: 12),
-                  Text(
-                    'Financial Health',
-                    style: Theme.of(context)
-                        .textTheme
-                        .titleMedium
-                        ?.copyWith(fontWeight: FontWeight.bold),
+                  const SizedBox(height: 36),
+                  const PorcelainDashboardSection(
+                    title: 'Financial Health',
+                    subtitle: 'How complete the finance records are.',
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 14),
                   _FinancialHealthCards(data: data),
-                  const SizedBox(height: 24),
-                  Text(
-                    'Quick Actions',
-                    style: Theme.of(context)
-                        .textTheme
-                        .titleMedium
-                        ?.copyWith(fontWeight: FontWeight.bold),
-                  ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 36),
+                  const PorcelainDashboardSection(title: 'Quick Actions'),
+                  const SizedBox(height: 14),
                   _FinanceQuickActions(),
-                  const SizedBox(height: 24),
                   if (data.departmentValues.isNotEmpty) ...[
-                    Text(
-                      'Asset Value by Department',
-                      style: Theme.of(context)
-                          .textTheme
-                          .titleMedium
-                          ?.copyWith(fontWeight: FontWeight.bold),
+                    const SizedBox(height: 36),
+                    const PorcelainDashboardSection(
+                      title: 'Asset Value by Department',
+                      subtitle: 'Purchase value, highest first.',
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 14),
                     _DepartmentValueList(data: data),
-                    const SizedBox(height: 24),
                   ],
+                  const SizedBox(height: 8),
                 ],
               ),
-            ),
-          );
-        },
+            );
+          },
+        ),
       ),
     );
   }
@@ -274,85 +271,29 @@ class _FinancialMetricsGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final stats = [
-      _StatConfig(
-        label: 'Total Purchase Value',
-        value: _formatCurrency(data.totalPurchaseValue),
-        icon: Icons.shopping_cart,
-        color: AppTheme.primary,
-      ),
-      _StatConfig(
-        label: 'Total Current Value',
-        value: _formatCurrency(data.totalCurrentValue),
-        icon: Icons.attach_money,
-        color: AppTheme.secondary,
-      ),
-      _StatConfig(
-        label: 'Depreciation (${data.depreciableItems} valued assets)',
-        value: _formatCurrency(data.depreciation),
-        icon: Icons.trending_down,
-        color: AppTheme.error,
-      ),
-      _StatConfig(
-        label: 'Depreciation %',
-        value: '${data.depreciationPercent.toStringAsFixed(1)}%',
-        icon: Icons.percent,
-        color: AppTheme.warning,
-      ),
-    ];
-
-    return GridView.builder(
-      itemCount: stats.length,
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 2,
-        mainAxisSpacing: 12,
-        crossAxisSpacing: 12,
-        mainAxisExtent: 195,
-      ),
-      itemBuilder: (context, index) {
-        final stat = stats[index];
-        return Card(
-          elevation: 2,
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                Icon(stat.icon, size: 32, color: stat.color),
-                const SizedBox(height: 12),
-                Text(
-                  stat.value,
-                  style: Theme.of(context)
-                      .textTheme
-                      .titleLarge
-                      ?.copyWith(fontWeight: FontWeight.bold),
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  stat.label,
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: Theme.of(context)
-                          .colorScheme
-                          .onSurface
-                          .withOpacity(0.8)),
-                  textAlign: TextAlign.center,
-                  maxLines: 2,
-                ),
-              ],
-            ),
-          ),
-        );
-      },
+    return PorcelainGrid(
+      columns: PorcelainGrid.statColumns,
+      children: [
+        PorcelainStatCard(
+          value: _formatQar(data.totalPurchaseValue),
+          label: 'Total Purchase Value',
+        ),
+        PorcelainStatCard(
+          value: _formatQar(data.totalCurrentValue),
+          label: 'Total Current Value',
+        ),
+        PorcelainStatCard(
+          value: _formatQar(data.depreciation),
+          label: 'Depreciation',
+          caption: '${data.depreciableItems} valued assets',
+        ),
+        PorcelainStatCard(
+          value: '${data.depreciationPercent.toStringAsFixed(1)}%',
+          label: 'Depreciation %',
+        ),
+      ],
     );
   }
-
-  String _formatCurrency(double value) => _formatQar(value);
 }
 
 class _FinancialHealthCards extends StatelessWidget {
@@ -362,16 +303,13 @@ class _FinancialHealthCards extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
+    return PorcelainGrid(
+      columns: PorcelainGrid.tileColumns,
       children: [
         _HealthCard(
           title: 'Items Missing Asset Numbers',
           count: data.itemsWithoutAssetNumber,
           total: data.totalItems,
-          icon: Icons.tag,
-          color: data.itemsWithoutAssetNumber > 0
-              ? AppTheme.warning
-              : AppTheme.success,
           onTap: () {
             // Navigate to items filtered by missing asset numbers
             Navigator.of(context).push(
@@ -381,15 +319,10 @@ class _FinancialHealthCards extends StatelessWidget {
             );
           },
         ),
-        const SizedBox(height: 12),
         _HealthCard(
           title: 'Items Needing SAP Codes',
           count: data.itemsNeedingSAPCodes,
           total: data.totalItems,
-          icon: Icons.code,
-          color: data.itemsNeedingSAPCodes > 0
-              ? AppTheme.warning
-              : AppTheme.success,
           onTap: () {
             // Navigate to items filtered by missing SAP codes
             Navigator.of(context).push(
@@ -399,13 +332,10 @@ class _FinancialHealthCards extends StatelessWidget {
             );
           },
         ),
-        const SizedBox(height: 12),
         _HealthCard(
           title: 'Items with Cost Data',
           count: data.itemsWithCosts,
           total: data.totalItems,
-          icon: Icons.check_circle,
-          color: AppTheme.primary,
           onTap: () {
             Navigator.of(context).push(
               MaterialPageRoute(
@@ -424,65 +354,78 @@ class _HealthCard extends StatelessWidget {
     required this.title,
     required this.count,
     required this.total,
-    required this.icon,
-    required this.color,
     required this.onTap,
   });
 
   final String title;
   final int count;
   final int total;
-  final IconData icon;
-  final Color color;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final percentage = total > 0 ? (count / total * 100) : 0.0;
-    return Card(
-      elevation: 2,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(16),
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Row(
+    final fraction = total > 0 ? (count / total).clamp(0.0, 1.0) : 0.0;
+    return PorcelainCard(
+      radius: 22,
+      padding: const EdgeInsets.fromLTRB(18, 16, 14, 18),
+      onTap: onTap,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
             children: [
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: color.withOpacity(0.1),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Icon(icon, color: color, size: 32),
-              ),
-              const SizedBox(width: 16),
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      '$count of $total items (${percentage.toStringAsFixed(1)}%)',
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          color: Theme.of(context)
-                              .colorScheme
-                              .onSurface
-                              .withOpacity(0.8)),
-                    ),
-                  ],
+                child: Text(
+                  title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 15,
+                    height: 1.25,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.2,
+                    color: AppTheme.primary,
+                  ),
                 ),
               ),
-              Icon(Icons.chevron_right,
-                  color: Theme.of(context).colorScheme.outline),
+              const Icon(Icons.chevron_right_rounded,
+                  size: 20, color: AppTheme.lightTextTertiary),
             ],
           ),
-        ),
+          const SizedBox(height: 12),
+          Text(
+            porcelainCount(count),
+            style: const TextStyle(
+              fontSize: 28,
+              height: 1.1,
+              fontWeight: FontWeight.w800,
+              letterSpacing: -0.8,
+              color: AppTheme.primary,
+              fontFeatures: [FontFeature.tabularFigures()],
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            '$count of $total items (${percentage.toStringAsFixed(1)}%)',
+            style: const TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w500,
+              color: AppTheme.lightTextSecondary,
+            ),
+          ),
+          const SizedBox(height: 14),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(3),
+            child: LinearProgressIndicator(
+              value: fraction.toDouble(),
+              minHeight: 6,
+              backgroundColor: AppTheme.lightSurfaceVariant,
+              valueColor: const AlwaysStoppedAnimation<Color>(AppTheme.primary),
+              semanticsLabel: title,
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -491,14 +434,13 @@ class _HealthCard extends StatelessWidget {
 class _FinanceQuickActions extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-    return Wrap(
-      spacing: 12,
-      runSpacing: 12,
+    return PorcelainGrid(
+      columns: PorcelainGrid.tileColumns,
       children: [
-        _QuickAction(
+        PorcelainMenuTile(
           label: 'View All Items',
-          icon: Icons.inventory_2,
-          color: AppTheme.primary,
+          description: 'Every asset in one list',
+          icon: Icons.inventory_2_outlined,
           onTap: () {
             Navigator.of(context).push(
               MaterialPageRoute(
@@ -507,10 +449,10 @@ class _FinanceQuickActions extends StatelessWidget {
             );
           },
         ),
-        _QuickAction(
+        PorcelainMenuTile(
           label: 'Items Missing Asset #',
+          description: 'Assign the missing asset numbers',
           icon: Icons.tag_outlined,
-          color: AppTheme.warning,
           onTap: () {
             Navigator.of(context).push(
               MaterialPageRoute(
@@ -519,10 +461,10 @@ class _FinanceQuickActions extends StatelessWidget {
             );
           },
         ),
-        _QuickAction(
+        PorcelainMenuTile(
           label: 'Items Missing SAP Codes',
+          description: 'Complete company code, class and account',
           icon: Icons.code_outlined,
-          color: AppTheme.error,
           onTap: () {
             Navigator.of(context).push(
               MaterialPageRoute(
@@ -531,10 +473,10 @@ class _FinanceQuickActions extends StatelessWidget {
             );
           },
         ),
-        _QuickAction(
+        PorcelainMenuTile(
           label: 'Financial Reports',
-          icon: Icons.description,
-          color: AppTheme.secondary,
+          description: 'Reports and exports',
+          icon: Icons.description_outlined,
           onTap: () {
             // Navigate to reports hub
             Navigator.of(context).pushNamed('/reports');
@@ -545,44 +487,11 @@ class _FinanceQuickActions extends StatelessWidget {
   }
 }
 
-class _QuickAction extends StatelessWidget {
-  const _QuickAction({
-    required this.label,
-    required this.icon,
-    required this.color,
-    required this.onTap,
-  });
-
-  final String label;
-  final IconData icon;
-  final Color color;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      width: MediaQuery.of(context).size.width > 600
-          ? 200
-          : (MediaQuery.of(context).size.width - 52) / 2,
-      child: OutlinedButton.icon(
-        onPressed: onTap,
-        icon: Icon(icon, color: color),
-        label: Text(label),
-        style: OutlinedButton.styleFrom(
-          padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 12),
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        ),
-      ),
-    );
-  }
-}
-
 const _kDepartmentListHeight = 320.0;
 
-/// Bordered card holding the department list in a fixed-height, independently
+/// White card holding the department list in a fixed-height, independently
 /// scrollable window instead of dumping every department straight onto the
-/// page.
+/// page. Each row carries a thin bar showing its share of the largest value.
 class _DepartmentValueList extends StatefulWidget {
   const _DepartmentValueList({required this.data});
 
@@ -601,43 +510,75 @@ class _DepartmentValueListState extends State<_DepartmentValueList> {
     super.dispose();
   }
 
-  String _formatCurrency(double value) => _formatQar(value);
-
   @override
   Widget build(BuildContext context) {
     final sortedDepts = widget.data.departmentValues.entries.toList()
       ..sort((a, b) => b.value.compareTo(a.value));
+    final largest = sortedDepts.isEmpty ? 0.0 : sortedDepts.first.value;
 
-    return Card(
-      elevation: 2,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      child: Padding(
-        padding: const EdgeInsets.all(8),
-        child: SizedBox(
-          height: _kDepartmentListHeight,
-          child: Scrollbar(
+    return PorcelainCard(
+      padding: const EdgeInsets.fromLTRB(6, 8, 6, 8),
+      child: SizedBox(
+        height: _kDepartmentListHeight,
+        child: Scrollbar(
+          controller: _scrollController,
+          thumbVisibility: true,
+          child: ListView.separated(
             controller: _scrollController,
-            thumbVisibility: true,
-            child: ListView.separated(
-              controller: _scrollController,
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-              itemCount: sortedDepts.length,
-              separatorBuilder: (_, __) => const Divider(height: 1),
-              itemBuilder: (context, index) {
-                final entry = sortedDepts[index];
-                return ListTile(
-                  leading: const Icon(Icons.apartment),
-                  title: Text(entry.key),
-                  trailing: Text(
-                    _formatCurrency(entry.value),
-                    style: Theme.of(context)
-                        .textTheme
-                        .titleMedium
-                        ?.copyWith(fontWeight: FontWeight.bold),
-                  ),
-                );
-              },
-            ),
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            itemCount: sortedDepts.length,
+            separatorBuilder: (_, __) =>
+                const Divider(height: 1, color: AppTheme.lightBorder),
+            itemBuilder: (context, index) {
+              final entry = sortedDepts[index];
+              final share =
+                  largest > 0 ? (entry.value / largest).clamp(0.0, 1.0) : 0.0;
+              return Padding(
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            entry.key,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w700,
+                              color: AppTheme.primary,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Text(
+                          _formatQar(entry.value),
+                          style: const TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w800,
+                            color: AppTheme.primary,
+                            fontFeatures: [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(2),
+                      child: LinearProgressIndicator(
+                        value: share.toDouble(),
+                        minHeight: 4,
+                        backgroundColor: AppTheme.lightSurfaceVariant,
+                        valueColor: const AlwaysStoppedAnimation<Color>(
+                            AppTheme.primary),
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            },
           ),
         ),
       ),
@@ -655,20 +596,6 @@ String _formatQar(double value) {
     return '${sign}QAR ${(abs / 1000).toStringAsFixed(1)}K';
   }
   return '${sign}QAR ${abs.toStringAsFixed(0)}';
-}
-
-class _StatConfig {
-  const _StatConfig({
-    required this.label,
-    required this.value,
-    required this.icon,
-    required this.color,
-  });
-
-  final String label;
-  final String value;
-  final IconData icon;
-  final Color color;
 }
 
 class _FinanceData {

@@ -520,6 +520,28 @@ class CatalogService {
   }
 
   /// Whether another item already uses [assetId].
+  /// Live view of one item: emits again whenever it changes, and null if it
+  /// is deleted.
+  Stream<InventoryItem?> watchItem(String id) {
+    return _items.doc(id).snapshots().map((doc) {
+      final data = doc.data();
+      if (!doc.exists || data == null) return null;
+      return InventoryItem.fromJson(doc.id, data);
+    });
+  }
+
+  /// Live list of every item that is currently checked out, oldest first.
+  Stream<List<InventoryItem>> watchCheckedOutItems() {
+    return _items
+        .where('checkedOutAt', isGreaterThan: Timestamp(0, 0))
+        .orderBy('checkedOutAt')
+        .snapshots()
+        .map((snapshot) => snapshot.docs
+            .map((doc) => InventoryItem.fromJson(doc.id, doc.data()))
+            .where((item) => item.isCheckedOut)
+            .toList());
+  }
+
   Future<bool> assetIdExists(String assetId) async {
     final trimmed = assetId.trim();
     if (trimmed.isEmpty) return false;
@@ -552,6 +574,8 @@ class CatalogService {
     final itemJson = item.toJson();
     itemJson['id'] = docRef.id;
     itemJson['createdAt'] ??= FieldValue.serverTimestamp();
+    // Every item write stamps updatedAt so live lists can pick it up.
+    itemJson['updatedAt'] = FieldValue.serverTimestamp();
     await _executeWrite(() async {
       await docRef.set(itemJson);
       await _logItemHistory(
@@ -637,7 +661,10 @@ class CatalogService {
 
   Future<void> upsertItem(InventoryItem item) async {
     await _executeWrite(() async {
-      await _items.doc(item.id).set(item.toJson(), SetOptions(merge: true));
+      await _items.doc(item.id).set(
+        {...item.toJson(), 'updatedAt': FieldValue.serverTimestamp()},
+        SetOptions(merge: true),
+      );
       await _logItemHistory(
         item.id,
         'upsert',
@@ -1057,40 +1084,66 @@ class HistoryService {
         .toList();
   }
 
-  Future<void> recordCheckIn(String itemId, String userId,
-      {String? notes, String? signatureUrl}) {
-    return _recordCheckInOut(itemId, userId,
-        checkOut: false, notes: notes, signatureUrl: signatureUrl);
+  /// Live history for one item, newest first.
+  Stream<List<HistoryEntry>> watchItemHistory(String itemId,
+      {int limit = 50}) {
+    return _history
+        .where('itemId', isEqualTo: itemId)
+        .orderBy('timestamp', descending: true)
+        .limit(limit)
+        .snapshots()
+        .map((snapshot) => snapshot.docs
+            .map((doc) => HistoryEntry.fromJson(doc.id, doc.data()))
+            .toList());
   }
 
+  /// Checks an item back in. [returnedByName] is the person handing it back
+  /// when that is not the recorded holder; [signatureUrl] is their signature.
+  Future<void> recordCheckIn(String itemId, String userId,
+      {String? notes, String? signatureUrl, String? returnedByName}) {
+    return _recordCheckInOut(itemId, userId,
+        checkOut: false,
+        notes: notes,
+        signatureUrl: signatureUrl,
+        returnedByName: returnedByName);
+  }
+
+  /// Checks an item out, optionally to a staff member ([to]) with a due-back
+  /// date. [signatureUrl] is the receiving person's signature.
+  ///
   /// Throws [ItemStateException] when the item is already checked out.
   Future<void> recordCheckOut(String itemId, String userId,
-      {String? notes, String? signatureUrl}) {
+      {String? notes,
+      String? signatureUrl,
+      CheckoutParty? to,
+      DateTime? dueBackAt}) {
     return _recordCheckInOut(itemId, userId,
-        checkOut: true, notes: notes, signatureUrl: signatureUrl);
+        checkOut: true,
+        notes: notes,
+        signatureUrl: signatureUrl,
+        to: to,
+        dueBackAt: dueBackAt);
   }
 
   /// Checks an item in or out in one transaction: the item's own state
-  /// (`checkedOutBy`, `checkedOutAt`, `isAvailable`) and the history row are
-  /// written together, and a second check-out of the same item is refused.
+  /// (`checkedOutBy`, `checkedOutAt`, `checkedOutToId`, `checkedOutToName`,
+  /// `dueBackAt`, `isAvailable`) and the history row are written together,
+  /// and a second check-out of the same item is refused.
   Future<void> _recordCheckInOut(
     String itemId,
     String userId, {
     required bool checkOut,
     String? notes,
     String? signatureUrl,
+    CheckoutParty? to,
+    DateTime? dueBackAt,
+    String? returnedByName,
   }) async {
     final itemRef = _firestore.collection('items').doc(itemId);
     final historyRef = _history.doc();
-    final entry = HistoryEntry(
-      id: '',
-      itemId: itemId,
-      action: checkOut ? 'check_out' : 'check_in',
-      actorId: userId,
-      notes: notes,
-      timestamp: DateTime.now(),
-      signatureUrl: signatureUrl,
-    ).toJson();
+    final now = DateTime.now();
+    final toName = to?.name.trim() ?? '';
+    final returnedBy = returnedByName?.trim() ?? '';
 
     await _firestore.runTransaction((tx) async {
       final snapshot = await tx.get(itemRef);
@@ -1098,29 +1151,81 @@ class HistoryService {
         throw const ItemStateException(
             'This item no longer exists. It may have been deleted.');
       }
-      final holder = snapshot.data()?['checkedOutBy'] as String?;
+      final data = snapshot.data() ?? const <String, dynamic>{};
+      final holder = data['checkedOutBy'] as String?;
       final isCheckedOut = holder != null && holder.isNotEmpty;
       if (checkOut && isCheckedOut) {
-        throw const ItemStateException(
-            'This item is already checked out. Check it in first.');
+        final holderName = (data['checkedOutToName'] as String?)?.trim();
+        throw ItemStateException(holderName == null || holderName.isEmpty
+            ? 'This item is already checked out. Check it in first.'
+            : 'This item is already checked out to $holderName. '
+                'Check it in first.');
       }
+
+      final metadata = <String, dynamic>{};
+      if (checkOut) {
+        if (to?.staffId != null) metadata['staffId'] = to!.staffId;
+        if (toName.isNotEmpty) metadata['staffName'] = toName;
+        if (dueBackAt != null) {
+          metadata['dueBackAt'] = Timestamp.fromDate(dueBackAt);
+        }
+      } else {
+        // Keep who had it on the return row, so the history reads on its own.
+        final previousId = data['checkedOutToId'];
+        final previousName = data['checkedOutToName'];
+        final previousDue = data['dueBackAt'];
+        if (previousId is String && previousId.isNotEmpty) {
+          metadata['staffId'] = previousId;
+        }
+        if (previousName is String && previousName.isNotEmpty) {
+          metadata['staffName'] = previousName;
+        }
+        if (returnedBy.isNotEmpty && returnedBy != previousName) {
+          metadata['returnedByName'] = returnedBy;
+        }
+        if (previousDue is Timestamp) {
+          metadata['wasOverdue'] = previousDue.toDate().isBefore(now);
+        }
+      }
+
       tx.update(
         itemRef,
         checkOut
             ? {
                 'checkedOutBy': userId,
                 'checkedOutAt': FieldValue.serverTimestamp(),
+                'checkedOutToId': to?.staffId ?? FieldValue.delete(),
+                'checkedOutToName':
+                    toName.isNotEmpty ? toName : FieldValue.delete(),
+                'dueBackAt': dueBackAt != null
+                    ? Timestamp.fromDate(dueBackAt)
+                    : FieldValue.delete(),
                 'isAvailable': false,
                 'updatedAt': FieldValue.serverTimestamp(),
               }
             : {
                 'checkedOutBy': FieldValue.delete(),
                 'checkedOutAt': FieldValue.delete(),
+                'checkedOutToId': FieldValue.delete(),
+                'checkedOutToName': FieldValue.delete(),
+                'dueBackAt': FieldValue.delete(),
                 'isAvailable': true,
                 'updatedAt': FieldValue.serverTimestamp(),
               },
       );
-      tx.set(historyRef, entry);
+      tx.set(
+        historyRef,
+        HistoryEntry(
+          id: '',
+          itemId: itemId,
+          action: checkOut ? 'check_out' : 'check_in',
+          actorId: userId,
+          notes: notes,
+          metadata: metadata.isEmpty ? null : metadata,
+          timestamp: now,
+          signatureUrl: signatureUrl,
+        ).toJson(),
+      );
     });
     CacheService.instance.remove(CacheKeys.items(null, null));
   }

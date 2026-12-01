@@ -5,6 +5,7 @@ import 'package:fl_chart/fl_chart.dart';
 
 import '../../models/firestore_models.dart';
 import '../../theme/app_theme.dart';
+import '../porcelain_dashboard.dart';
 
 /// Enhanced dashboard charts with more analytics
 /// Optimized with RepaintBoundary to reduce GC pressure
@@ -29,19 +30,48 @@ class EnhancedDashboardCharts extends StatelessWidget {
         ? activity.sublist(0, 120)
         : activity;
 
+    final charts = <Widget>[
+      _StatusChart(items: items),
+      _DepartmentChart(items: items, departments: departments),
+      _CategoryChart(items: items, categories: categories),
+      if (clippedHistory != null && clippedHistory.isNotEmpty)
+        _ActivityTrendChart(history: clippedHistory),
+    ];
+
     return RepaintBoundary(
-      child: Column(
-        children: [
-          _StatusChart(items: items),
-          const SizedBox(height: 24),
-          _DepartmentChart(items: items, departments: departments),
-          const SizedBox(height: 24),
-          _CategoryChart(items: items, categories: categories),
-          if (clippedHistory != null && clippedHistory.isNotEmpty) ...[
-            const SizedBox(height: 24),
-            _ActivityTrendChart(history: clippedHistory),
-          ],
-        ],
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          // Two charts side by side on a wide screen, stacked otherwise.
+          if (constraints.maxWidth < 860) {
+            return Column(
+              children: [
+                for (var i = 0; i < charts.length; i++) ...[
+                  if (i > 0) const SizedBox(height: 16),
+                  charts[i],
+                ],
+              ],
+            );
+          }
+          return Column(
+            children: [
+              for (var i = 0; i < charts.length; i += 2) ...[
+                if (i > 0) const SizedBox(height: 16),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(child: charts[i]),
+                    const SizedBox(width: 16),
+                    Expanded(
+                      child: i + 1 < charts.length
+                          ? charts[i + 1]
+                          : const SizedBox.shrink(),
+                    ),
+                  ],
+                ),
+              ],
+            ],
+          );
+        },
       ),
     );
   }
@@ -83,7 +113,7 @@ class _StatusChartState extends State<_StatusChart> {
       return const SizedBox.shrink();
     }
 
-    final colors = AppTheme.chartColors;
+    const colors = PorcelainChart.series;
     final totalItems = widget.items.length;
     final cs = Theme.of(context).colorScheme;
     final theme = Theme.of(context);
@@ -133,7 +163,7 @@ class _StatusChartState extends State<_StatusChart> {
                       PieChart(
                         PieChartData(
                           sections: sections,
-                          sectionsSpace: 0,
+                          sectionsSpace: 2,
                           centerSpaceRadius: 46,
                           pieTouchData: PieTouchData(
                             touchCallback: (event, response) {
@@ -224,8 +254,8 @@ class _PieTooltip extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
         decoration: BoxDecoration(
-          color: Colors.grey[800],
-          borderRadius: BorderRadius.circular(6),
+          color: PorcelainChart.tooltip,
+          borderRadius: BorderRadius.circular(10),
         ),
         child: Text(
           '$label\n$count',
@@ -268,13 +298,8 @@ class _StatusLegendRow extends StatelessWidget {
             decoration: BoxDecoration(
               color: color,
               shape: BoxShape.circle,
-              boxShadow: [
-                BoxShadow(
-                  color: color.withOpacity(0.35),
-                  blurRadius: 3,
-                  offset: const Offset(0, 1),
-                ),
-              ],
+              // The palest greys need an edge to show on a white card.
+              border: Border.all(color: AppTheme.lightBorderStrong),
             ),
           ),
           const SizedBox(width: 8),
@@ -346,7 +371,7 @@ class _DepartmentChart extends StatelessWidget {
               color: Theme.of(context).colorScheme.primary,
               width: 18,
               borderRadius: const BorderRadius.vertical(
-                top: Radius.circular(4),
+                top: Radius.circular(6),
               ),
             ),
           ],
@@ -407,7 +432,7 @@ class _DepartmentChart extends StatelessWidget {
                               barTouchData: BarTouchData(
                                 enabled: true,
                                 touchTooltipData: BarTouchTooltipData(
-                                  tooltipBgColor: Colors.grey[800]!,
+                                  tooltipBgColor: PorcelainChart.tooltip,
                                   fitInsideVertically: true,
                                   fitInsideHorizontally: true,
                                   getTooltipItem:
@@ -502,29 +527,20 @@ class _DepartmentChart extends StatelessWidget {
                                 drawVerticalLine: false,
                                 horizontalInterval: tickInterval,
                                 getDrawingHorizontalLine: (value) {
-                                  return FlLine(
-                                    color: Theme.of(context)
-                                        .colorScheme
-                                        .outline
-                                        .withOpacity(0.2),
+                                  return const FlLine(
+                                    color: PorcelainChart.grid,
                                     strokeWidth: 1,
                                   );
                                 },
                               ),
                               borderData: FlBorderData(
                                 show: true,
-                                border: Border(
+                                border: const Border(
                                   bottom: BorderSide(
-                                    color: Theme.of(context)
-                                        .colorScheme
-                                        .outline
-                                        .withOpacity(0.35),
+                                    color: AppTheme.lightBorderStrong,
                                   ),
                                   left: BorderSide(
-                                    color: Theme.of(context)
-                                        .colorScheme
-                                        .outline
-                                        .withOpacity(0.35),
+                                    color: AppTheme.lightBorderStrong,
                                   ),
                                 ),
                               ),
@@ -595,7 +611,7 @@ class _CategoryChart extends StatelessWidget {
               color: Theme.of(context).colorScheme.secondary,
               width: 20,
               borderRadius: const BorderRadius.vertical(
-                top: Radius.circular(4),
+                top: Radius.circular(6),
               ),
             ),
           ],
@@ -625,7 +641,7 @@ class _CategoryChart extends StatelessWidget {
                     barTouchData: BarTouchData(
                       enabled: true,
                       touchTooltipData: BarTouchTooltipData(
-                        tooltipBgColor: Colors.grey[800]!,
+                        tooltipBgColor: PorcelainChart.tooltip,
                         fitInsideVertically: true,
                         fitInsideHorizontally: true,
                         getTooltipItem: (group, groupIndex, rod, rodIndex) {
@@ -711,11 +727,8 @@ class _CategoryChart extends StatelessWidget {
                       show: true,
                       drawVerticalLine: false,
                       horizontalInterval: tickInterval,
-                      getDrawingHorizontalLine: (value) => FlLine(
-                        color: Theme.of(context)
-                            .colorScheme
-                            .outline
-                            .withOpacity(0.2),
+                      getDrawingHorizontalLine: (value) => const FlLine(
+                        color: PorcelainChart.grid,
                         strokeWidth: 1,
                       ),
                     ),
@@ -780,8 +793,7 @@ class _ActivityTrendChart extends StatelessWidget {
     final tickInterval =
         chartMaxY <= 5 ? 1.0 : math.max(1.0, (chartMaxY / 4).roundToDouble());
 
-    const lineColor = Color(0xFF9CA3AF);
-    final gridColor = Theme.of(context).colorScheme.outlineVariant;
+    const lineColor = PorcelainChart.ink;
 
     return RepaintBoundary(
       child: Card(
@@ -805,8 +817,8 @@ class _ActivityTrendChart extends StatelessWidget {
                       show: true,
                       drawVerticalLine: false,
                       horizontalInterval: tickInterval,
-                      getDrawingHorizontalLine: (value) => FlLine(
-                        color: gridColor.withValues(alpha: 0.4),
+                      getDrawingHorizontalLine: (value) => const FlLine(
+                        color: PorcelainChart.grid,
                         strokeWidth: 1,
                       ),
                     ),
@@ -872,7 +884,7 @@ class _ActivityTrendChart extends StatelessWidget {
                     borderData: FlBorderData(show: false),
                     lineTouchData: LineTouchData(
                       touchTooltipData: LineTouchTooltipData(
-                        tooltipBgColor: Colors.grey[800]!,
+                        tooltipBgColor: PorcelainChart.tooltip,
                         getTooltipItems: (touchedSpots) => touchedSpots
                             .map(
                               (spot) => LineTooltipItem(
@@ -904,14 +916,7 @@ class _ActivityTrendChart extends StatelessWidget {
                         ),
                         belowBarData: BarAreaData(
                           show: true,
-                          gradient: LinearGradient(
-                            begin: Alignment.topCenter,
-                            end: Alignment.bottomCenter,
-                            colors: [
-                              lineColor.withValues(alpha: 0.18),
-                              lineColor.withValues(alpha: 0.0),
-                            ],
-                          ),
+                          color: lineColor.withValues(alpha: 0.05),
                         ),
                       ),
                     ],

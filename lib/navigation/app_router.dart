@@ -24,6 +24,7 @@ import '../screens/qr/bulk_qr_print_screen.dart';
 import '../screens/reports/reports_hub_screen.dart';
 import '../screens/auth/login_screen.dart';
 import '../screens/settings/settings_screen.dart';
+import '../screens/stocktake/stocktake_start_screen.dart';
 import 'permission_guard_wrapper.dart';
 
 class AppRouter {
@@ -41,6 +42,7 @@ class AppRouter {
   static const String userManagementRoute = '/admin/users';
   static const String reportsRoute = '/reports';
   static const String bulkQrRoute = BulkQrPrintScreen.routeName;
+  static const String stocktakeRoute = StocktakeStartScreen.routeName;
   static const String loginRoute = '/login';
   static const String excelImportRoute = '/admin/import';
   static const String dataAuditRoute = '/admin/data-audit';
@@ -145,6 +147,11 @@ class AppRouter {
       case bulkQrRoute:
         return _guardedRoute(
           builder: (_) => const BulkQrPrintScreen(),
+          permission: 'manage_items',
+        );
+      case stocktakeRoute:
+        return _guardedRoute(
+          builder: (_) => const StocktakeStartScreen(),
           permission: 'manage_items',
         );
       case loginRoute:

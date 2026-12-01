@@ -8,6 +8,7 @@ import '../services/firebase_services.dart';
 import '../services/permission_service.dart';
 import '../utils/date_formatter.dart';
 import 'empty_state.dart';
+import 'porcelain.dart';
 import 'styled_action_dialog.dart';
 
 class IssuesSection extends StatefulWidget {
@@ -16,10 +17,12 @@ class IssuesSection extends StatefulWidget {
   final String itemId;
 
   @override
-  State<IssuesSection> createState() => _IssuesSectionState();
+  State<IssuesSection> createState() => IssuesSectionState();
 }
 
-class _IssuesSectionState extends State<IssuesSection> {
+/// Public so the item page can open the report form from its action bar
+/// (see [reportIssue]).
+class IssuesSectionState extends State<IssuesSection> {
   late Future<List<Issue>> _issuesFuture;
 
   /// Managers, finance and admins may resolve any issue; everyone else only
@@ -55,6 +58,9 @@ class _IssuesSectionState extends State<IssuesSection> {
           context.read<IssueService>().getItemIssues(widget.itemId);
     });
   }
+
+  /// Opens the "Report issue" form.
+  Future<void> reportIssue() => _showAddIssueDialog();
 
   Future<void> _showAddIssueDialog() async {
     final titleController = TextEditingController();
@@ -171,67 +177,95 @@ class _IssuesSectionState extends State<IssuesSection> {
                 icon: Icons.check_circle_outline,
                 title: 'No Issues',
                 message: 'This item has no reported issues',
+                compact: true,
               );
             }
             return Column(
               children: issues.map((issue) {
                 final isOpen = issue.status == 'open';
-                final errorColor = Theme.of(context).colorScheme.error;
-                const successColor = AppTheme.success;
+                final theme = Theme.of(context);
+                final canResolve = isOpen &&
+                    (_canResolveAny ||
+                        (currentUid != null &&
+                            issue.reportedBy == currentUid));
                 return RepaintBoundary(
-                  child: Card(
+                  child: Container(
                     margin: const EdgeInsets.only(bottom: 8),
-                    color: isOpen
-                        ? errorColor.withValues(alpha: 0.08)
-                        : successColor.withValues(alpha: 0.08),
-                    child: ListTile(
-                      leading: Icon(
-                        isOpen ? Icons.warning : Icons.check_circle,
-                        color: isOpen ? errorColor : successColor,
-                      ),
-                      title: Text(issue.title),
-                      subtitle: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          if (issue.description != null &&
-                              issue.description!.isNotEmpty)
-                            Text(issue.description!),
-                          const SizedBox(height: 4),
-                          Row(
+                    padding: const EdgeInsets.fromLTRB(14, 12, 6, 12),
+                    decoration: BoxDecoration(
+                      color: AppTheme.lightBg,
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.only(top: 2),
+                          child: Icon(
+                            isOpen
+                                ? Icons.error_outline_rounded
+                                : Icons.check_circle_outline_rounded,
+                            size: 20,
+                            color: isOpen
+                                ? AppTheme.primary
+                                : AppTheme.lightTextTertiary,
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Chip(
-                                label: Text(issue.status.toUpperCase()),
-                                backgroundColor: isOpen
-                                    ? errorColor.withValues(alpha: 0.15)
-                                    : successColor.withValues(alpha: 0.15),
-                                labelStyle: TextStyle(
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w600,
-                                  color: isOpen ? errorColor : successColor,
+                              Text(
+                                issue.title,
+                                style: theme.textTheme.titleSmall?.copyWith(
+                                  color: isOpen
+                                      ? null
+                                      : AppTheme.lightTextSecondary,
                                 ),
                               ),
-                              if (issue.createdAt != null) ...[
-                                const SizedBox(width: 8),
+                              if (issue.description != null &&
+                                  issue.description!.isNotEmpty) ...[
+                                const SizedBox(height: 2),
                                 Text(
-                                  DateFormatter.formatRelative(issue.createdAt),
-                                  style: Theme.of(context).textTheme.bodySmall,
+                                  issue.description!,
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    color: AppTheme.lightTextSecondary,
+                                    fontWeight: FontWeight.w500,
+                                  ),
                                 ),
                               ],
+                              const SizedBox(height: 8),
+                              Row(
+                                children: [
+                                  PorcelainPill(
+                                    isOpen ? 'Open' : 'Resolved',
+                                    tone: isOpen
+                                        ? PorcelainPillTone.solid
+                                        : PorcelainPillTone.soft,
+                                  ),
+                                  if (issue.createdAt != null) ...[
+                                    const SizedBox(width: 8),
+                                    Text(
+                                      DateFormatter.formatRelative(
+                                          issue.createdAt),
+                                      style: theme.textTheme.bodySmall
+                                          ?.copyWith(fontSize: 12),
+                                    ),
+                                  ],
+                                ],
+                              ),
                             ],
                           ),
-                        ],
-                      ),
-                      trailing: isOpen &&
-                              (_canResolveAny ||
-                                  (currentUid != null &&
-                                      issue.reportedBy == currentUid))
-                          ? IconButton(
-                              icon: const Icon(Icons.check_circle,
-                                  color: successColor),
-                              tooltip: 'Resolve Issue',
-                              onPressed: () => _resolveIssue(issue.id),
-                            )
-                          : null,
+                        ),
+                        if (canResolve)
+                          IconButton(
+                            icon: const Icon(Icons.check_rounded,
+                                color: AppTheme.primary),
+                            tooltip: 'Resolve Issue',
+                            onPressed: () => _resolveIssue(issue.id),
+                          ),
+                      ],
                     ),
                   ),
                 );
@@ -242,7 +276,7 @@ class _IssuesSectionState extends State<IssuesSection> {
         const SizedBox(height: 12),
         OutlinedButton.icon(
           onPressed: _showAddIssueDialog,
-          icon: const Icon(Icons.report_problem),
+          icon: const Icon(Icons.report_problem_outlined),
           label: const Text('Report Issue'),
         ),
       ],

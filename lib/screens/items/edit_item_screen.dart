@@ -7,6 +7,7 @@ import '../../models/firestore_models.dart';
 import '../../models/item_status.dart';
 import '../../services/firebase_services.dart';
 import '../../services/permission_service.dart';
+import '../../widgets/porcelain_form.dart';
 import 'finance_edit_item_screen.dart';
 
 class EditItemScreen extends StatefulWidget {
@@ -188,246 +189,201 @@ class _EditItemScreenState extends State<EditItemScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: Text('Edit ${widget.item.name}'),
-        actions: [
-          if (_isLoading)
-            const Padding(
-              padding: EdgeInsets.all(16),
-              child: SizedBox(
-                width: 20,
-                height: 20,
-                child: CircularProgressIndicator(strokeWidth: 2),
-              ),
-            )
-          else
-            IconButton(
-              icon: const Icon(Icons.save),
-              onPressed: _saveItem,
-            ),
-        ],
-      ),
-      body: Form(
-        key: _formKey,
-        child: ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
-            // Asset ID
-            TextFormField(
-              controller: _assetIdController,
-              decoration: const InputDecoration(
-                labelText: 'Asset ID *',
-                border: OutlineInputBorder(),
-              ),
-              validator: (value) {
-                if (value == null || value.trim().isEmpty) {
-                  return 'Asset ID is required';
-                }
-                return null;
-              },
-            ),
-            const SizedBox(height: 16),
-
-            // Asset Number (optional)
-            TextFormField(
-              controller: _assetNumberController,
-              decoration: const InputDecoration(
-                labelText: 'Asset Number',
-                hintText: 'Optional asset number',
-                border: OutlineInputBorder(),
-                helperText: 'Optional: Additional asset identifier',
-              ),
-            ),
-            const SizedBox(height: 16),
-
-            // Name
-            TextFormField(
-              controller: _nameController,
-              decoration: const InputDecoration(
-                labelText: 'Item Name *',
-                border: OutlineInputBorder(),
-              ),
-              validator: (value) {
-                if (value == null || value.trim().isEmpty) {
-                  return 'Item name is required';
-                }
-                return null;
-              },
-            ),
-            const SizedBox(height: 16),
-
-            // Description
-            TextFormField(
-              controller: _descriptionController,
-              decoration: const InputDecoration(
-                labelText: 'Description',
-                border: OutlineInputBorder(),
-              ),
-              maxLines: 3,
-            ),
-            const SizedBox(height: 16),
-
-            // Category
-            DropdownButtonFormField<String>(
-              initialValue: _selectedCategoryId,
-              decoration: const InputDecoration(
-                labelText: 'Category *',
-                border: OutlineInputBorder(),
-              ),
-              items: _categories
-                  .where((c) => c.isActive)
-                  .map((category) => DropdownMenuItem(
-                        value: category.id,
-                        child: Text(category.name),
-                      ))
-                  .toList(),
-              onChanged: (value) => setState(() => _selectedCategoryId = value),
-              validator: (value) {
-                if (value == null || value.isEmpty) {
-                  return 'Please select a category';
-                }
-                return null;
-              },
-            ),
-            const SizedBox(height: 16),
-
-            // Department
-            DropdownButtonFormField<String>(
-              initialValue: _selectedDepartmentId,
-              decoration: const InputDecoration(
-                labelText: 'Department *',
-                border: OutlineInputBorder(),
-              ),
-              items: _departments
-                  .where((d) => d.isActive)
-                  .map((dept) => DropdownMenuItem(
-                        value: dept.id,
-                        child: Text(dept.name),
-                      ))
-                  .toList(),
-              onChanged: (value) =>
-                  setState(() => _selectedDepartmentId = value),
-              validator: (value) {
-                if (value == null || value.isEmpty) {
-                  return 'Please select a department';
-                }
-                return null;
-              },
-            ),
-            const SizedBox(height: 16),
-
-            // Location
-            DropdownButtonFormField<String>(
-              initialValue: _selectedLocationId,
-              decoration: const InputDecoration(
-                labelText: 'Location',
-                border: OutlineInputBorder(),
-              ),
-              items: [
-                const DropdownMenuItem(value: null, child: Text('None')),
-                ..._locations.map((loc) => DropdownMenuItem(
-                      value: loc.id,
-                      child: Text(loc.name),
-                    )),
-              ],
-              onChanged: (value) => setState(() => _selectedLocationId = value),
-            ),
-            const SizedBox(height: 16),
-
-            // Quantity
-            TextFormField(
-              controller: _quantityController,
-              decoration: const InputDecoration(
-                labelText: 'Quantity',
-                border: OutlineInputBorder(),
-              ),
-              keyboardType: TextInputType.number,
-            ),
-            const SizedBox(height: 16),
-
-            // Status
-            DropdownButtonFormField<String>(
-              initialValue: _selectedStatus,
-              decoration: const InputDecoration(
-                labelText: 'Status',
-                border: OutlineInputBorder(),
-              ),
-              items: [
-                for (final status in ItemStatus.all)
-                  DropdownMenuItem(
-                    value: status,
-                    child: Text(ItemStatus.label(status)),
-                  ),
-                // Keep a legacy/unknown stored value selectable instead of
-                // crashing the dropdown.
-                if (_selectedStatus != null &&
-                    !ItemStatus.all.contains(_selectedStatus))
-                  DropdownMenuItem(
-                    value: _selectedStatus,
-                    child: Text(ItemStatus.label(_selectedStatus)),
-                  ),
-              ],
-              onChanged: (value) => setState(() => _selectedStatus = value),
-            ),
-            const SizedBox(height: 16),
-
-            // Purchase Date
-            ListTile(
-              title: const Text('Purchase Date'),
-              subtitle: Text(_purchaseDate == null
-                  ? 'Not set'
-                  : '${_purchaseDate!.day}/${_purchaseDate!.month}/${_purchaseDate!.year}'),
-              trailing: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (_purchaseDate != null)
-                    IconButton(
-                      icon: const Icon(Icons.clear),
-                      onPressed: () => setState(() => _purchaseDate = null),
-                    ),
-                  IconButton(
-                    icon: const Icon(Icons.calendar_today),
-                    onPressed: () => _selectDate(context, true),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 8),
-
-            // Warranty Expiry
-            ListTile(
-              title: const Text('Warranty Expiry'),
-              subtitle: Text(_warrantyExpiry == null
-                  ? 'Not set'
-                  : '${_warrantyExpiry!.day}/${_warrantyExpiry!.month}/${_warrantyExpiry!.year}'),
-              trailing: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (_warrantyExpiry != null)
-                    IconButton(
-                      icon: const Icon(Icons.clear),
-                      onPressed: () => setState(() => _warrantyExpiry = null),
-                    ),
-                  IconButton(
-                    icon: const Icon(Icons.calendar_today),
-                    onPressed: () => _selectDate(context, false),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 24),
-
-            // Save Button
-            FilledButton(
-              onPressed: _isLoading ? null : _saveItem,
-              style: FilledButton.styleFrom(
-                padding: const EdgeInsets.symmetric(vertical: 16),
-              ),
-              child: const Text('Save Changes'),
-            ),
-          ],
+    return Form(
+      key: _formKey,
+      child: PorcelainPage(
+        title: 'Edit item',
+        eyebrow: widget.item.name,
+        backEnabled: !_isLoading,
+        bottomBar: PorcelainSubmitBar(
+          label: 'Save changes',
+          busy: _isLoading,
+          onPressed: _saveItem,
         ),
+        children: [
+          PorcelainFormCard(
+            title: 'Basics',
+            children: [
+              // Asset ID
+              TextFormField(
+                controller: _assetIdController,
+                decoration: const InputDecoration(
+                  labelText: 'Asset ID *',
+                ),
+                validator: (value) {
+                  if (value == null || value.trim().isEmpty) {
+                    return 'Asset ID is required';
+                  }
+                  return null;
+                },
+              ),
+              const SizedBox(height: 16),
+
+              // Asset Number (optional)
+              TextFormField(
+                controller: _assetNumberController,
+                decoration: const InputDecoration(
+                  labelText: 'Asset Number',
+                  hintText: 'Optional asset number',
+                  helperText: 'Optional: Additional asset identifier',
+                ),
+              ),
+              const SizedBox(height: 16),
+
+              // Name
+              TextFormField(
+                controller: _nameController,
+                decoration: const InputDecoration(
+                  labelText: 'Item Name *',
+                ),
+                validator: (value) {
+                  if (value == null || value.trim().isEmpty) {
+                    return 'Item name is required';
+                  }
+                  return null;
+                },
+              ),
+              const SizedBox(height: 16),
+
+              // Description
+              TextFormField(
+                controller: _descriptionController,
+                decoration: const InputDecoration(
+                  labelText: 'Description',
+                ),
+                maxLines: 3,
+              ),
+            ],
+          ),
+          PorcelainFormCard(
+            title: 'Where it lives',
+            children: [
+              // Category
+              DropdownButtonFormField<String>(
+                initialValue: _selectedCategoryId,
+                isExpanded: true,
+                decoration: const InputDecoration(
+                  labelText: 'Category *',
+                ),
+                items: _categories
+                    .where((c) => c.isActive)
+                    .map((category) => DropdownMenuItem(
+                          value: category.id,
+                          child: Text(category.name,
+                              overflow: TextOverflow.ellipsis),
+                        ))
+                    .toList(),
+                onChanged: (value) =>
+                    setState(() => _selectedCategoryId = value),
+                validator: (value) {
+                  if (value == null || value.isEmpty) {
+                    return 'Please select a category';
+                  }
+                  return null;
+                },
+              ),
+              const SizedBox(height: 16),
+
+              // Department
+              DropdownButtonFormField<String>(
+                initialValue: _selectedDepartmentId,
+                isExpanded: true,
+                decoration: const InputDecoration(
+                  labelText: 'Department *',
+                ),
+                items: _departments
+                    .where((d) => d.isActive)
+                    .map((dept) => DropdownMenuItem(
+                          value: dept.id,
+                          child:
+                              Text(dept.name, overflow: TextOverflow.ellipsis),
+                        ))
+                    .toList(),
+                onChanged: (value) =>
+                    setState(() => _selectedDepartmentId = value),
+                validator: (value) {
+                  if (value == null || value.isEmpty) {
+                    return 'Please select a department';
+                  }
+                  return null;
+                },
+              ),
+              const SizedBox(height: 16),
+
+              // Location
+              DropdownButtonFormField<String>(
+                initialValue: _selectedLocationId,
+                isExpanded: true,
+                decoration: const InputDecoration(
+                  labelText: 'Location',
+                ),
+                items: [
+                  const DropdownMenuItem(value: null, child: Text('None')),
+                  ..._locations.map((loc) => DropdownMenuItem(
+                        value: loc.id,
+                        child: Text(loc.name, overflow: TextOverflow.ellipsis),
+                      )),
+                ],
+                onChanged: (value) =>
+                    setState(() => _selectedLocationId = value),
+              ),
+              const SizedBox(height: 16),
+
+              // Quantity
+              TextFormField(
+                controller: _quantityController,
+                decoration: const InputDecoration(
+                  labelText: 'Quantity',
+                ),
+                keyboardType: TextInputType.number,
+              ),
+              const SizedBox(height: 16),
+
+              // Status
+              DropdownButtonFormField<String>(
+                initialValue: _selectedStatus,
+                isExpanded: true,
+                decoration: const InputDecoration(
+                  labelText: 'Status',
+                ),
+                items: [
+                  for (final status in ItemStatus.all)
+                    DropdownMenuItem(
+                      value: status,
+                      child: Text(ItemStatus.label(status)),
+                    ),
+                  // Keep a legacy/unknown stored value selectable instead of
+                  // crashing the dropdown.
+                  if (_selectedStatus != null &&
+                      !ItemStatus.all.contains(_selectedStatus))
+                    DropdownMenuItem(
+                      value: _selectedStatus,
+                      child: Text(ItemStatus.label(_selectedStatus)),
+                    ),
+                ],
+                onChanged: (value) => setState(() => _selectedStatus = value),
+              ),
+            ],
+          ),
+          PorcelainFormCard(
+            title: 'Purchase',
+            children: [
+              PorcelainDateField(
+                label: 'Purchase Date',
+                value: _purchaseDate,
+                onTap: () => _selectDate(context, true),
+                onClear: () => setState(() => _purchaseDate = null),
+              ),
+              const SizedBox(height: 12),
+              PorcelainDateField(
+                label: 'Warranty Expiry',
+                value: _warrantyExpiry,
+                onTap: () => _selectDate(context, false),
+                onClear: () => setState(() => _warrantyExpiry = null),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }
