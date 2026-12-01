@@ -4,9 +4,11 @@ The portal is a static site (`npm run build` writes `dist/`). It is meant for
 Firebase Hosting in the `qauto-dam` project, on its own site so it does not
 collide with anything else the project hosts.
 
-**None of this is set up yet.** The steps below create a public site and
-change the repo's shared Firebase config, so they are done deliberately, in
-one go, not as a side effect of building the portal.
+**Set up on 2026-12-02.** The site is live at
+<https://qauto-dam-admin.web.app>, the config below is in `firebase.json` and
+`.firebaserc`, and steps 1 to 3 do not need repeating. To release a new
+version, go to step 5. The steps are kept as a record and for setting up
+another environment.
 
 ## 1. Create the site
 

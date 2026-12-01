@@ -1,5 +1,14 @@
 ﻿{
   "projects": {
     "default": "qauto-dam"
+  },
+  "targets": {
+    "qauto-dam": {
+      "hosting": {
+        "admin": [
+          "qauto-dam-admin"
+        ]
+      }
+    }
   }
 }
