@@ -33,6 +33,8 @@ export interface NavItem {
     | '/org/departments'
     | '/org/locations'
     | '/org/categories'
+    | '/import'
+    | '/analytics'
     | '/audit'
     | '/settings'
 }
@@ -54,7 +56,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { label: 'All assets', icon: BoxesIcon, to: '/assets' },
       { label: 'Approvals', icon: ClipboardCheckIcon },
       { label: 'QR labels', icon: QrCodeIcon },
-      { label: 'Import', icon: FileSpreadsheetIcon },
+      { label: 'Import', icon: FileSpreadsheetIcon, to: '/import' },
     ],
   },
   {
@@ -77,7 +79,7 @@ export const NAV_GROUPS: NavGroup[] = [
     label: 'Insights',
     items: [
       { label: 'Reports', icon: FileTextIcon },
-      { label: 'Analytics', icon: BarChart3Icon },
+      { label: 'Analytics', icon: BarChart3Icon, to: '/analytics' },
     ],
   },
   {
