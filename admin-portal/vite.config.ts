@@ -15,6 +15,11 @@ export default defineConfig({
     // "@/..." comes from tsconfig.app.json "paths".
     tsconfigPaths: true,
   },
+  // Pre-bundle the heavier libraries when the dev server starts, so the
+  // first page that uses one does not trigger a rebuild and a reload.
+  optimizeDeps: {
+    include: ['recharts', 'qrcode', 'signature_pad', 'read-excel-file/browser'],
+  },
   server: { port: 5173, strictPort: true },
   preview: { port: 4173, strictPort: true },
   build: {

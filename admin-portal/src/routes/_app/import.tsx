@@ -9,6 +9,7 @@ import {
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react'
 import { toast } from 'sonner'
 
+import { advanceAssetCounter } from '@/data/assets'
 import { useAdmin } from '@/auth/use-auth'
 import { ConfirmDialog } from '@/components/confirm-dialog'
 import { DataTable } from '@/components/data-table'
@@ -212,6 +213,8 @@ function ImportPage() {
         mapping: { departmentId, categoryId, status },
         actorId: admin.user.uid,
         onProgress: (progress) => setStage({ step: 'importing', fileName, progress }),
+        // Keep the next suggested asset ID ahead of what was just imported.
+        onImported: advanceAssetCounter,
       })
       setStage({ step: 'done', fileName, result, skipped })
       if (result.failed.length === 0) {

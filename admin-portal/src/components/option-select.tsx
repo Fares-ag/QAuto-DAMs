@@ -22,6 +22,8 @@ interface OptionSelectProps {
   noneLabel?: string
   disabled?: boolean
   invalid?: boolean
+  /** An accessible name, for a select that has no visible label. */
+  ariaLabel?: string
 }
 
 // Radix Select cannot use an empty string as an item value.
@@ -37,6 +39,7 @@ export function OptionSelect({
   noneLabel,
   disabled,
   invalid,
+  ariaLabel,
 }: OptionSelectProps) {
   return (
     <Select
@@ -44,7 +47,12 @@ export function OptionSelect({
       onValueChange={(next) => onChange(next === NONE ? null : next)}
       disabled={disabled}
     >
-      <SelectTrigger id={id} aria-invalid={invalid || undefined} className="w-full">
+      <SelectTrigger
+        id={id}
+        aria-label={ariaLabel}
+        aria-invalid={invalid || undefined}
+        className="bg-card w-full"
+      >
         <SelectValue placeholder={placeholder} />
       </SelectTrigger>
       <SelectContent>

@@ -17,6 +17,8 @@ import { cn } from 'cn'
 import { ArrowDownIcon, ArrowUpIcon, ChevronsUpDownIcon } from 'lucide-react'
 import { useRef, type ReactNode } from 'react'
 
+import { Checkbox } from '@/components/ui/checkbox'
+
 import { dataTableFeatures, type DataTableColumn } from './data-table-columns'
 
 interface DataTableProps<TData extends RowData> {
@@ -33,6 +35,11 @@ interface DataTableProps<TData extends RowData> {
   /** Shown instead of the body when there are no rows. */
   empty?: ReactNode
   onRowClick?: (row: TData) => void
+  /** Adds a checkbox column. The page owns which rows are selected. */
+  selection?: {
+    selected: ReadonlySet<string>
+    onChange: (selected: Set<string>) => void
+  }
   /** Pixel height of each row. Rows are fixed-height so scrolling stays cheap. */
   rowHeight?: number
   /** Sizes the scroll area, e.g. "h-[60svh]". */
@@ -48,6 +55,7 @@ export function DataTable<TData extends RowData>({
   onSortingChange,
   empty,
   onRowClick,
+  selection,
   rowHeight = 44,
   className,
 }: DataTableProps<TData>) {
@@ -80,6 +88,27 @@ export function DataTable<TData extends RowData>({
 
   const cellStyle = (size: number) => ({ width: size, flex: `${size} 0 auto` })
 
+  const visibleIds = rows.map((row) => row.id)
+  const selectedVisible = selection
+    ? visibleIds.filter((id) => selection.selected.has(id)).length
+    : 0
+  const toggleAll = (checked: boolean) => {
+    if (!selection) return
+    const next = new Set(selection.selected)
+    for (const id of visibleIds) {
+      if (checked) next.add(id)
+      else next.delete(id)
+    }
+    selection.onChange(next)
+  }
+  const toggleOne = (id: string, checked: boolean) => {
+    if (!selection) return
+    const next = new Set(selection.selected)
+    if (checked) next.add(id)
+    else next.delete(id)
+    selection.onChange(next)
+  }
+
   return (
     <div
       ref={scrollRef}
@@ -93,6 +122,24 @@ export function DataTable<TData extends RowData>({
         <thead className="bg-muted sticky top-0 z-10 grid border-b">
           {table.getHeaderGroups().map((group) => (
             <tr key={group.id} className="flex w-full">
+              {selection ? (
+                <th
+                  scope="col"
+                  className="flex h-10 w-11 shrink-0 items-center justify-center"
+                >
+                  <Checkbox
+                    aria-label="Select all rows"
+                    checked={
+                      visibleIds.length > 0 && selectedVisible === visibleIds.length
+                        ? true
+                        : selectedVisible > 0
+                          ? 'indeterminate'
+                          : false
+                    }
+                    onCheckedChange={(checked) => toggleAll(checked === true)}
+                  />
+                </th>
+              ) : null}
               {group.headers.map((header) => {
                 const sorted = header.column.getIsSorted()
                 const canSort = header.column.getCanSort()
@@ -166,6 +213,18 @@ export function DataTable<TData extends RowData>({
                   )}
                   style={{ height: rowHeight, transform: `translateY(${item.start}px)` }}
                 >
+                  {selection ? (
+                    <td
+                      className="flex w-11 shrink-0 items-center justify-center"
+                      onClick={(event) => event.stopPropagation()}
+                    >
+                      <Checkbox
+                        aria-label="Select row"
+                        checked={selection.selected.has(row.id)}
+                        onCheckedChange={(checked) => toggleOne(row.id, checked === true)}
+                      />
+                    </td>
+                  ) : null}
                   {row.getVisibleCells().map((cell) => (
                     <td
                       key={cell.id}
