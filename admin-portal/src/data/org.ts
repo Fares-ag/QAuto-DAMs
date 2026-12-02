@@ -170,3 +170,30 @@ export async function saveSystemSettings(input: {
     { merge: true },
   )
 }
+
+/**
+ * Points user profiles and staff records at a department by its id. Used
+ * before a rename, for the records that stored the old *name*.
+ */
+export async function repointPeople(
+  userIds: readonly string[],
+  staffIds: readonly string[],
+  departmentId: string,
+): Promise<void> {
+  const writes: ['users' | 'staff', string][] = [
+    ...userIds.map((id): ['users', string] => ['users', id]),
+    ...staffIds.map((id): ['staff', string] => ['staff', id]),
+  ]
+  for (let start = 0; start < writes.length; start += 400) {
+    const batch = writeBatch(db)
+    for (const [path, id] of writes.slice(start, start + 400)) {
+      batch.update(
+        doc(db, path, id),
+        path === 'users'
+          ? { department: departmentId, departmentId, updatedAt: serverTimestamp() }
+          : { departmentId, updatedAt: serverTimestamp() },
+      )
+    }
+    await batch.commit()
+  }
+}

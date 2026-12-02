@@ -1,8 +1,8 @@
 /**
  * Typed wrappers for the callable Cloud Functions in functions/index.js.
- * These are the only way the portal creates accounts, changes roles or
- * disables users: the functions also update Firebase Auth (claims, sessions),
- * which a direct Firestore write cannot do.
+ * These are the only way the portal creates accounts, changes roles,
+ * disables users or sets passwords: the functions also update Firebase Auth
+ * (claims, sessions), which a direct Firestore write cannot do.
  */
 import { FirebaseError } from 'firebase/app'
 import { httpsCallable } from 'firebase/functions'
@@ -36,6 +36,12 @@ export interface SetUserDisabledResult {
   disabled: boolean
 }
 
+export interface SetUserPasswordResult {
+  uid: string
+  /** Shown once. Null when the administrator chose the password themselves. */
+  temporaryPassword: string | null
+}
+
 export interface SyncRoleHoldersResult {
   roleId: string
   /** How many profiles were rewritten. */
@@ -65,6 +71,21 @@ export function setUserDisabled(
 }
 
 /**
+ * Sets another account's sign-in password and revokes their sessions.
+ * Omit `password` (or pass '') to generate a temporary one.
+ * Refused by the function for the caller's own account.
+ */
+export function setUserPassword(
+  uid: string,
+  password?: string,
+): Promise<SetUserPasswordResult> {
+  return call('setUserPassword', {
+    uid,
+    ...(password !== undefined && password !== '' ? { password } : {}),
+  })
+}
+
+/**
  * Copies a role's current permissions onto every user who holds it, updating
  * their admin claim and ending sessions that lose administrator access.
  * Refused when it would remove the caller's own administrator access.
@@ -79,6 +100,11 @@ const GENERIC_MESSAGES: Record<string, string> = {
   unavailable: 'Could not reach the server. Check your connection and try again.',
   'deadline-exceeded': 'The server took too long to respond. Try again.',
   'resource-exhausted': 'Too many requests. Wait a moment and try again.',
+  // Cloud Storage's spellings of the same refusals.
+  unauthorized: 'You do not have permission to do that.',
+  'retry-limit-exceeded':
+    'Could not reach the server. Check your connection and try again.',
+  'quota-exceeded': 'The file store is full. Tell your administrator.',
 }
 
 /**

@@ -3,12 +3,11 @@ import { useState, type FormEvent } from 'react'
 import { toast } from 'sonner'
 
 import { useAdmin } from '@/auth/use-auth'
+import { FormDialog } from '@/components/form-dialog'
 import { FormField } from '@/components/form-field'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import {
-  Dialog,
-  DialogContent,
   DialogDescription,
   DialogFooter,
   DialogHeader,
@@ -21,6 +20,7 @@ import { createRole, updateRole } from '@/data/people'
 import { roleEditProblem, samePermissions } from '@/data/role-logic'
 import type { AppUser, PermissionSet } from '@/data/schema/lookups'
 import { isAdminPermissionList, PERMISSION_CATALOG } from '@/lib/permissions'
+import { useDialogBusy } from '@/lib/use-dialog-busy'
 
 const CATALOG_IDS = new Set(PERMISSION_CATALOG.map((entry) => entry.id))
 
@@ -37,15 +37,14 @@ interface RoleDialogProps {
 /** Creates a role or edits one: its name and what it allows. */
 export function RoleDialog(props: RoleDialogProps) {
   return (
-    <Dialog
+    <FormDialog
       open={props.open}
-      onOpenChange={(open) => (open ? undefined : props.onClose())}
+      onClose={props.onClose}
+      className="max-h-[90svh] overflow-y-auto sm:max-w-xl"
     >
-      <DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-xl">
-        {/* Remounting per role gives the form fresh values without an effect. */}
-        <RoleForm key={props.role?.id ?? 'new'} {...props} />
-      </DialogContent>
-    </Dialog>
+      {/* Remounting per role gives the form fresh values without an effect. */}
+      <RoleForm key={props.role?.id ?? 'new'} {...props} />
+    </FormDialog>
   )
 }
 
@@ -57,6 +56,7 @@ function RoleForm({ role, holders, roles, onClose }: RoleDialogProps) {
   const [custom, setCustom] = useState('')
   const [problem, setProblem] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
+  useDialogBusy(saving)
 
   const toggle = (permission: string, on: boolean) =>
     setPermissions((current) =>

@@ -5,10 +5,21 @@ import { toast } from 'sonner'
 
 import { ConfirmDialog } from '@/components/confirm-dialog'
 import { createColumns } from '@/components/data-table-columns'
-import { locationsCollection, useItems, useLocations } from '@/data/collections'
+import { repointAssets } from '@/data/assets'
+import {
+  itemsCollection,
+  locationsCollection,
+  useItems,
+  useLocations,
+} from '@/data/collections'
 import { describeError } from '@/data/functions'
 import { deleteLocation, saveLocation } from '@/data/org'
-import { countReferences, nameTaken } from '@/data/org-logic'
+import {
+  countReferences,
+  looseReferenceIds,
+  nameTaken,
+  usageStatus,
+} from '@/data/org-logic'
 import { OrgTablePage, type OrgRow } from '@/features/org/org-table-page'
 import { RecordDialog, type RecordField } from '@/features/org/record-dialog'
 import { plural } from '@/lib/format'
@@ -116,6 +127,7 @@ function LocationsPage() {
   )
 
   const editing = editDialog.target
+  const usage = usageStatus(items)
 
   return (
     <OrgTablePage
@@ -131,6 +143,8 @@ function LocationsPage() {
       onAdd={() => showEdit(null)}
       onEdit={showEdit}
       onDelete={onDelete}
+      usage={usage}
+      onRetryUsage={() => itemsCollection.retry()}
     >
       <RecordDialog
         open={editDialog.open}
@@ -148,10 +162,28 @@ function LocationsPage() {
           const name = String(values.name).trim()
           if (name === '') return 'Give the location a name.'
           const clash = nameTaken(locations.data, name, editing?.id ?? null)
-          return clash ? `There is already a location called “${clash.name}”.` : null
+          if (clash) return `There is already a location called “${clash.name}”.`
+          if (editing && name !== editing.name && usage !== 'ready') {
+            return usage === 'loading'
+              ? 'Still checking what uses this location. Try again in a moment.'
+              : 'Could not check what uses this location, so it cannot be renamed yet. Reload the page and try again.'
+          }
+          return null
         }}
         onSave={async (values) => {
           const name = String(values.name).trim()
+          // Assets that hold the old name where the id belongs would lose the
+          // location when its name changes: point them at the id first.
+          const itemIds =
+            editing && name !== editing.name
+              ? looseReferenceIds(
+                  items.data,
+                  (item) => item.locationId,
+                  locations.data,
+                  editing,
+                )
+              : []
+          if (editing) await repointAssets(itemIds, 'locationId', editing.id)
           await saveLocation(
             editing?.id ?? null,
             {
@@ -164,7 +196,13 @@ function LocationsPage() {
               .filter((location) => location.isPrimary)
               .map((location) => location.id),
           )
-          toast.success(editing ? `Saved ${name}.` : `Added ${name}.`)
+          toast.success(
+            itemIds.length > 0
+              ? `Saved ${name}. ${plural(itemIds.length, 'asset', 'assets')} that used the old name now follow the location.`
+              : editing
+                ? `Saved ${name}.`
+                : `Added ${name}.`,
+          )
         }}
         onClose={editDialog.hide}
       />

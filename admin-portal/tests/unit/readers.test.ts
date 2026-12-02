@@ -22,7 +22,12 @@ import {
   stringFromUnknown,
   stringListFromUnknown,
 } from '@/data/schema/lenient'
-import { parseAppUser, parseCategory, parseDepartment } from '@/data/schema/lookups'
+import {
+  parseAppUser,
+  parseCategory,
+  parseDepartment,
+  parseStaffMember,
+} from '@/data/schema/lookups'
 
 describe('stringFromUnknown', () => {
   it('returns null for nothing and for an empty string', () => {
@@ -214,6 +219,24 @@ describe('lookup readers', () => {
   it('show the document id instead of a blank name', () => {
     expect(parseDepartment('dept-1', { name: '' }).name).toBe('dept-1')
     expect(parseCategory('cat-1', { name: 42 }).name).toBe('cat-1')
+  })
+
+  it('find a staff name wherever it was stored, before falling back to the id', () => {
+    const named = (data: Record<string, unknown>) =>
+      parseStaffMember('staff-1', data).displayName
+    expect(named({ displayName: 'Huda Saleh', name: 'Other' })).toBe('Huda Saleh')
+    expect(named({ name: 'Huda Saleh' })).toBe('Huda Saleh')
+    expect(named({ fullName: 'Huda Saleh' })).toBe('Huda Saleh')
+    expect(named({ email: 'huda@qauto.test' })).toBe('huda@qauto.test')
+    expect(named({})).toBe('staff-1')
+  })
+
+  it('read a staff department stored under the older key', () => {
+    expect(parseStaffMember('s', { department: 'Fleet' }).departmentId).toBe('Fleet')
+    expect(
+      parseStaffMember('s', { departmentId: 'dept-fleet', department: 'Fleet' })
+        .departmentId,
+    ).toBe('dept-fleet')
   })
 
   it('expose the permissions array the security rules read', () => {

@@ -2,6 +2,7 @@ import { createFileRoute } from '@tanstack/react-router'
 import { sendPasswordResetEmail } from 'firebase/auth'
 import {
   KeyRoundIcon,
+  MailIcon,
   MoreHorizontalIcon,
   PencilIcon,
   PlusIcon,
@@ -45,7 +46,11 @@ import {
   TempPasswordDialog,
   type CreatedAccount,
 } from '@/features/people/temp-password-dialog'
-import { CreateUserDialog, EditUserDialog } from '@/features/people/user-dialogs'
+import {
+  CreateUserDialog,
+  EditUserDialog,
+  SetPasswordDialog,
+} from '@/features/people/user-dialogs'
 import { auth } from '@/lib/firebase'
 import { useDialogTarget } from '@/lib/use-dialog-target'
 import { formatCount } from '@/lib/format'
@@ -103,8 +108,10 @@ function UsersPage() {
   const [creating, setCreating] = useState(false)
   const createdDialog = useDialogTarget<CreatedAccount>()
   const editDialog = useDialogTarget<UserRow>()
+  const passwordDialog = useDialogTarget<UserRow>()
   const toggleDialog = useDialogTarget<UserRow>()
   const showEdit = editDialog.show
+  const showPassword = passwordDialog.show
   const showToggle = toggleDialog.show
 
   const rows = useMemo<UserRow[]>(
@@ -265,10 +272,17 @@ function UsersPage() {
                     Edit
                   </DropdownMenuItem>
                   <DropdownMenuItem
+                    disabled={row.isSelf}
+                    onSelect={() => showPassword(row)}
+                  >
+                    <KeyRoundIcon aria-hidden />
+                    Set password
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
                     disabled={row.email === ''}
                     onSelect={() => void sendReset(row)}
                   >
-                    <KeyRoundIcon aria-hidden />
+                    <MailIcon aria-hidden />
                     Send password reset email
                   </DropdownMenuItem>
                   <DropdownMenuSeparator />
@@ -286,7 +300,7 @@ function UsersPage() {
           },
         }),
       ]),
-    [showEdit, showToggle],
+    [showEdit, showPassword, showToggle],
   )
 
   const loading = users.status === 'idle' || users.status === 'loading'
@@ -386,6 +400,13 @@ function UsersPage() {
         onClose={editDialog.hide}
         departments={departmentOptions}
         roles={roleOptions}
+      />
+
+      <SetPasswordDialog
+        open={passwordDialog.open}
+        user={passwordDialog.target?.user ?? null}
+        onClose={passwordDialog.hide}
+        onSet={createdDialog.show}
       />
 
       <ConfirmDialog

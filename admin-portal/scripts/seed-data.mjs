@@ -116,6 +116,12 @@ export const accounts = {
     displayName: 'Dalia DisableTarget',
     profile: { roleId: 'opset', role: 'opset', permissions: OPERATOR_PERMISSIONS },
   },
+  passwordTarget: {
+    uid: 'seed-password-target',
+    email: 'karim@qauto.test',
+    displayName: 'Karim PasswordTarget',
+    profile: { roleId: 'opset', role: 'opset', permissions: OPERATOR_PERMISSIONS },
+  },
   viewer: {
     uid: 'seed-viewer',
     email: 'viewer@qauto.test',

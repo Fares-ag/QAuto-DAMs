@@ -15,6 +15,7 @@ import { toast } from 'sonner'
 
 import { ConfirmDialog } from '@/components/confirm-dialog'
 import { EmptyState } from '@/components/empty-state'
+import { LoadError } from '@/components/load-error'
 import { StatusBadge } from '@/components/status-badge'
 import { Button } from '@/components/ui/button'
 import {
@@ -33,6 +34,7 @@ import {
   uploadQrImage,
 } from '@/data/assets'
 import {
+  itemsCollection,
   useCategories,
   useDepartments,
   useItems,
@@ -100,6 +102,16 @@ function AssetPage() {
   if (items.status === 'idle' || items.status === 'loading') {
     return <Skeleton className="h-96 w-full rounded-xl" />
   }
+  // A failed load is not "not found": the asset may well exist.
+  if (items.status === 'error' && item === null) {
+    return (
+      <LoadError
+        what="this asset"
+        message={items.error?.message}
+        onRetry={() => itemsCollection.retry()}
+      />
+    )
+  }
   if (item === null) {
     return (
       <EmptyState
@@ -128,7 +140,8 @@ function AssetPage() {
         return number === null ? '—' : formatCount(number)
       }
       case 'status':
-        return statusLabel(item.status)
+        // Same reading as the badge: legacy "available" is Active.
+        return statusLabel(normalizeStatus(item.status))
       case 'category':
         return refLabel(categories.data, item.categoryId)
       case 'department':
@@ -435,13 +448,26 @@ function AssetPage() {
               aria-label="Activity"
               className="mb-4 flex gap-1 border-b"
             >
-              {TABS.map((name) => (
+              {TABS.map((name, index) => (
                 <button
                   key={name}
                   type="button"
                   role="tab"
+                  id={`activity-tab-${name}`}
+                  aria-controls="activity-panel"
                   aria-selected={tab === name}
+                  tabIndex={tab === name ? 0 : -1}
                   onClick={() => setTab(name)}
+                  onKeyDown={(event) => {
+                    const step =
+                      event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0
+                    if (step === 0) return
+                    event.preventDefault()
+                    const next = TABS[(index + step + TABS.length) % TABS.length]
+                    if (next === undefined) return
+                    setTab(next)
+                    document.getElementById(`activity-tab-${next}`)?.focus()
+                  }}
                   className={
                     tab === name
                       ? 'border-primary -mb-px border-b-2 px-3 py-2 text-sm font-semibold'
@@ -452,9 +478,15 @@ function AssetPage() {
                 </button>
               ))}
             </div>
-            {tab === 'History' ? <HistoryPanel itemId={item.id} /> : null}
-            {tab === 'Comments' ? <CommentsPanel itemId={item.id} /> : null}
-            {tab === 'Issues' ? <IssuesPanel itemId={item.id} /> : null}
+            <div
+              role="tabpanel"
+              id="activity-panel"
+              aria-labelledby={`activity-tab-${tab}`}
+            >
+              {tab === 'History' ? <HistoryPanel itemId={item.id} /> : null}
+              {tab === 'Comments' ? <CommentsPanel itemId={item.id} /> : null}
+              {tab === 'Issues' ? <IssuesPanel itemId={item.id} /> : null}
+            </div>
           </section>
         </aside>
       </div>

@@ -11,6 +11,7 @@ import {
 import { CircleCheckIcon, RefreshCwIcon, TriangleAlertIcon } from 'lucide-react'
 import { useMemo, useState } from 'react'
 
+import { LoadError } from '@/components/load-error'
 import { PageHeader } from '@/components/page-header'
 import { Button } from '@/components/ui/button'
 import {
@@ -21,7 +22,16 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { Skeleton } from '@/components/ui/skeleton'
-import { useCategories, useDepartments, useItems, useLocations } from '@/data/collections'
+import {
+  categoriesCollection,
+  departmentsCollection,
+  itemsCollection,
+  locationsCollection,
+  useCategories,
+  useDepartments,
+  useItems,
+  useLocations,
+} from '@/data/collections'
 import { assetQualityFindings } from '@/data/org-logic'
 import { db } from '@/lib/firebase'
 import { formatCount, plural } from '@/lib/format'
@@ -102,6 +112,16 @@ function AuditPage() {
     categories.status === 'ready' &&
     locations.status === 'ready'
 
+  // The checks compare assets with the organisation lists: if any of them
+  // failed to load there is nothing to show but the failure.
+  const sources = [
+    { what: 'assets', state: items, collection: itemsCollection },
+    { what: 'departments', state: departments, collection: departmentsCollection },
+    { what: 'categories', state: categories, collection: categoriesCollection },
+    { what: 'locations', state: locations, collection: locationsCollection },
+  ]
+  const failedSources = sources.filter((source) => source.state.status === 'error')
+
   const findings = useMemo(
     () =>
       ready
@@ -142,7 +162,15 @@ function AuditPage() {
         <h2 id="quality" className="text-base font-semibold">
           Asset data quality
         </h2>
-        {!ready ? (
+        {failedSources.length > 0 ? (
+          <div className="mt-4">
+            <LoadError
+              what={`the ${failedSources.map((source) => source.what).join(', ')}, so the checks cannot run`}
+              message={failedSources[0]?.state.error?.message}
+              onRetry={() => failedSources.forEach((source) => source.collection.retry())}
+            />
+          </div>
+        ) : !ready ? (
           <div className="mt-4 flex flex-col gap-3">
             {[0, 1, 2].map((row) => (
               <Skeleton key={row} className="h-10 w-full" />
@@ -222,7 +250,9 @@ function AuditPage() {
                     {count?.isPending ? (
                       <Skeleton className="h-4 w-10" />
                     ) : count?.isError ? (
-                      <span className="text-muted-foreground font-normal">No access</span>
+                      <span className="text-muted-foreground font-normal">
+                        Could not count
+                      </span>
                     ) : (
                       formatCount(count?.data ?? 0)
                     )}

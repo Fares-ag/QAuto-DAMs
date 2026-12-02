@@ -11,6 +11,7 @@ import { resolveRef, type Named } from '@/data/resolve'
 import type { HistoryEntry } from '@/data/schema/activity'
 import { isAssigned, type InventoryItem } from '@/data/schema/item'
 import { numberFromUnknown } from '@/data/schema/lenient'
+import { pricedAmount, purchaseValueTotals } from '@/features/reports/value'
 import { isKnownStatus, normalizeStatus, statusLabel } from '@/lib/item-status'
 
 export const TIME_RANGES = ['7d', '30d', '90d', '1y', 'all'] as const
@@ -130,9 +131,9 @@ export interface InventorySummary {
   /** Sum of purchase prices, per department / category. */
   valueByDepartment: Tally[]
   valueByCategory: Tally[]
-  /** Sum of every purchase price above zero. */
+  /** Sum of every stored purchase price. */
   totalValue: number
-  /** How many assets have a purchase price above zero. */
+  /** How many assets have a purchase price stored. */
   valuedAssets: number
   /** totalValue ÷ valuedAssets (0 when nothing has a price). */
   averageValue: number
@@ -157,8 +158,6 @@ export function summariseInventory(
   const valueByDepartment = new TallyMap()
   const valueByCategory = new TallyMap()
 
-  let totalValue = 0
-  let valuedAssets = 0
   let totalCurrentValue = 0
   let currentValuedAssets = 0
 
@@ -184,10 +183,10 @@ export function summariseInventory(
       byLocation.add(location.key, location.label)
     }
 
-    const price = item.purchasePrice ?? 0
-    if (price > 0) {
-      totalValue += price
-      valuedAssets++
+    // The same rule the PDF reports use for which prices count.
+    const price = pricedAmount(item)
+    // A price of zero counts towards the average but adds no bar to a chart.
+    if (price !== null && price !== 0) {
       valueByDepartment.add(department.key, department.label, price)
       valueByCategory.add(category.key, category.label, price)
     }
@@ -199,6 +198,8 @@ export function summariseInventory(
     }
   }
 
+  const value = purchaseValueTotals(items)
+
   return {
     totalAssets: items.length,
     byCategory: byCategory.sorted(),
@@ -208,9 +209,9 @@ export function summariseInventory(
     byLocation: byLocation.sorted(),
     valueByDepartment: valueByDepartment.sorted(),
     valueByCategory: valueByCategory.sorted(),
-    totalValue,
-    valuedAssets,
-    averageValue: valuedAssets === 0 ? 0 : totalValue / valuedAssets,
+    totalValue: value.total,
+    valuedAssets: value.count,
+    averageValue: value.average,
     totalCurrentValue,
     currentValuedAssets,
   }
@@ -335,9 +336,14 @@ export function top<T>(ranked: readonly T[], count: number): T[] {
   return ranked.slice(0, count)
 }
 
+/** What an actor nobody can name is called, here and in an asset's History. */
+export const UNKNOWN_ACTOR = 'Unknown user'
+
 /**
  * The name to show for a history actor: their login profile, else their staff
- * record, else the stored uid. Entries logged without an actor read "Unknown".
+ * record. An account that no longer has either, and an entry logged without
+ * an actor, read "Unknown user" (never the raw uid, which tells an admin
+ * nothing).
  */
 export function actorLabel(
   actorId: string,
@@ -345,8 +351,26 @@ export function actorLabel(
   staff: readonly Named[],
 ): string {
   const id = actorId.trim()
-  if (id === '') return 'Unknown'
+  if (id === '') return UNKNOWN_ACTOR
   if (id === 'system') return 'System'
   const byId = (list: readonly Named[]) => list.find((entry) => entry.id === id)?.name
-  return byId(users) ?? byId(staff) ?? id
+  return byId(users) ?? byId(staff) ?? UNKNOWN_ACTOR
+}
+
+/**
+ * The busiest actors as a ranking with names. Everyone who cannot be named is
+ * added up into one "Unknown user" row instead of one row per stray uid.
+ */
+export function actorTallies(
+  byActor: readonly { actorId: string; count: number }[],
+  users: readonly Named[],
+  staff: readonly Named[],
+): Tally[] {
+  const tallies = new TallyMap()
+  for (const actor of byActor) {
+    const label = actorLabel(actor.actorId, users, staff)
+    const key = label === UNKNOWN_ACTOR ? 'unknown' : actor.actorId.trim()
+    tallies.add(key, label, actor.count)
+  }
+  return tallies.sorted()
 }

@@ -114,7 +114,7 @@ function SettingsForm({ settings }: { settings: SystemSettings }) {
         htmlFor="default-timezone"
         label="Default time zone"
         optional
-        hint="For example Asia/Qatar. Used for dates on reports."
+        hint="For example Asia/Qatar. Kept as the organisation’s time zone; it does not change any dates yet. Reports and exports use the time zone of the browser that builds them."
       >
         <Input
           id="default-timezone"

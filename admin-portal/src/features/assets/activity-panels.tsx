@@ -221,6 +221,7 @@ export function IssuesPanel({ itemId }: { itemId: string }) {
           <div className="w-32">
             <OptionSelect
               id="issue-priority"
+              ariaLabel="Issue priority"
               value={priority}
               onChange={(value) =>
                 setPriority(ISSUE_PRIORITIES.find((entry) => entry === value) ?? 'medium')

@@ -290,8 +290,7 @@ function LabelsPage() {
       {preset ? (
         <div className="bg-secondary flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg px-4 py-2.5 text-sm">
           <p className="min-w-0 flex-1">
-            Showing the {plural(candidates.length, 'asset', 'assets')} you selected in the
-            asset list.
+            Showing the {plural(candidates.length, 'asset', 'assets')} you chose.
             {missing > 0
               ? ` ${plural(missing, 'asset was', 'assets were')} not found and left out.`
               : ''}

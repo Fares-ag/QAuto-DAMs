@@ -26,7 +26,7 @@ import {
   StatusDonut,
 } from '@/features/analytics/charts'
 import {
-  actorLabel,
+  actorTallies,
   dailySeries,
   monthlySeries,
   rangeStart,
@@ -97,6 +97,18 @@ function PanelSkeleton() {
   )
 }
 
+/** Shown in a panel whose data failed to load; the retry is at the top of the page. */
+function PanelUnavailable() {
+  return (
+    <p className="text-muted-foreground text-sm">
+      Could not load this. Use “Try again” at the top of the page.
+    </p>
+  )
+}
+
+/** What a figure shows when its data failed to load. */
+const UNAVAILABLE = '—'
+
 function AnalyticsPage() {
   const search = Route.useSearch()
   const range = search.range ?? DEFAULT_RANGE
@@ -128,17 +140,21 @@ function AnalyticsPage() {
 
   const activeStaff = useMemo<Tally[]>(
     () =>
-      activity
-        ? top(activity.byActor, TOP).map((actor) => ({
-            key: actor.actorId || 'unknown',
-            label: actorLabel(actor.actorId, users, lookups.staff),
-            value: actor.count,
-          }))
-        : [],
+      activity ? top(actorTallies(activity.byActor, users, lookups.staff), TOP) : [],
     [activity, users, lookups.staff],
   )
 
   const itemsReady = items.status === 'ready'
+  // A failed load must not leave skeletons spinning for ever: the figures
+  // show a dash and the panels say so, next to the retry at the top.
+  const itemsFailed = items.status === 'error'
+  const historyFailed = history.isError && !history.data
+  const itemsPlaceholder = itemsFailed ? <PanelUnavailable /> : <PanelSkeleton />
+  const activityPlaceholder = historyFailed ? <PanelUnavailable /> : <PanelSkeleton />
+  const itemFigure = (format: () => string) =>
+    itemsReady ? format() : itemsFailed ? UNAVAILABLE : null
+  const activityFigure = (count: (summary: NonNullable<typeof activity>) => number) =>
+    activity ? formatCount(count(activity)) : historyFailed ? UNAVAILABLE : null
   const rangeLabel = TIME_RANGE_LABELS[range].toLowerCase()
   const inRange = range === 'all' ? 'all time' : `last ${rangeLabel}`
 
@@ -206,12 +222,12 @@ function AnalyticsPage() {
         <MetricTile
           label="Total assets"
           icon={BoxesIcon}
-          value={itemsReady ? formatCount(inventory.totalAssets) : null}
+          value={itemFigure(() => formatCount(inventory.totalAssets))}
         />
         <MetricTile
           label="Total value"
           icon={CoinsIcon}
-          value={itemsReady ? formatQarCompact(inventory.totalValue) : null}
+          value={itemFigure(() => formatQarCompact(inventory.totalValue))}
           hint={
             itemsReady
               ? `Purchase price of ${formatCount(inventory.valuedAssets)} priced ${inventory.valuedAssets === 1 ? 'asset' : 'assets'}`
@@ -221,13 +237,13 @@ function AnalyticsPage() {
         <MetricTile
           label="Average value"
           icon={CalculatorIcon}
-          value={itemsReady ? formatQarCompact(inventory.averageValue) : null}
+          value={itemFigure(() => formatQarCompact(inventory.averageValue))}
           hint="Per asset that has a purchase price"
         />
         <MetricTile
           label="Current value"
           icon={TrendingUpIcon}
-          value={itemsReady ? formatQarCompact(inventory.totalCurrentValue) : null}
+          value={itemFigure(() => formatQarCompact(inventory.totalCurrentValue))}
           hint={
             itemsReady
               ? `Recorded for ${formatCount(inventory.currentValuedAssets)} ${inventory.currentValuedAssets === 1 ? 'asset' : 'assets'}; not included in total value`
@@ -237,26 +253,36 @@ function AnalyticsPage() {
         <MetricTile
           label="Activity"
           icon={ActivityIcon}
-          value={activity ? formatCount(activity.total) : null}
+          value={activityFigure((summary) => summary.total)}
           hint={`History entries, ${inRange}`}
         />
         <MetricTile
           label="Check-outs"
           icon={LogOutIcon}
-          value={activity ? formatCount(activity.checkOuts) : null}
+          value={activityFigure((summary) => summary.checkOuts)}
           hint={inRange.charAt(0).toUpperCase() + inRange.slice(1)}
         />
         <MetricTile
           label="Check-ins"
           icon={LogInIcon}
-          value={activity ? formatCount(activity.checkIns) : null}
+          value={activityFigure((summary) => summary.checkIns)}
           hint={inRange.charAt(0).toUpperCase() + inRange.slice(1)}
         />
         <MetricTile
           label="Open issues"
           icon={CircleAlertIcon}
-          value={openIssues.data === undefined ? null : formatCount(openIssues.data)}
-          hint={openIssues.isError ? 'Could not load' : 'Right now'}
+          value={
+            openIssues.data !== undefined
+              ? formatCount(openIssues.data)
+              : openIssues.isError
+                ? UNAVAILABLE
+                : null
+          }
+          hint={
+            openIssues.isError && openIssues.data === undefined
+              ? 'Could not load the count'
+              : 'Right now'
+          }
         />
       </section>
 
@@ -273,7 +299,7 @@ function AnalyticsPage() {
           className={daily ? undefined : 'xl:col-span-2'}
         >
           {!activity ? (
-            <PanelSkeleton />
+            activityPlaceholder
           ) : monthly.length === 0 ? (
             <p className="text-muted-foreground text-sm">No activity in this range.</p>
           ) : (
@@ -290,7 +316,7 @@ function AnalyticsPage() {
           className="xl:col-span-2"
         >
           {!activity ? (
-            <PanelSkeleton />
+            activityPlaceholder
           ) : (
             <BarList
               label="Most active staff"
@@ -305,7 +331,7 @@ function AnalyticsPage() {
       <div className="grid gap-4 xl:grid-cols-2">
         <Panel title="Value by department" note="Sum of purchase prices, top 10">
           {!itemsReady ? (
-            <PanelSkeleton />
+            itemsPlaceholder
           ) : (
             <BarList
               label="Value by department"
@@ -317,7 +343,7 @@ function AnalyticsPage() {
         </Panel>
         <Panel title="Value by category" note="Sum of purchase prices, top 10">
           {!itemsReady ? (
-            <PanelSkeleton />
+            itemsPlaceholder
           ) : (
             <BarList
               label="Value by category"
@@ -333,7 +359,7 @@ function AnalyticsPage() {
       <div className="grid gap-4 xl:grid-cols-2">
         <Panel title="Assets by status">
           {!itemsReady ? (
-            <PanelSkeleton />
+            itemsPlaceholder
           ) : inventory.byStatus.length === 0 ? (
             <p className="text-muted-foreground text-sm">No assets yet.</p>
           ) : (
@@ -357,7 +383,7 @@ function AnalyticsPage() {
         </Panel>
         <Panel title="Assets by department" note="Top 10">
           {!itemsReady ? (
-            <PanelSkeleton />
+            itemsPlaceholder
           ) : (
             <BarList
               label="Assets by department"
@@ -368,7 +394,7 @@ function AnalyticsPage() {
         </Panel>
         <Panel title="Assets by category" note="Top 10">
           {!itemsReady ? (
-            <PanelSkeleton />
+            itemsPlaceholder
           ) : (
             <BarList
               label="Assets by category"
@@ -379,7 +405,7 @@ function AnalyticsPage() {
         </Panel>
         <Panel title="Assets by location" note="Top 10, assets with a location">
           {!itemsReady ? (
-            <PanelSkeleton />
+            itemsPlaceholder
           ) : (
             <BarList
               label="Assets by location"
@@ -394,7 +420,7 @@ function AnalyticsPage() {
           className="xl:col-span-2"
         >
           {!itemsReady ? (
-            <PanelSkeleton />
+            itemsPlaceholder
           ) : (
             <BarList
               label="Assets by assignee"

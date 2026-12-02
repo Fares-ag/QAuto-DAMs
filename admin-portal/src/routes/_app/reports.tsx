@@ -23,6 +23,7 @@ import {
   useCategories,
   useDepartments,
   useItems,
+  useLocations,
   useStaff,
 } from '@/data/collections'
 import { resolveRef } from '@/data/resolve'
@@ -114,6 +115,7 @@ function ReportsPage() {
   const departments = useDepartments()
   const categories = useCategories()
   const staff = useStaff()
+  const locations = useLocations()
 
   const company = useQuery({
     queryKey: ['system', 'config', 'companyName'],
@@ -138,12 +140,21 @@ function ReportsPage() {
     }),
     [departments.data, categories.data, staff.data],
   )
+  // The spreadsheets also name the location, which the PDFs do not print.
+  const csvLookups = useMemo(
+    () => ({ ...lookups, locations: locations.data }),
+    [lookups, locations.data],
+  )
 
   const departmentOptions = useMemo(
     () =>
+      // Inactive departments stay on the assets they own, so they can still
+      // be reported on.
       departments.data
-        .filter((department) => department.isActive)
-        .map((department) => ({ value: department.id, label: department.name }))
+        .map((department) => ({
+          value: department.id,
+          label: department.isActive ? department.name : `${department.name} (inactive)`,
+        }))
         .sort((a, b) => a.label.localeCompare(b.label)),
     [departments.data],
   )
@@ -252,7 +263,7 @@ function ReportsPage() {
       if (items.data.length === 0)
         return Promise.resolve(empty('There are no assets to export yet.'))
       const filename = `inventory_export_${Date.now()}.csv`
-      downloadText(buildCsv(items.data, lookups), filename, 'text/csv')
+      downloadText(buildCsv(items.data, csvLookups), filename, 'text/csv')
       return Promise.resolve(filename)
     })
 
@@ -267,7 +278,7 @@ function ReportsPage() {
         return Promise.resolve(empty('No assets match the selected filters.'))
       }
       const filename = `custom_report_${Date.now()}.csv`
-      downloadText(buildCsv(filtered, lookups), filename, 'text/csv')
+      downloadText(buildCsv(filtered, csvLookups), filename, 'text/csv')
       return Promise.resolve(filename)
     })
 

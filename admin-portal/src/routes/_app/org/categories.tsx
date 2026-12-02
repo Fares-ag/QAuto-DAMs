@@ -5,10 +5,21 @@ import { toast } from 'sonner'
 
 import { ConfirmDialog } from '@/components/confirm-dialog'
 import { createColumns } from '@/components/data-table-columns'
-import { categoriesCollection, useCategories, useItems } from '@/data/collections'
+import { repointAssets } from '@/data/assets'
+import {
+  categoriesCollection,
+  itemsCollection,
+  useCategories,
+  useItems,
+} from '@/data/collections'
 import { describeError } from '@/data/functions'
 import { addCategory, deleteCategory, updateCategory } from '@/data/org'
-import { countReferences, nameTaken } from '@/data/org-logic'
+import {
+  countReferences,
+  looseReferenceIds,
+  nameTaken,
+  usageStatus,
+} from '@/data/org-logic'
 import { ActiveChip, OrgTablePage, type OrgRow } from '@/features/org/org-table-page'
 import { RecordDialog, type RecordField } from '@/features/org/record-dialog'
 import { plural } from '@/lib/format'
@@ -100,6 +111,7 @@ function CategoriesPage() {
   )
 
   const editing = editDialog.target
+  const usage = usageStatus(items)
 
   return (
     <OrgTablePage
@@ -115,6 +127,8 @@ function CategoriesPage() {
       onAdd={() => showEdit(null)}
       onEdit={showEdit}
       onDelete={onDelete}
+      usage={usage}
+      onRetryUsage={() => itemsCollection.retry()}
     >
       <RecordDialog
         open={editDialog.open}
@@ -131,7 +145,13 @@ function CategoriesPage() {
           const name = String(values.name).trim()
           if (name === '') return 'Give the category a name.'
           const clash = nameTaken(categories.data, name, editing?.id ?? null)
-          return clash ? `There is already a category called “${clash.name}”.` : null
+          if (clash) return `There is already a category called “${clash.name}”.`
+          if (editing && name !== editing.name && usage !== 'ready') {
+            return usage === 'loading'
+              ? 'Still checking what uses this category. Try again in a moment.'
+              : 'Could not check what uses this category, so it cannot be renamed yet. Reload the page and try again.'
+          }
+          return null
         }}
         onSave={async (values) => {
           const input = {
@@ -140,8 +160,24 @@ function CategoriesPage() {
             isActive: values.isActive === true,
           }
           if (editing) {
+            // Assets that hold the old name where the id belongs would lose
+            // the category when its name changes: point them at the id first.
+            const itemIds =
+              input.name.trim() === editing.name
+                ? []
+                : looseReferenceIds(
+                    items.data,
+                    (item) => item.categoryId,
+                    categories.data,
+                    editing,
+                  )
+            await repointAssets(itemIds, 'categoryId', editing.id)
             await updateCategory(editing.id, input)
-            toast.success(`Saved ${input.name.trim()}.`)
+            toast.success(
+              itemIds.length > 0
+                ? `Saved ${input.name.trim()}. ${plural(itemIds.length, 'asset', 'assets')} that used the old name now follow the category.`
+                : `Saved ${input.name.trim()}.`,
+            )
           } else {
             await addCategory(input)
             toast.success(`Added ${input.name.trim()}.`)

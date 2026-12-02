@@ -10,7 +10,13 @@ import {
   parseVehicleRows,
   type ParsedVehicle,
 } from '@/features/import/parse'
-import { buildItemData, planImport, skippedRowsCsv } from '@/features/import/plan'
+import {
+  buildItemData,
+  hasNoDataRows,
+  numberPlaceholderIds,
+  planImport,
+  skippedRowsCsv,
+} from '@/features/import/plan'
 
 describe('parseVehicleRows (ported from the Dart tests)', () => {
   it('reads recognised columns, skips blank and duplicate rows', () => {
@@ -240,6 +246,80 @@ describe('planImport', () => {
 
   it('imports everything into an empty inventory', () => {
     expect(planImport(parsed, []).toImport).toHaveLength(3)
+  })
+
+  it('numbers rows without a plate after the placeholders already in the inventory', () => {
+    const second = parseVehicleRows([
+      ['Plate', 'Name'],
+      ['', 'Forklift'],
+      ['P-77', 'Truck'],
+      ['', 'Trailer'],
+    ])
+    // The parser numbers them by sheet row, as the first workbook's were.
+    expect(second.rows.map((row) => row.assetId)).toEqual([
+      'VEH-0001',
+      'P-77',
+      'VEH-0003',
+    ])
+
+    const plan = planImport(second, ['VEH-0001', 'veh-0003', 'QA-2025-0009'])
+    expect(plan.skipped).toEqual([])
+    expect(plan.toImport.map((row) => row.assetId)).toEqual([
+      'VEH-0004',
+      'P-77',
+      'VEH-0005',
+    ])
+  })
+})
+
+describe('numberPlaceholderIds', () => {
+  it('starts at 1 in an inventory with no placeholder IDs, in sheet order', () => {
+    const rows = [
+      vehicle({ sheetRow: 4, plate: null, assetId: 'VEH-0003' }),
+      vehicle({ sheetRow: 9, plate: null, assetId: 'VEH-0008' }),
+    ]
+    expect(numberPlaceholderIds(rows, ['QA-1']).map((row) => row.assetId)).toEqual([
+      'VEH-0001',
+      'VEH-0002',
+    ])
+  })
+
+  it('leaves plated rows alone, even a plate that looks like a placeholder', () => {
+    const rows = [
+      vehicle({ sheetRow: 2, plate: 'VEH-0002', assetId: 'VEH-0002' }),
+      vehicle({ sheetRow: 3, plate: null, assetId: 'VEH-0002' }),
+      vehicle({ sheetRow: 4, plate: null, assetId: 'VEH-0003' }),
+    ]
+    // 2 is taken by the plated row, so the placeholders get 1 and 3.
+    expect(numberPlaceholderIds(rows, []).map((row) => row.assetId)).toEqual([
+      'VEH-0002',
+      'VEH-0001',
+      'VEH-0003',
+    ])
+  })
+
+  it('reads existing placeholder numbers whatever their case or padding', () => {
+    const rows = [vehicle({ sheetRow: 2, plate: null, assetId: 'VEH-0001' })]
+    expect(numberPlaceholderIds(rows, [' veh-12 ', 'VEH-0007'])[0]?.assetId).toBe(
+      'VEH-0013',
+    )
+  })
+
+  it('keeps going past four digits', () => {
+    const rows = [vehicle({ sheetRow: 2, plate: null, assetId: 'VEH-0001' })]
+    expect(numberPlaceholderIds(rows, ['VEH-9999'])[0]?.assetId).toBe('VEH-10000')
+  })
+})
+
+describe('hasNoDataRows', () => {
+  it('is true for a header row alone, or with only blank rows under it', () => {
+    expect(hasNoDataRows(parseVehicleRows([['Plate', 'Name']]))).toBe(true)
+    expect(hasNoDataRows(parseVehicleRows([['Plate', 'Name'], ['', ' '], []]))).toBe(true)
+  })
+
+  it('is false once any row describes a vehicle', () => {
+    expect(hasNoDataRows(parseVehicleRows([['Plate'], ['P-1']]))).toBe(false)
+    expect(hasNoDataRows(parseVehicleRows([['Plate'], ['P-1'], ['P-1']]))).toBe(false)
   })
 })
 

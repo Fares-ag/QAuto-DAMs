@@ -13,6 +13,7 @@ import { useDeferredValue, useMemo } from 'react'
 import { toast } from 'sonner'
 import { z } from 'zod'
 
+import { useAdmin } from '@/auth/use-auth'
 import { ConfirmDialog } from '@/components/confirm-dialog'
 import { DataTable } from '@/components/data-table'
 import { createColumns } from '@/components/data-table-columns'
@@ -65,6 +66,8 @@ interface StaffRow {
   phone: string
   /** A sign-in account exists with the same id as this staff record. */
   hasLogin: boolean
+  /** The staff record of the administrator who is signed in. */
+  isSelf: boolean
   status: 'Active' | 'Inactive'
   member: StaffMember
 }
@@ -75,6 +78,8 @@ function StaffPage() {
   const search = Route.useSearch()
   const navigate = Route.useNavigate()
 
+  const admin = useAdmin()
+  const ownId = admin.user.uid
   const staff = useStaff()
   const users = useUsers()
   const departments = useDepartments()
@@ -89,22 +94,31 @@ function StaffPage() {
   const showDelete = deleteDialog.show
 
   const loginIds = useMemo(() => new Set(users.data.map((user) => user.id)), [users.data])
+  // A staff record with no name of its own borrows its sign-in profile's.
+  const loginNames = useMemo(
+    () => new Map(users.data.map((user) => [user.id, user.displayName])),
+    [users.data],
+  )
 
   const rows = useMemo<StaffRow[]>(
     () =>
       staff.data
         .map((member) => ({
           id: member.id,
-          name: member.displayName,
+          name:
+            member.displayName === member.id
+              ? (loginNames.get(member.id) ?? member.displayName)
+              : member.displayName,
           email: member.email,
           department: refLabel(departments.data, member.departmentId),
           phone: member.phoneNumber ?? '',
           hasLogin: loginIds.has(member.id),
+          isSelf: member.id === ownId,
           status: member.isActive ? ('Active' as const) : ('Inactive' as const),
           member,
         }))
         .sort((a, b) => a.name.localeCompare(b.name)),
-    [staff.data, departments.data, loginIds],
+    [staff.data, departments.data, loginIds, loginNames, ownId],
   )
 
   const query = search.q ?? ''
@@ -137,6 +151,11 @@ function StaffPage() {
 
   const toggleActive = async (row: StaffRow) => {
     const activate = row.status === 'Inactive'
+    // An inactive staff record locks its own sign-in account out of every app.
+    if (!activate && row.isSelf) {
+      toast.error('You cannot mark your own staff record inactive.')
+      return
+    }
     try {
       await setStaffActive(row.id, activate)
       toast.success(
@@ -165,7 +184,16 @@ function StaffPage() {
           header: 'Name',
           size: 220,
           sortFn: 'text',
-          cell: (info) => <span className="font-medium">{info.getValue()}</span>,
+          cell: (info) => (
+            <span className="flex min-w-0 items-center gap-2">
+              <span className="truncate font-medium">{info.getValue()}</span>
+              {info.row.original.isSelf ? (
+                <span className="bg-secondary rounded-full px-1.5 py-px text-[10px] font-semibold uppercase">
+                  You
+                </span>
+              ) : null}
+            </span>
+          ),
         }),
         column.accessor('email', {
           header: 'Email',
@@ -237,7 +265,15 @@ function StaffPage() {
                     <PencilIcon aria-hidden />
                     Edit
                   </DropdownMenuItem>
-                  <DropdownMenuItem onSelect={() => showToggle(row)}>
+                  <DropdownMenuItem
+                    disabled={active && row.isSelf}
+                    title={
+                      active && row.isSelf
+                        ? 'This is your own record: marking it inactive would lock you out.'
+                        : undefined
+                    }
+                    onSelect={() => showToggle(row)}
+                  >
                     {active ? <UserXIcon aria-hidden /> : <UserCheckIcon aria-hidden />}
                     {active ? 'Mark inactive' : 'Mark active'}
                   </DropdownMenuItem>

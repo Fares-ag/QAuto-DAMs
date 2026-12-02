@@ -27,6 +27,14 @@ export interface SkippedRow {
   message: string
 }
 
+/**
+ * True when the sheet has its header row but nothing under it to import:
+ * no vehicle rows and no repeats, only (at most) blank rows.
+ */
+export function hasNoDataRows(parsed: VehicleParseResult): boolean {
+  return parsed.rows.length === 0 && parsed.duplicateRows.length === 0
+}
+
 export interface ImportPlan {
   /** Rows that will be written, in sheet order. */
   toImport: ParsedVehicle[]
@@ -35,23 +43,73 @@ export interface ImportPlan {
   blankRowsSkipped: number
 }
 
+/** The asset ID the parser gives a row that has no plate: "VEH-0003". */
+const PLACEHOLDER_ID = /^VEH-(\d+)$/i
+
+function placeholderNumber(assetId: string): number | null {
+  const match = PLACEHOLDER_ID.exec(assetId.trim())
+  return match?.[1] === undefined ? null : Number(match[1])
+}
+
+/**
+ * Gives the rows without a plate their final asset IDs.
+ *
+ * The parser numbers them by sheet row ("VEH-0003" for the third row), so a
+ * second workbook would produce the same IDs as the first and its rows would
+ * be skipped as "already in the inventory". Here they are numbered in sheet
+ * order instead, starting after the highest VEH number the inventory already
+ * holds, and never reusing a number a plated row in this file uses.
+ */
+export function numberPlaceholderIds(
+  rows: readonly ParsedVehicle[],
+  existingAssetIds: Iterable<string>,
+): ParsedVehicle[] {
+  const isPlaceholder = (row: ParsedVehicle) =>
+    row.plate === null && placeholderNumber(row.assetId) !== null
+
+  const taken = new Set<number>()
+  let highest = 0
+  for (const assetId of existingAssetIds) {
+    const number = placeholderNumber(assetId)
+    if (number !== null) {
+      taken.add(number)
+      highest = Math.max(highest, number)
+    }
+  }
+  for (const row of rows) {
+    const number = isPlaceholder(row) ? null : placeholderNumber(row.assetId)
+    if (number !== null) taken.add(number)
+  }
+
+  let next = highest + 1
+  return rows.map((row) => {
+    if (!isPlaceholder(row)) return row
+    while (taken.has(next)) next++
+    const assetId = `VEH-${String(next).padStart(4, '0')}`
+    next++
+    return { ...row, assetId }
+  })
+}
+
 /**
  * Splits the parsed rows into those to import and those to skip.
  *
  * `existingAssetIds` are the asset IDs already in the inventory; matching is
- * case-insensitive, as in the Flutter import.
+ * case-insensitive, as in the Flutter import. Rows without a plate get their
+ * asset IDs here (see `numberPlaceholderIds`).
  */
 export function planImport(
   parsed: VehicleParseResult,
   existingAssetIds: Iterable<string>,
 ): ImportPlan {
+  const existingIds = [...existingAssetIds]
   const existing = new Set<string>()
-  for (const assetId of existingAssetIds) existing.add(assetId.trim().toLowerCase())
+  for (const assetId of existingIds) existing.add(assetId.trim().toLowerCase())
 
   const toImport: ParsedVehicle[] = []
   const skipped: SkippedRow[] = []
 
-  for (const row of parsed.rows) {
+  for (const row of numberPlaceholderIds(parsed.rows, existingIds)) {
     if (existing.has(row.assetId.toLowerCase())) {
       skipped.push({
         sheetRow: row.sheetRow,

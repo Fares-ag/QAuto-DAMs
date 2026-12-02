@@ -250,12 +250,41 @@ function DashboardPage() {
             ) : undefined
           }
         />
-        <StatTile
-          label="Open issues"
-          icon={CircleAlertIcon}
-          value={openIssues.data ?? null}
-          hint={openIssues.isError ? 'Could not load the count' : undefined}
-        />
+        {openIssues.isError && openIssues.data === undefined ? (
+          // The count failed: say so once, without a skeleton that never ends.
+          <div
+            role="group"
+            aria-label="Open issues"
+            className="bg-card flex flex-col gap-3 rounded-xl border p-5 shadow-(--shadow-card)"
+          >
+            <div className="text-muted-foreground flex items-center justify-between gap-2">
+              <p className="text-xs font-semibold tracking-wide uppercase">Open issues</p>
+              <CircleAlertIcon className="size-4 shrink-0" aria-hidden />
+            </div>
+            <p
+              data-value
+              className="text-muted-foreground text-3xl leading-9 font-extrabold tracking-tight"
+            >
+              —
+            </p>
+            <p className="text-muted-foreground text-xs">
+              Could not load the count.{' '}
+              <button
+                type="button"
+                className="hover:text-foreground underline underline-offset-4"
+                onClick={() => void openIssues.refetch()}
+              >
+                Try again
+              </button>
+            </p>
+          </div>
+        ) : (
+          <StatTile
+            label="Open issues"
+            icon={CircleAlertIcon}
+            value={openIssues.data ?? null}
+          />
+        )}
         <StatTile
           label="Staff"
           icon={IdCardIcon}

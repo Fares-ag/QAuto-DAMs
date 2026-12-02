@@ -38,6 +38,11 @@ export interface ImportResult {
   imported: ParsedVehicle[]
   /** Rows whose batch was refused, with why. */
   failed: SkippedRow[]
+  /**
+   * True when the assets were written but the follow-up work afterwards
+   * (moving the asset-ID counter on) failed. The import itself stands.
+   */
+  followUpFailed: boolean
 }
 
 interface WriteImportInput {
@@ -79,7 +84,13 @@ export async function writeImport({
 
     for (const row of chunk) {
       const itemRef = doc(items)
-      batch.set(itemRef, { ...buildItemData(row, mapping), createdAt: serverTimestamp() })
+      batch.set(itemRef, {
+        ...buildItemData(row, mapping),
+        // As the asset form writes it: the document id, mirrored into the
+        // document for the apps that read it from there.
+        id: itemRef.id,
+        createdAt: serverTimestamp(),
+      })
       batch.set(doc(history), {
         itemId: itemRef.id,
         action: 'create',
@@ -112,9 +123,17 @@ export async function writeImport({
     })
   }
 
+  // The rows are saved by now. A failure here must not be reported as a
+  // failed import, or the admin would import the same file again.
+  let followUpFailed = false
   if (imported.length > 0 && onImported) {
-    await onImported(imported.map((row) => row.assetId))
+    try {
+      await onImported(imported.map((row) => row.assetId))
+    } catch (error) {
+      console.warn('Import follow-up failed', error)
+      followUpFailed = true
+    }
   }
 
-  return { imported, failed }
+  return { imported, failed, followUpFailed }
 }

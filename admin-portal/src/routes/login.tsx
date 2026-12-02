@@ -187,6 +187,7 @@ function LoginPage() {
                 <button
                   type="button"
                   onClick={() => void onForgotPassword()}
+                  disabled={busy}
                   className="text-muted-foreground hover:text-foreground text-xs font-medium underline-offset-4 hover:underline"
                 >
                   Forgot password?

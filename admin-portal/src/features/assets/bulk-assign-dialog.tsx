@@ -2,12 +2,11 @@ import { Loader2Icon } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { toast } from 'sonner'
 
+import { FormDialog } from '@/components/form-dialog'
 import { FormField } from '@/components/form-field'
 import { OptionSelect, type Option } from '@/components/option-select'
 import { Button } from '@/components/ui/button'
 import {
-  Dialog,
-  DialogContent,
   DialogDescription,
   DialogFooter,
   DialogHeader,
@@ -16,6 +15,7 @@ import {
 import { bulkAssign } from '@/data/assets'
 import { describeError } from '@/data/functions'
 import { plural } from '@/lib/format'
+import { useDialogBusy } from '@/lib/use-dialog-busy'
 
 const UNASSIGN = '__unassign__'
 
@@ -31,12 +31,9 @@ interface BulkAssignDialogProps {
 /** Moves the selected assets to a department and/or a person in one go. */
 export function BulkAssignDialog(props: BulkAssignDialogProps) {
   return (
-    <Dialog
-      open={props.open}
-      onOpenChange={(open) => (open ? undefined : props.onClose())}
-    >
-      <DialogContent>{props.open ? <BulkAssignForm {...props} /> : null}</DialogContent>
-    </Dialog>
+    <FormDialog open={props.open} onClose={props.onClose}>
+      {props.open ? <BulkAssignForm {...props} /> : null}
+    </FormDialog>
   )
 }
 
@@ -51,6 +48,7 @@ function BulkAssignForm({
   const [assignee, setAssignee] = useState<string | null>(null)
   const [problem, setProblem] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
+  useDialogBusy(saving)
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()

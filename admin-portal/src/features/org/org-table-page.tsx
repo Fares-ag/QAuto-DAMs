@@ -6,7 +6,8 @@ import {
   Trash2Icon,
   type LucideIcon,
 } from 'lucide-react'
-import { useDeferredValue, useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useDeferredValue, useMemo, useState, type ReactNode } from 'react'
+import { toast } from 'sonner'
 
 import { DataTable } from '@/components/data-table'
 import { createColumns, type DataTableColumn } from '@/components/data-table-columns'
@@ -53,6 +54,14 @@ interface OrgTablePageProps<TRow extends OrgRow> {
   onAdd: () => void
   onEdit: (row: TRow) => void
   onDelete: (row: TRow) => void
+  /**
+   * Whether the records that may still use a row (assets, people) have
+   * loaded. Delete is refused until they have: a count of 0 that only means
+   * "not loaded" must not let something in use be deleted.
+   */
+  usage: 'loading' | 'error' | 'ready'
+  /** Reloads whatever `usage` reports on. */
+  onRetryUsage: () => void
   /** Extra menu entries between Edit and Delete. */
   extraActions?: (row: TRow) => OrgRowAction<TRow>[]
   /** Dialogs. */
@@ -77,6 +86,8 @@ export function OrgTablePage<TRow extends OrgRow>({
   onAdd,
   onEdit,
   onDelete,
+  usage,
+  onRetryUsage,
   extraActions,
   children,
 }: OrgTablePageProps<TRow>) {
@@ -87,6 +98,23 @@ export function OrgTablePage<TRow extends OrgRow>({
     const needle = deferredQuery.trim().toLowerCase()
     return needle === '' ? rows : rows.filter((row) => row.haystack.includes(needle))
   }, [rows, deferredQuery])
+
+  const guardedDelete = useCallback(
+    (row: TRow) => {
+      if (usage === 'loading') {
+        toast.error(`Still checking what uses ${row.name}. Try again in a moment.`)
+        return
+      }
+      if (usage === 'error') {
+        toast.error(
+          `Could not check what uses ${row.name}, so it cannot be deleted yet. Reload what failed and try again.`,
+        )
+        return
+      }
+      onDelete(row)
+    },
+    [usage, onDelete],
+  )
 
   const allColumns = useMemo(() => {
     const column = createColumns<TRow>()
@@ -128,7 +156,10 @@ export function OrgTablePage<TRow extends OrgRow>({
                   )
                 })}
                 <DropdownMenuSeparator />
-                <DropdownMenuItem variant="destructive" onSelect={() => onDelete(row)}>
+                <DropdownMenuItem
+                  variant="destructive"
+                  onSelect={() => guardedDelete(row)}
+                >
                   <Trash2Icon aria-hidden />
                   Delete
                 </DropdownMenuItem>
@@ -138,7 +169,7 @@ export function OrgTablePage<TRow extends OrgRow>({
         },
       }),
     ]
-  }, [columns, onEdit, onDelete, extraActions])
+  }, [columns, onEdit, guardedDelete, extraActions])
 
   return (
     <>
@@ -155,6 +186,13 @@ export function OrgTablePage<TRow extends OrgRow>({
 
       {error ? (
         <LoadError what={`the ${noun} list`} message={error.message} onRetry={onRetry} />
+      ) : null}
+
+      {usage === 'error' ? (
+        <LoadError
+          what={`what uses each ${noun}, so the counts are incomplete and Delete is off`}
+          onRetry={onRetryUsage}
+        />
       ) : null}
 
       <div className="relative w-full max-w-sm">

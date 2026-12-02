@@ -1,20 +1,19 @@
 const functions = require("firebase-functions");
 const admin = require("firebase-admin");
-const { FieldValue } = require("firebase-admin/firestore");
+const { getAuth: getAuthModular } = require("firebase-admin/auth");
+const { getFirestore, FieldValue } = require("firebase-admin/firestore");
 const crypto = require("crypto");
 
+if (admin.apps.length === 0) {
+  admin.initializeApp();
+}
+
 function getDb() {
-  if (!admin.apps.length) {
-    admin.initializeApp();
-  }
-  return admin.firestore();
+  return getFirestore();
 }
 
 function getAuth() {
-  if (!admin.apps.length) {
-    admin.initializeApp();
-  }
-  return admin.auth();
+  return getAuthModular();
 }
 
 function generateTemporaryPassword() {
@@ -329,11 +328,70 @@ exports.setUserDisabled = functions.https.onCall(async (data, context) => {
   return { uid, disabled };
 });
 
-/** The role a profile points at: `roleId` wins over the older `role` field. */
+/**
+ * Sets another account's sign-in password. The administrator may supply one
+ * (at least 8 characters) or leave it blank to have a temporary password
+ * generated and returned once. Existing sessions are revoked so the old
+ * password cannot keep anyone signed in.
+ */
+exports.setUserPassword = functions.https.onCall(async (data, context) => {
+  await requireAdmin(context, "Only administrators can change passwords.");
+
+  const uid = requireTargetUid(
+    data,
+    context,
+    "You cannot change your own password here. Use Forgot password on the sign-in page."
+  );
+  const suppliedPassword = asTrimmedString((data || {}).password);
+  if (suppliedPassword && suppliedPassword.length < 8) {
+    throw new functions.https.HttpsError(
+      "invalid-argument",
+      "Password must be at least 8 characters."
+    );
+  }
+
+  const newPassword =
+    suppliedPassword.length >= 8
+      ? suppliedPassword
+      : generateTemporaryPassword();
+
+  try {
+    await getAuth().updateUser(uid, { password: newPassword });
+    await getAuth().revokeRefreshTokens(uid);
+  } catch (error) {
+    if (error.code === "auth/user-not-found") {
+      throw new functions.https.HttpsError(
+        "not-found",
+        "User account not found."
+      );
+    }
+    console.error("setUserPassword failed", error);
+    throw new functions.https.HttpsError(
+      "internal",
+      "Failed to update the password."
+    );
+  }
+
+  return {
+    uid,
+    temporaryPassword: suppliedPassword.length >= 8 ? null : newPassword,
+  };
+});
+
+/**
+ * The role a profile points at. `roleId` wins over the older `role` field,
+ * which wins over the oldest, `permissionSetId` (the same order the admin
+ * portal reads them in).
+ */
 function effectiveRoleOf(profile) {
-  if (typeof profile.roleId === "string") return profile.roleId;
-  return typeof profile.role === "string" ? profile.role : null;
+  for (const field of ROLE_FIELDS) {
+    const value = asTrimmedString(profile[field]);
+    if (value) return value;
+  }
+  return null;
 }
+
+const ROLE_FIELDS = ["roleId", "role", "permissionSetId"];
 
 /**
  * Applies a role's current permissions to every user who holds it.
@@ -381,7 +439,7 @@ exports.syncRoleHolders = functions
       roleName && roleName !== roleId ? [roleId, roleName] : [roleId];
 
     const holders = new Map();
-    for (const field of ["roleId", "role"]) {
+    for (const field of ROLE_FIELDS) {
       const snapshot = await db
         .collection("users")
         .where(field, "in", references)

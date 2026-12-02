@@ -28,7 +28,9 @@ import {
 import { Skeleton } from '@/components/ui/skeleton'
 import {
   permissionSetsCollection,
+  staffCollection,
   usePermissionSets,
+  usersCollection,
   useStaff,
   useUsers,
 } from '@/data/collections'
@@ -141,7 +143,11 @@ function RolesPage() {
     roles.status === 'idle' ||
     roles.status === 'loading' ||
     users.status === 'idle' ||
-    users.status === 'loading'
+    users.status === 'loading' ||
+    staff.status === 'idle' ||
+    staff.status === 'loading'
+  // Without the people, nobody can say whether a role is still in use.
+  const holdersUnknown = users.status === 'error' || staff.status === 'error'
 
   return (
     <>
@@ -180,6 +186,21 @@ function RolesPage() {
         />
       ) : null}
 
+      {users.status === 'error' ? (
+        <LoadError
+          what="the users, so who holds each role is unknown"
+          message={users.error?.message}
+          onRetry={() => usersCollection.retry()}
+        />
+      ) : null}
+      {staff.status === 'error' ? (
+        <LoadError
+          what="the staff list, so roles named on staff records are unknown"
+          message={staff.error?.message}
+          onRetry={() => staffCollection.retry()}
+        />
+      ) : null}
+
       {loading ? (
         <div className="grid gap-4 lg:grid-cols-2">
           {[0, 1, 2].map((card) => (
@@ -204,7 +225,7 @@ function RolesPage() {
         <ul className="grid gap-4 lg:grid-cols-2">
           {views.map((view) => {
             const { role, holders, outOfDate, staffCount } = view
-            const inUse = holders.length > 0 || staffCount > 0
+            const inUse = holdersUnknown || holders.length > 0 || staffCount > 0
             return (
               <li
                 key={role.id}
@@ -256,7 +277,11 @@ function RolesPage() {
                         onSelect={() => deleteDialog.show(view)}
                       >
                         <Trash2Icon aria-hidden />
-                        {inUse ? 'Delete (in use)' : 'Delete'}
+                        {holdersUnknown
+                          ? 'Delete (holders unknown)'
+                          : inUse
+                            ? 'Delete (in use)'
+                            : 'Delete'}
                       </DropdownMenuItem>
                     </DropdownMenuContent>
                   </DropdownMenu>
@@ -281,9 +306,11 @@ function RolesPage() {
                 )}
 
                 <p className="text-muted-foreground mt-auto text-sm">
-                  {holders.length === 0
-                    ? 'No users hold this role'
-                    : `Held by ${plural(holders.length, 'user', 'users')}`}
+                  {users.status === 'error'
+                    ? 'Could not load who holds this role'
+                    : holders.length === 0
+                      ? 'No users hold this role'
+                      : `Held by ${plural(holders.length, 'user', 'users')}`}
                   {staffCount > 0
                     ? ` · named on ${plural(staffCount, 'staff record', 'staff records')}`
                     : ''}

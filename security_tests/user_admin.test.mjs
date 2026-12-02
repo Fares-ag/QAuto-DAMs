@@ -47,6 +47,7 @@ await db.doc('permissionSets/opset').set({ name: 'Operator', permissions: OPERAT
 const tBoss = await mk('uaBoss', { permissions: ADMIN_PERMS, roleId: 'adminset', isActive: true, isDisabled: false }, { admin: true });
 const tOp = await mk('uaOp', { permissions: OPERATOR_PERMS, roleId: 'opset', isActive: true, isDisabled: false });
 await mk('uaAdmin2', { permissions: ADMIN_PERMS, roleId: 'adminset', isActive: true, isDisabled: false }, { admin: true });
+const tPassOp = await mk('uaPassOp', { permissions: OPERATOR_PERMS, roleId: 'opset', isActive: true, isDisabled: false });
 
 // ── setUserRole ─────────────────────────────────────────────────────────────
 let r = await call('setUserRole', null, { uid: 'uaAdmin2', roleId: 'opset' });
@@ -102,6 +103,31 @@ check('U15', 're-enable restores the account', r.ok && rec.disabled === false &&
 r = await call('setUserDisabled', tBoss, { uid: 'does-not-exist', disabled: true });
 check('U16', 'unknown user gives a clear not-found error', !r.ok && r.status === 'NOT_FOUND', r.status);
 
+// ── setUserPassword ─────────────────────────────────────────────────────────
+r = await call('setUserPassword', null, { uid: 'uaPassOp', password: 'NewPassw0rd!' });
+check('P1', 'unauthenticated caller cannot set a password', !r.ok && r.status === 'UNAUTHENTICATED', r.status);
+
+r = await call('setUserPassword', tPassOp, { uid: 'uaPassOp', password: 'NewPassw0rd!' });
+check('P2', 'operator cannot set passwords', !r.ok && r.status === 'PERMISSION_DENIED', r.status);
+
+r = await call('setUserPassword', tBoss, { uid: 'uaBoss', password: 'NewPassw0rd!' });
+check('P3', 'admin cannot change their own password this way', !r.ok && r.status === 'FAILED_PRECONDITION', r.status);
+
+r = await call('setUserPassword', tBoss, { uid: 'uaPassOp', password: 'short' });
+check('P4', 'a short password is rejected', !r.ok && r.status === 'INVALID_ARGUMENT', r.status);
+
+r = await call('setUserPassword', tBoss, { uid: 'uaPassOp', password: 'NewPassw0rd!' });
+check('P5', 'admin sets another account\'s password', r.ok && r.result.temporaryPassword == null, JSON.stringify(r));
+check('P6', 'the old password no longer signs in', (await signIn('uaPassOp@ua.test', 'Passw0rd!')) === null);
+check('P7', 'the new password signs in', (await signIn('uaPassOp@ua.test', 'NewPassw0rd!')) !== null);
+
+r = await call('setUserPassword', tBoss, { uid: 'uaPassOp' });
+check('P8', 'a generated password is 16 characters', r.ok && typeof r.result.temporaryPassword === 'string' && r.result.temporaryPassword.length === 16, JSON.stringify(r));
+check('P9', 'the generated password signs in', (await signIn('uaPassOp@ua.test', r.result.temporaryPassword)) !== null);
+
+r = await call('setUserPassword', tBoss, { uid: 'does-not-exist', password: 'NewPassw0rd!' });
+check('P10', 'unknown user gives a clear not-found error', !r.ok && r.status === 'NOT_FOUND', r.status);
+
 // ── createAppUser input handling ────────────────────────────────────────────
 r = await call('createAppUser', tBoss, { email: 12345, displayName: 'X' });
 check('U17', 'non-string email is a clean invalid-argument error', !r.ok && r.status === 'INVALID_ARGUMENT', r.status);
@@ -124,6 +150,8 @@ await mk('uaSync2', { permissions: ['stale'], role: 'Sync Role', isActive: true,
 await mk('uaSync3', { permissions: OPERATOR_PERMS, roleId: 'opset', role: 'syncset', isActive: true, isDisabled: false });
 // A profile with no sign-in account behind it.
 await db.doc('users/uaSyncNoAuth').set({ permissions: [], roleId: 'syncset' });
+// The oldest shape: the role is named only in `permissionSetId`.
+await mk('uaSync4', { permissions: ['stale'], permissionSetId: 'syncset', isActive: true, isDisabled: false });
 
 r = await call('syncRoleHolders', null, { roleId: 'syncset' });
 check('Y1', 'unauthenticated caller cannot apply a role', !r.ok && r.status === 'UNAUTHENTICATED', r.status);
@@ -137,7 +165,8 @@ check('Y4', 'unknown role is rejected', !r.ok && r.status === 'INVALID_ARGUMENT'
 const widened = ['view_items', 'manage_items', 'view_reports'];
 await db.doc('permissionSets/syncset').update({ permissions: widened });
 r = await call('syncRoleHolders', tBoss, { roleId: 'syncset' });
-check('Y5', 'applies to every holder, by id or by name', r.ok && r.result.updated === 3, JSON.stringify(r));
+check('Y5', 'applies to every holder, by id or by name', r.ok && r.result.updated === 4, JSON.stringify(r));
+check('Y5b', 'a holder named only in permissionSetId is included', same(await perms('uaSync4'), widened), JSON.stringify(await perms('uaSync4')));
 check('Y6', 'holders get the role\'s current permissions',
   same(await perms('uaSync1'), widened) && same(await perms('uaSync2'), widened) && same(await perms('uaSyncNoAuth'), widened),
   JSON.stringify([await perms('uaSync1'), await perms('uaSync2'), await perms('uaSyncNoAuth')]));

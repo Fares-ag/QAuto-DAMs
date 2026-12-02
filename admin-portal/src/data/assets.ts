@@ -266,9 +266,12 @@ export async function bulkAssign(
 ): Promise<void> {
   const updates: Record<string, string | FieldValue> = {}
   if (change.departmentId !== undefined) updates.departmentId = change.departmentId
-  if (change.assignedTo !== undefined)
+  if (change.assignedTo !== undefined) {
     updates.assignedTo = change.assignedTo ?? deleteField()
-  const fields = Object.keys(updates)
+    // The reader falls back to the old key, so unassigning clears it too.
+    if (change.assignedTo === null) updates.assignedStaff = deleteField()
+  }
+  const fields = Object.keys(updates).filter((field) => field !== 'assignedStaff')
   if (fields.length === 0 || itemIds.length === 0) return
 
   for (let start = 0; start < itemIds.length; start += 200) {
@@ -282,6 +285,36 @@ export async function bulkAssign(
           action: 'update',
           notes: `Updated: ${fields.join(', ')}`,
           metadata: { fields },
+        }),
+      )
+    }
+    await batch.commit()
+  }
+}
+
+/**
+ * Points assets at a department, category or location by its id. Used before
+ * a rename, for the rows that stored the old *name* where the id belongs.
+ */
+export async function repointAssets(
+  itemIds: readonly string[],
+  field: 'departmentId' | 'categoryId' | 'locationId',
+  targetId: string,
+): Promise<void> {
+  for (let start = 0; start < itemIds.length; start += 200) {
+    const batch = writeBatch(db)
+    for (const itemId of itemIds.slice(start, start + 200)) {
+      batch.update(doc(db, 'items', itemId), {
+        [field]: targetId,
+        updatedAt: serverTimestamp(),
+      })
+      batch.set(
+        newHistoryRef(),
+        historyData({
+          itemId,
+          action: 'update',
+          notes: `Updated: ${field}`,
+          metadata: { fields: [field] },
         }),
       )
     }
@@ -390,6 +423,9 @@ export async function checkInAsset(
       throw new AssetError('This asset no longer exists. It may have been deleted.')
     }
     const data = snapshot.data()
+    if (typeof data.checkedOutBy !== 'string' || data.checkedOutBy === '') {
+      throw new AssetError('This asset is not checked out. It may already be back.')
+    }
     const previousId: unknown = data.checkedOutToId
     const previousName: unknown = data.checkedOutToName
     const previousDue: unknown = data.dueBackAt

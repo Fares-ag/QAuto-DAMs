@@ -63,7 +63,9 @@ test.describe('all assets', () => {
     await expect(page).toHaveURL(/q=QA-2025-0007/)
 
     const table = page.getByRole('table', { name: 'Assets' })
-    await expect(table.getByRole('cell', { name: 'QA-2025-0007' })).toBeVisible()
+    await expect(
+      table.getByRole('cell', { name: 'QA-2025-0007', exact: true }),
+    ).toBeVisible()
 
     // Reloading keeps the search.
     await page.reload()
@@ -88,7 +90,7 @@ test.describe('all assets', () => {
     await expect(
       page
         .getByRole('table', { name: 'Assets' })
-        .getByRole('cell', { name: 'NO-NAME-1' }),
+        .getByRole('cell', { name: 'NO-NAME-1', exact: true }),
     ).toBeVisible()
   })
 

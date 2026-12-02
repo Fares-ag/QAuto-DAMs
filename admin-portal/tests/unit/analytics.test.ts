@@ -5,6 +5,7 @@ import { parseHistoryEntry } from '@/data/schema/activity'
 import { parseItem } from '@/data/schema/item'
 import {
   actorLabel,
+  actorTallies,
   dailySeries,
   dayKey,
   filterByRange,
@@ -17,6 +18,8 @@ import {
 } from '@/features/analytics/compute'
 import { formatQar, formatQarCompact } from '@/features/analytics/money'
 import { statusColour } from '@/features/analytics/status-colour'
+import { computeStats } from '@/features/reports/period'
+import { pricedAmount, purchaseValueTotals } from '@/features/reports/value'
 
 const lookups = {
   departments: [
@@ -107,9 +110,11 @@ describe('summariseInventory', () => {
     expect(labels(summary.byLocation)).toEqual([['Main yard', 1]])
   })
 
-  it('sums purchase prices above zero, by department and category', () => {
+  it('sums purchase prices, by department and category', () => {
     expect(summary.totalValue).toBe(102_500)
-    expect(summary.valuedAssets).toBe(2)
+    // Asset 4's stored price of 0 counts as a price, as in the quarterly PDF;
+    // it adds nothing to the charts below.
+    expect(summary.valuedAssets).toBe(3)
     expect(labels(summary.valueByDepartment)).toEqual([
       ['Fleet', 100_000],
       ['Workshop', 2_500],
@@ -120,8 +125,8 @@ describe('summariseInventory', () => {
     ])
   })
 
-  it('averages over the assets that have a price, not over all of them', () => {
-    expect(summary.averageValue).toBe(51_250)
+  it('averages over the assets that have a price stored, not over all of them', () => {
+    expect(summary.averageValue).toBeCloseTo(102_500 / 3)
     expect(summariseInventory([item('x', {})], lookups).averageValue).toBe(0)
   })
 
@@ -271,15 +276,69 @@ describe('actorLabel', () => {
     { id: 's2', name: 'Sara Ali' },
   ]
 
-  it('prefers the login profile, then the staff record, then the uid', () => {
+  it('prefers the login profile, then the staff record', () => {
     expect(actorLabel('u1', users, staff)).toBe('Aisha Admin')
     expect(actorLabel('s2', users, staff)).toBe('Sara Ali')
-    expect(actorLabel('gone-uid', users, staff)).toBe('gone-uid')
+  })
+
+  it('never shows a raw uid for someone it cannot name', () => {
+    expect(actorLabel('gone-uid', users, staff)).toBe('Unknown user')
   })
 
   it('names system and missing actors', () => {
     expect(actorLabel('system', users, staff)).toBe('System')
-    expect(actorLabel('  ', users, staff)).toBe('Unknown')
+    expect(actorLabel('  ', users, staff)).toBe('Unknown user')
+  })
+})
+
+describe('actorTallies', () => {
+  const users = [{ id: 'u1', name: 'Aisha Admin' }]
+  const staff = [{ id: 's2', name: 'Sara Ali' }]
+
+  it('names the actors and adds everyone unnamed into one row', () => {
+    const tallies = actorTallies(
+      [
+        { actorId: 'gone-1', count: 5 },
+        { actorId: 'u1', count: 4 },
+        { actorId: 'gone-2', count: 3 },
+        { actorId: '', count: 1 },
+        { actorId: 's2', count: 1 },
+      ],
+      users,
+      staff,
+    )
+    expect(tallies).toEqual([
+      { key: 'unknown', label: 'Unknown user', value: 9 },
+      { key: 'u1', label: 'Aisha Admin', value: 4 },
+      { key: 's2', label: 'Sara Ali', value: 1 },
+    ])
+  })
+})
+
+describe('value totals (Analytics and the PDF reports agree)', () => {
+  const priced = [
+    parseItem('a', { assetId: 'A', purchasePrice: 1_000 }),
+    parseItem('b', { assetId: 'B', purchasePrice: 500 }),
+    // A stored zero is a price, as in the Flutter quarterly report.
+    parseItem('c', { assetId: 'C', purchasePrice: 0 }),
+    // Never entered: not a price.
+    parseItem('e', { assetId: 'E' }),
+  ]
+
+  it('counts every stored price, as the Flutter quarterly report does', () => {
+    expect(priced.map(pricedAmount)).toEqual([1_000, 500, 0, null])
+    expect(purchaseValueTotals(priced)).toEqual({ total: 1_500, count: 3, average: 500 })
+    expect(purchaseValueTotals([])).toEqual({ total: 0, count: 0, average: 0 })
+  })
+
+  it('gives the same total and average on Analytics and in the PDFs', () => {
+    const analytics = summariseInventory(priced, lookups)
+    const report = computeStats(priced, lookups)
+    expect(analytics.totalValue).toBe(1_500)
+    expect(analytics.valuedAssets).toBe(3)
+    expect(analytics.averageValue).toBe(500)
+    expect(report.totalValue).toBe(analytics.totalValue)
+    expect(report.avgValue).toBe(analytics.averageValue)
   })
 })
 

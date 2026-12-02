@@ -5,13 +5,12 @@ import { Controller, useForm, useWatch } from 'react-hook-form'
 import { toast } from 'sonner'
 import { z } from 'zod'
 
+import { FormDialog } from '@/components/form-dialog'
 import { FormField } from '@/components/form-field'
 import { OptionSelect, type Option } from '@/components/option-select'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import {
-  Dialog,
-  DialogContent,
   DialogDescription,
   DialogFooter,
   DialogHeader,
@@ -21,6 +20,7 @@ import { Input } from '@/components/ui/input'
 import { createAppUser, describeError } from '@/data/functions'
 import { addStaffMember, updateStaffMember } from '@/data/people'
 import type { StaffMember } from '@/data/schema/lookups'
+import { useDialogBusy } from '@/lib/use-dialog-busy'
 
 import type { CreatedAccount } from './temp-password-dialog'
 
@@ -72,14 +72,9 @@ interface StaffDialogProps {
 /** Adds someone to the staff roster, or edits their record. */
 export function StaffDialog(props: StaffDialogProps) {
   return (
-    <Dialog
-      open={props.open}
-      onOpenChange={(open) => (open ? undefined : props.onClose())}
-    >
-      <DialogContent>
-        <StaffForm key={props.member?.id ?? 'new'} {...props} />
-      </DialogContent>
-    </Dialog>
+    <FormDialog open={props.open} onClose={props.onClose}>
+      <StaffForm key={props.member?.id ?? 'new'} {...props} />
+    </FormDialog>
   )
 }
 
@@ -102,6 +97,7 @@ function StaffForm({
     },
   })
   const { errors, isSubmitting } = form.formState
+  useDialogBusy(isSubmitting)
   const createLogin = useWatch({ control: form.control, name: 'createLogin' })
   const [failure, setFailure] = useState<string | null>(null)
 
@@ -186,6 +182,11 @@ function StaffForm({
           htmlFor="staff-email"
           label="Email"
           optional={!createLogin}
+          hint={
+            member
+              ? 'A contact address only. If they have a sign-in account, changing this does not change the email they sign in with.'
+              : undefined
+          }
           error={errors.email?.message}
         >
           <Input

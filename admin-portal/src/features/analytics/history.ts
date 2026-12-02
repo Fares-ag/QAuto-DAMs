@@ -80,14 +80,20 @@ export function recentHistoryQuery(count: number) {
 /**
  * How many issues are not closed, counted by the server. (The Flutter
  * dashboard loads at most 30 issues and shows that as the count.)
+ *
+ * Counted as "all, minus the closed ones": a `status != 'closed'` query
+ * leaves out every issue that has no `status` field at all, and those are
+ * open.
  */
 export const openIssuesCountQuery = queryOptions({
   queryKey: ['issues', 'open-count'],
   queryFn: async () => {
-    const snapshot = await getCountFromServer(
-      query(collection(db, 'issues'), where('status', '!=', 'closed')),
-    )
-    return snapshot.data().count
+    const issues = collection(db, 'issues')
+    const [all, closed] = await Promise.all([
+      getCountFromServer(issues),
+      getCountFromServer(query(issues, where('status', '==', 'closed'))),
+    ])
+    return Math.max(0, all.data().count - closed.data().count)
   },
   staleTime: 60_000,
 })

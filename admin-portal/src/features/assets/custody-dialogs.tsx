@@ -2,13 +2,12 @@ import { Loader2Icon } from 'lucide-react'
 import { useRef, useState, type FormEvent } from 'react'
 import { toast } from 'sonner'
 
+import { FormDialog } from '@/components/form-dialog'
 import { FormField } from '@/components/form-field'
 import { OptionSelect, type Option } from '@/components/option-select'
 import { SignatureField, type SignatureHandle } from '@/components/signature-field'
 import { Button } from '@/components/ui/button'
 import {
-  Dialog,
-  DialogContent,
   DialogDescription,
   DialogFooter,
   DialogHeader,
@@ -20,6 +19,7 @@ import { AssetError, checkInAsset, checkOutAsset, uploadSignature } from '@/data
 import { describeError } from '@/data/functions'
 import type { InventoryItem } from '@/data/schema/item'
 import { parseTimestamp } from '@/data/schema/lenient'
+import { useDialogBusy } from '@/lib/use-dialog-busy'
 
 const OTHER = '__other__'
 
@@ -37,11 +37,9 @@ export function CheckOutDialog({
   staff,
 }: CustodyDialogProps & { staff: readonly Option[] }) {
   return (
-    <Dialog open={open} onOpenChange={(next) => (next ? undefined : onClose())}>
-      <DialogContent>
-        {open ? <CheckOutForm item={item} onClose={onClose} staff={staff} /> : null}
-      </DialogContent>
-    </Dialog>
+    <FormDialog open={open} onClose={onClose}>
+      {open ? <CheckOutForm item={item} onClose={onClose} staff={staff} /> : null}
+    </FormDialog>
   )
 }
 
@@ -56,6 +54,7 @@ function CheckOutForm({
   const [notes, setNotes] = useState('')
   const [problem, setProblem] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
+  useDialogBusy(saving)
   const signatureRef = useRef<SignatureHandle>(null)
 
   const typedName = staffId === OTHER
@@ -69,6 +68,16 @@ function CheckOutForm({
       return
     }
     const due = dueBack === '' ? null : parseTimestamp(dueBack)
+    // Signatures cannot be deleted, so do not upload one for a hand-over the
+    // server is about to refuse.
+    if (item.checkedOutBy !== null) {
+      setProblem(
+        item.checkedOutToName
+          ? `This asset is already checked out to ${item.checkedOutToName}. Check it in first.`
+          : 'This asset is already checked out. Check it in first.',
+      )
+      return
+    }
     setProblem(null)
     setSaving(true)
     try {
@@ -179,11 +188,9 @@ function CheckOutForm({
 /** Takes the asset back. */
 export function CheckInDialog({ open, item, onClose }: CustodyDialogProps) {
   return (
-    <Dialog open={open} onOpenChange={(next) => (next ? undefined : onClose())}>
-      <DialogContent>
-        {open ? <CheckInForm item={item} onClose={onClose} /> : null}
-      </DialogContent>
-    </Dialog>
+    <FormDialog open={open} onClose={onClose}>
+      {open ? <CheckInForm item={item} onClose={onClose} /> : null}
+    </FormDialog>
   )
 }
 
@@ -192,10 +199,15 @@ function CheckInForm({ item, onClose }: Omit<CustodyDialogProps, 'open'>) {
   const [notes, setNotes] = useState('')
   const [problem, setProblem] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
+  useDialogBusy(saving)
   const signatureRef = useRef<SignatureHandle>(null)
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
+    if (item.checkedOutBy === null) {
+      setProblem('This asset is not checked out. It may already be back.')
+      return
+    }
     setProblem(null)
     setSaving(true)
     try {

@@ -229,6 +229,35 @@ describe('assetChanges', () => {
     expect(changes.updates.description).toMatchObject({ _methodName: 'deleteField' })
   })
 
+  it('clears the old spelling of a field along with it', () => {
+    // The reader falls back to assignedStaff and location; deleting only the
+    // current key would leave the old value showing.
+    const legacy = parseItem('doc', {
+      assetId: 'A-2',
+      name: 'Forklift',
+      categoryId: 'cat-1',
+      departmentId: 'dept-1',
+      status: 'active',
+      assignedStaff: 'Ahmed',
+      location: 'Main yard',
+    })
+    const changes = assetChanges(legacy, {
+      ...initialAssetValues(legacy),
+      assignedTo: '',
+      locationId: '',
+    })
+    expect(changes.changed).toEqual(['assignedTo', 'locationId'])
+    for (const key of ['assignedTo', 'assignedStaff', 'locationId', 'location']) {
+      expect(changes.updates[key]).toMatchObject({ _methodName: 'deleteField' })
+    }
+  })
+
+  it('does not touch the old spelling when a field is only changed', () => {
+    expect(Object.keys(edit({ assignedTo: 'staff-sara' }).updates)).toEqual([
+      'assignedTo',
+    ])
+  })
+
   it('flags a change to a finance field', () => {
     expect(edit({ purchasePrice: '250' }).finance).toBe(true)
     expect(edit({ purchasePrice: '100' }).finance).toBe(false)

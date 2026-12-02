@@ -246,16 +246,23 @@ function AssetsPage() {
     [staff.data],
   )
 
-  // Selection only counts rows that are still in the list.
+  // Only rows on screen are acted on: a row the filters have hidden must not
+  // be reassigned, printed or exported by a button that cannot show it.
   const selectedIds = useMemo(
-    () => items.data.filter((item) => selected.has(item.id)).map((item) => item.id),
-    [items.data, selected],
+    () => filtered.filter((row) => selected.has(row.id)).map((row) => row.id),
+    [filtered, selected],
   )
 
   const exportSelected = () => {
-    const chosen = items.data.filter((item) => selected.has(item.id))
+    const wanted = new Set(selectedIds)
+    const chosen = items.data.filter((item) => wanted.has(item.id))
     downloadText(
-      buildCsv(chosen, { categories: categories.data, departments: departments.data }),
+      buildCsv(chosen, {
+        categories: categories.data,
+        departments: departments.data,
+        locations: locations.data,
+        staff: staffNames,
+      }),
       `assets_selection_${Date.now()}.csv`,
       'text/csv',
     )
@@ -277,8 +284,8 @@ function AssetsPage() {
           loading
             ? 'Loading assets…'
             : hasFilters
-              ? `${formatCount(filtered.length)} of ${formatCount(rows.length)} assets`
-              : `${formatCount(rows.length)} assets`
+              ? `${formatCount(filtered.length)} of ${formatCount(rows.length)} ${rows.length === 1 ? 'asset' : 'assets'}`
+              : `${formatCount(rows.length)} ${rows.length === 1 ? 'asset' : 'assets'}`
         }
         actions={
           <Button asChild>
@@ -440,6 +447,7 @@ function AssetsPage() {
           sorting={sorting}
           onSortingChange={onSortingChange}
           selection={{ selected, onChange: setSelected }}
+          rowLabel={(row) => row.assetId}
           onRowClick={(row) => void goTo({ to: '/assets/$id', params: { id: row.id } })}
           className="max-h-[calc(100svh-17rem)] min-h-64"
           empty={

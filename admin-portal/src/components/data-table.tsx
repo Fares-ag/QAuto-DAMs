@@ -35,6 +35,8 @@ interface DataTableProps<TData extends RowData> {
   /** Shown instead of the body when there are no rows. */
   empty?: ReactNode
   onRowClick?: (row: TData) => void
+  /** Names a row for its checkbox ("Select QA-2025-0001"). */
+  rowLabel?: (row: TData) => string
   /** Adds a checkbox column. The page owns which rows are selected. */
   selection?: {
     selected: ReadonlySet<string>
@@ -55,6 +57,7 @@ export function DataTable<TData extends RowData>({
   onSortingChange,
   empty,
   onRowClick,
+  rowLabel,
   selection,
   rowHeight = 44,
   className,
@@ -207,9 +210,26 @@ export function DataTable<TData extends RowData>({
                   key={row.id}
                   aria-rowindex={item.index + 2}
                   onClick={onRowClick ? () => onRowClick(row.original) : undefined}
+                  // Rows that open something are reachable and usable from
+                  // the keyboard, not only by mouse.
+                  tabIndex={onRowClick ? 0 : undefined}
+                  onKeyDown={
+                    onRowClick
+                      ? (event) => {
+                          if (
+                            event.key !== 'Enter' ||
+                            event.target !== event.currentTarget
+                          )
+                            return
+                          event.preventDefault()
+                          onRowClick(row.original)
+                        }
+                      : undefined
+                  }
                   className={cn(
                     'absolute top-0 left-0 flex w-full items-center border-b last:border-b-0',
-                    onRowClick && 'hover:bg-muted/60 cursor-pointer',
+                    onRowClick &&
+                      'hover:bg-muted/60 focus-visible:bg-muted/60 focus-visible:ring-ring/50 cursor-pointer outline-none focus-visible:ring-[3px] focus-visible:ring-inset',
                   )}
                   style={{ height: rowHeight, transform: `translateY(${item.start}px)` }}
                 >
@@ -219,7 +239,9 @@ export function DataTable<TData extends RowData>({
                       onClick={(event) => event.stopPropagation()}
                     >
                       <Checkbox
-                        aria-label="Select row"
+                        aria-label={
+                          rowLabel ? `Select ${rowLabel(row.original)}` : 'Select row'
+                        }
                         checked={selection.selected.has(row.id)}
                         onCheckedChange={(checked) => toggleOne(row.id, checked === true)}
                       />

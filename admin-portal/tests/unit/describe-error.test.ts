@@ -34,6 +34,16 @@ describe('describeError', () => {
     ).toBe('Try again.')
   })
 
+  it('explains a refused file upload, which Cloud Storage spells differently', () => {
+    const refused = new FirebaseError(
+      'storage/unauthorized',
+      'User does not have permission.',
+    )
+    expect(describeError(refused, 'Try again.')).toBe(
+      'You do not have permission to do that.',
+    )
+  })
+
   it('explains common Firestore failures in plain words', () => {
     expect(
       describeError(

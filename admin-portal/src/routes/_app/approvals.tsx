@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { CheckIcon, ClipboardCheckIcon, XIcon } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 
 import { ConfirmDialog } from '@/components/confirm-dialog'
@@ -43,6 +43,7 @@ function ApprovalsPage() {
   const [rejecting, setRejecting] = useState<PendingRow[] | null>(null)
   const [reason, setReason] = useState('')
   const [busy, setBusy] = useState(false)
+  const deciding = useRef(false)
 
   const rows = useMemo<PendingRow[]>(
     () =>
@@ -62,6 +63,10 @@ function ApprovalsPage() {
   const chosen = rows.filter((row) => selected.has(row.id))
 
   const approve = async (targets: PendingRow[]) => {
+    // A second click before the first write lands would write a second
+    // history row for the same decision.
+    if (deciding.current) return
+    deciding.current = true
     setBusy(true)
     try {
       await setAssetStatus(
@@ -77,6 +82,7 @@ function ApprovalsPage() {
     } catch (error) {
       toast.error(describeError(error, 'Could not approve. Try again.'))
     } finally {
+      deciding.current = false
       setBusy(false)
     }
   }
@@ -150,6 +156,7 @@ function ApprovalsPage() {
                 <Button
                   size="sm"
                   aria-label={`Approve ${row.name}`}
+                  disabled={busy}
                   onClick={() => void approve([row])}
                 >
                   <CheckIcon aria-hidden />
@@ -159,6 +166,7 @@ function ApprovalsPage() {
                   size="sm"
                   variant="outline"
                   aria-label={`Reject ${row.name}`}
+                  disabled={busy}
                   onClick={() => setRejecting([row])}
                 >
                   <XIcon aria-hidden />
@@ -170,7 +178,7 @@ function ApprovalsPage() {
         }),
       ]),
     // approve only uses state setters and the rows passed to it.
-    [],
+    [busy],
   )
 
   const loading = items.status === 'idle' || items.status === 'loading'
@@ -228,7 +236,12 @@ function ApprovalsPage() {
 
       <ConfirmDialog
         open={rejecting !== null}
-        onOpenChange={(open) => (open ? undefined : setRejecting(null))}
+        onOpenChange={(open) => {
+          if (open) return
+          setRejecting(null)
+          // A reason typed for one asset must not carry over to the next.
+          setReason('')
+        }}
         title={
           rejecting?.length === 1
             ? `Reject ${rejecting[0]?.name}?`
@@ -237,8 +250,8 @@ function ApprovalsPage() {
         description={
           <div className="flex flex-col gap-3">
             <p>
-              Rejected assets stay in the inventory with the status Rejected, and can be
-              approved later.
+              Rejected assets stay in the inventory with the status Rejected. They leave
+              this list; to bring one back, change its status on the asset’s page.
             </p>
             <FormField htmlFor="reject-reason" label="Reason" optional>
               <Textarea

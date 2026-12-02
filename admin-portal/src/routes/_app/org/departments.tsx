@@ -5,10 +5,14 @@ import { toast } from 'sonner'
 
 import { ConfirmDialog } from '@/components/confirm-dialog'
 import { createColumns } from '@/components/data-table-columns'
+import { repointAssets } from '@/data/assets'
 import {
   departmentsCollection,
+  itemsCollection,
+  staffCollection,
   useDepartments,
   useItems,
+  usersCollection,
   useStaff,
   useUsers,
 } from '@/data/collections'
@@ -16,10 +20,17 @@ import { describeError } from '@/data/functions'
 import {
   addDepartment,
   deleteDepartment,
+  repointPeople,
   setDepartmentActive,
   updateDepartment,
 } from '@/data/org'
-import { countReferences, nameTaken } from '@/data/org-logic'
+import {
+  countPeople,
+  countReferences,
+  looseReferenceIds,
+  nameTaken,
+  usageStatus,
+} from '@/data/org-logic'
 import type { Department } from '@/data/schema/lookups'
 import { ActiveChip, OrgTablePage, type OrgRow } from '@/features/org/org-table-page'
 import { RecordDialog, type RecordField } from '@/features/org/record-dialog'
@@ -91,19 +102,12 @@ function DepartmentsPage() {
             departments.data,
             department,
           ),
-          people:
-            countReferences(
-              users.data,
-              (user) => user.departmentId,
-              departments.data,
-              department,
-            ) +
-            countReferences(
-              staff.data,
-              (member) => member.departmentId,
-              departments.data,
-              department,
-            ),
+          people: countPeople<{ id: string; departmentId?: string | null }>(
+            [users.data, staff.data],
+            (person) => person.departmentId,
+            departments.data,
+            department,
+          ),
           haystack: `${department.name}\n${department.description ?? ''}`.toLowerCase(),
           department,
         }))
@@ -148,6 +152,12 @@ function DepartmentsPage() {
   )
 
   const editing = editDialog.target
+  const usage = usageStatus(items, users, staff)
+  const retryUsage = () => {
+    if (items.status === 'error') itemsCollection.retry()
+    if (users.status === 'error') usersCollection.retry()
+    if (staff.status === 'error') staffCollection.retry()
+  }
 
   return (
     <OrgTablePage
@@ -163,6 +173,8 @@ function DepartmentsPage() {
       onAdd={() => showEdit(null)}
       onEdit={showEdit}
       onDelete={onDelete}
+      usage={usage}
+      onRetryUsage={retryUsage}
       extraActions={extraActions}
     >
       <RecordDialog
@@ -176,7 +188,13 @@ function DepartmentsPage() {
           const name = String(values.name).trim()
           if (name === '') return 'Give the department a name.'
           const clash = nameTaken(departments.data, name, editing?.id ?? null)
-          return clash ? `There is already a department called “${clash.name}”.` : null
+          if (clash) return `There is already a department called “${clash.name}”.`
+          if (editing && name !== editing.name && usage !== 'ready') {
+            return usage === 'loading'
+              ? 'Still checking what uses this department. Try again in a moment.'
+              : 'Could not check what uses this department, so it cannot be renamed yet. Reload the page and try again.'
+          }
+          return null
         }}
         onSave={async (values) => {
           const input = {
@@ -184,8 +202,32 @@ function DepartmentsPage() {
             description: String(values.description),
           }
           if (editing) {
+            // Records that hold the old name where the id belongs would lose
+            // the department when its name changes: point them at the id first.
+            let repaired = 0
+            if (input.name.trim() !== editing.name) {
+              const byName = (
+                records: readonly { id: string; departmentId?: string | null }[],
+              ) =>
+                looseReferenceIds(
+                  records,
+                  (record) => record.departmentId,
+                  departments.data,
+                  editing,
+                )
+              const itemIds = byName(items.data)
+              const userIds = byName(users.data)
+              const staffIds = byName(staff.data)
+              await repointAssets(itemIds, 'departmentId', editing.id)
+              await repointPeople(userIds, staffIds, editing.id)
+              repaired = itemIds.length + userIds.length + staffIds.length
+            }
             await updateDepartment(editing.id, input)
-            toast.success(`Saved ${input.name.trim()}.`)
+            toast.success(
+              repaired > 0
+                ? `Saved ${input.name.trim()}. ${plural(repaired, 'record', 'records')} that used the old name now follow the department.`
+                : `Saved ${input.name.trim()}.`,
+            )
           } else {
             await addDepartment(input)
             toast.success(`Added ${input.name.trim()}.`)

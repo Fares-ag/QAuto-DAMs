@@ -47,6 +47,9 @@ export async function generateLabelPdfs(
   const { Document, Font, Page, Path, Svg, Text, View, pdf } =
     await import('@react-pdf/renderer')
 
+  // One timestamp for the whole job, so its files sort together.
+  const startedAt = Date.now()
+
   if (!fontsRegistered) {
     const base = `${import.meta.env.BASE_URL}fonts/`
     Font.register({
@@ -163,7 +166,7 @@ export async function generateLabelPdfs(
     )
 
     const blob = await pdf(document).toBlob()
-    files.push({ fileName: labelFileName(index + 1, groups.length, Date.now()), blob })
+    files.push({ fileName: labelFileName(index + 1, groups.length, startedAt), blob })
     done += group.length
     onProgress?.(done, items.length)
   }

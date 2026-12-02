@@ -28,6 +28,11 @@ import { useTheme } from '@/lib/theme'
 import { CommandPalette } from './command-palette'
 import { SidebarBrand, SidebarNav } from './sidebar'
 
+/** The palette shortcut as this machine's keyboard spells it. */
+const SEARCH_SHORTCUT = /Mac|iPhone|iPad/.test(globalThis.navigator?.platform ?? '')
+  ? '⌘ K'
+  : 'Ctrl K'
+
 function initials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean)
   const letters =
@@ -183,7 +188,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <SearchIcon className="size-4 shrink-0" aria-hidden />
             <span className="flex-1 truncate text-left">Search assets…</span>
             <kbd className="bg-background hidden rounded border px-1.5 py-0.5 font-sans text-[10px] font-semibold sm:inline">
-              Ctrl K
+              {SEARCH_SHORTCUT}
             </kbd>
           </button>
 

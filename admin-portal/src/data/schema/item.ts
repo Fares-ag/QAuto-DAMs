@@ -96,6 +96,22 @@ export const ITEM_STORED_KEYS = {
   vehicleId: 'vehicleIdNumber',
 } as const
 
+/**
+ * Older spellings of a stored key that `parseItem` still falls back to.
+ * Clearing the stored key must clear these too, or the old value comes back.
+ */
+export const ITEM_LEGACY_KEYS: Readonly<Record<string, readonly string[]>> = {
+  categoryId: ['category'],
+  departmentId: ['department'],
+  locationId: ['location'],
+  assignedTo: ['assignedStaff'],
+  coCd: ['cocd'],
+  apcAcct: ['apcAccount'],
+  licPlate: ['licensePlate'],
+  plnt: ['plant'],
+  vehicleIdNumber: ['vehicleIdNo', 'vehicleId'],
+}
+
 /** Reads an `items` document. Never throws. */
 export function parseItem(id: string, json: DocData): InventoryItem {
   const imageUrls = Array.isArray(json.imageUrls) ? (json.imageUrls as unknown[]) : []

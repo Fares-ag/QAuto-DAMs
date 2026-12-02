@@ -112,11 +112,18 @@ export interface StaffMember {
 export function parseStaffMember(id: string, json: DocData): StaffMember {
   return {
     id,
-    displayName: plainString(json.displayName) ?? id,
+    // Records made outside the apps may hold the name under another key.
+    // Showing the email beats showing the document id.
+    displayName:
+      plainString(json.displayName) ??
+      plainString(json.name) ??
+      plainString(json.fullName) ??
+      plainString(json.email) ??
+      id,
     email: plainString(json.email) ?? '',
     role: plainString(json.role),
-    phoneNumber: plainString(json.phoneNumber),
-    departmentId: plainString(json.departmentId),
+    phoneNumber: plainString(json.phoneNumber) ?? plainString(json.phone),
+    departmentId: plainString(json.departmentId) ?? plainString(json.department),
     permissionSetId: plainString(json.permissionSetId),
     isActive: boolFromUnknown(json.isActive) ?? true,
     photoUrl: plainString(json.photoUrl),

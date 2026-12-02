@@ -2,7 +2,14 @@
 // quality checks.
 import { describe, expect, it } from 'vitest'
 
-import { assetQualityFindings, countReferences, nameTaken } from '@/data/org-logic'
+import {
+  assetQualityFindings,
+  countPeople,
+  countReferences,
+  looseReferenceIds,
+  nameTaken,
+  usageStatus,
+} from '@/data/org-logic'
 import { parseItem } from '@/data/schema/item'
 
 const departments = [
@@ -48,6 +55,64 @@ describe('countReferences', () => {
     expect(
       countReferences(items, (item) => item.departmentId, departments, workshop),
     ).toBe(1)
+  })
+})
+
+describe('looseReferenceIds', () => {
+  const items = [
+    parseItem('a', { departmentId: 'dept-fleet' }),
+    parseItem('b', { departmentId: 'fleet' }),
+    parseItem('c', { department: 'FLEET' }),
+    parseItem('d', { departmentId: 'Workshop' }),
+    parseItem('e', { departmentId: 'Paint shop' }),
+  ]
+
+  it('finds the records that name the department instead of pointing at it', () => {
+    const fleet = departments[0]!
+    expect(
+      looseReferenceIds(items, (item) => item.departmentId, departments, fleet),
+    ).toEqual(['b', 'c'])
+  })
+
+  it('leaves alone references by id, to other records, and to nothing', () => {
+    const workshop = departments[1]!
+    expect(
+      looseReferenceIds(items, (item) => item.departmentId, departments, workshop),
+    ).toEqual(['d'])
+  })
+})
+
+describe('countPeople', () => {
+  const fleet = departments[0]!
+  const users = [
+    { id: 'u1', departmentId: 'dept-fleet' },
+    { id: 'u2', departmentId: 'dept-workshop' },
+  ]
+  const staff = [
+    // The same person as u1: a staff record that also has a sign-in account.
+    { id: 'u1', departmentId: 'Fleet' },
+    { id: 's2', departmentId: 'dept-fleet' },
+    { id: 's3', departmentId: null },
+  ]
+
+  it('counts a person with both an account and a staff record once', () => {
+    expect(
+      countPeople([users, staff], (person) => person.departmentId, departments, fleet),
+    ).toBe(2)
+  })
+})
+
+describe('usageStatus', () => {
+  const ready = { status: 'ready' as const }
+
+  it('is ready only when everything has loaded', () => {
+    expect(usageStatus(ready, ready)).toBe('ready')
+    expect(usageStatus(ready, { status: 'loading' })).toBe('loading')
+    expect(usageStatus(ready, { status: 'idle' })).toBe('loading')
+  })
+
+  it('reports an error over a load still in progress', () => {
+    expect(usageStatus({ status: 'loading' }, { status: 'error' }, ready)).toBe('error')
   })
 })
 

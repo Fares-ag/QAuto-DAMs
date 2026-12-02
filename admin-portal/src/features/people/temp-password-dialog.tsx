@@ -17,6 +17,8 @@ export interface CreatedAccount {
   email: string
   /** Null when the administrator chose the password themselves. */
   temporaryPassword: string | null
+  /** Why this dialog is showing the password. */
+  reason?: 'created' | 'password-set'
 }
 
 /**
@@ -55,12 +57,34 @@ export function TempPasswordDialog({
         }
       }}
     >
-      <DialogContent showCloseButton={false}>
+      {/* A generated password is shown only here: only "Done" dismisses it. */}
+      <DialogContent
+        showCloseButton={false}
+        onEscapeKeyDown={(event) => {
+          if (account?.temporaryPassword) event.preventDefault()
+        }}
+        onInteractOutside={(event) => {
+          if (account?.temporaryPassword) event.preventDefault()
+        }}
+      >
         <DialogHeader>
-          <DialogTitle>Account created</DialogTitle>
+          <DialogTitle>
+            {account?.reason === 'password-set' ? 'Password updated' : 'Account created'}
+          </DialogTitle>
           <DialogDescription>
-            {account?.displayName} can now sign in as{' '}
-            <span className="text-foreground font-medium">{account?.email}</span>.
+            {account?.reason === 'password-set' ? (
+              <>
+                {account.displayName} signs in as{' '}
+                <span className="text-foreground font-medium">{account.email}</span>. The
+                old password no longer works, and their other devices are signed out
+                within the hour.
+              </>
+            ) : (
+              <>
+                {account?.displayName} can now sign in as{' '}
+                <span className="text-foreground font-medium">{account?.email}</span>.
+              </>
+            )}
           </DialogDescription>
         </DialogHeader>
 
@@ -85,7 +109,7 @@ export function TempPasswordDialog({
             </div>
             <p className="text-muted-foreground text-xs">
               This is shown once. Pass it on now; it cannot be looked up later. If it is
-              lost, use “Send password reset email” on the user.
+              lost, use “Set password” on the user.
             </p>
           </div>
         ) : (

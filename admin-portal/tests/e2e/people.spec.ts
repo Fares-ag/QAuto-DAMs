@@ -8,6 +8,8 @@ import {
   accounts,
   emulatorAuth,
   emulatorDb,
+  emulatorPasswordSignIn,
+  PASSWORD,
   signInAsAdmin,
   waitForDoc,
   waitForNoDoc,
@@ -124,11 +126,28 @@ test.describe('users', () => {
     expect((await auth.getUser(target.uid)).disabled).toBe(false)
   })
 
+  test("sets another account's password directly", async ({ page }) => {
+    await open(page, 'Users')
+    const target = accounts.passwordTarget
+    await page.getByRole('button', { name: `Actions for ${target.displayName}` }).click()
+    await page.getByRole('menuitem', { name: 'Set password' }).click()
+    await page.getByRole('button', { name: 'Set password' }).click()
+
+    await expect(page.getByRole('heading', { name: 'Password updated' })).toBeVisible()
+    const password = await page.getByTestId('temporary-password').innerText()
+    expect(password).toHaveLength(16)
+    await page.getByRole('button', { name: 'Done' }).click()
+
+    expect(await emulatorPasswordSignIn(target.email, PASSWORD)).toBeNull()
+    expect(await emulatorPasswordSignIn(target.email, password)).not.toBeNull()
+  })
+
   test('an administrator cannot disable or demote themselves', async ({ page }) => {
     await open(page, 'Users')
     const me = accounts.admin
     await page.getByRole('button', { name: `Actions for ${me.displayName}` }).click()
     await expect(page.getByRole('menuitem', { name: 'Disable account' })).toBeDisabled()
+    await expect(page.getByRole('menuitem', { name: 'Set password' })).toBeDisabled()
 
     await page.getByRole('menuitem', { name: 'Edit' }).click()
     await expect(page.getByRole('combobox', { name: 'Role' })).toBeDisabled()

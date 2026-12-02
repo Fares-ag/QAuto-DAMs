@@ -8,6 +8,8 @@ import { resolveRef, type Named } from '@/data/resolve'
 import { isAssigned, type InventoryItem } from '@/data/schema/item'
 import { isActiveStatus } from '@/lib/item-status'
 
+import { purchaseValueTotals } from './value'
+
 export type Quarter = 1 | 2 | 3 | 4
 
 const QUARTER_MONTHS: Record<Quarter, [string, string, string]> = {
@@ -159,8 +161,6 @@ export function computeStats(
   let active = 0
   let assigned = 0
   let writtenOff = 0
-  let totalValue = 0
-  let valued = 0
 
   for (const item of items) {
     bump(statusBreakdown, capitalize((item.status ?? 'Unknown').trim()) || '-')
@@ -173,19 +173,18 @@ export function computeStats(
     if (isActiveStatus(item.status)) active++
     if (isAssigned(item)) assigned++
     if (item.isWrittenOff === true) writtenOff++
-    if (item.purchasePrice !== null) {
-      totalValue += item.purchasePrice
-      valued++
-    }
   }
+
+  // The same rule the Analytics page uses for which prices count.
+  const value = purchaseValueTotals(items)
 
   return {
     total: items.length,
     active,
     assigned,
     writtenOff,
-    totalValue,
-    avgValue: valued > 0 ? totalValue / valued : 0,
+    totalValue: value.total,
+    avgValue: value.average,
     departmentCount: departmentBreakdown.size,
     categoryCount: categoryBreakdown.size,
     statusBreakdown,

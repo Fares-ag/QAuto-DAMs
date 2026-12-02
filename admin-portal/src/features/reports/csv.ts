@@ -69,6 +69,9 @@ export function localIso(date: Date | null): string {
 export interface CsvLookups {
   categories?: readonly Named[]
   departments?: readonly Named[]
+  locations?: readonly Named[]
+  /** Staff as {id, name}, for the "Assigned To" column. */
+  staff?: readonly Named[]
 }
 
 /** The name a stored reference points at (by id or by name), else the raw value. */
@@ -92,8 +95,10 @@ export function buildCsv(
       item.status ?? '',
       item.quantity === null ? '' : String(item.quantity),
       item.description ?? '',
-      item.locationId ?? '',
-      item.assignedTo ?? '',
+      // Names, as the PDF reports print them; an id or typed name that
+      // matches nothing is exported as stored.
+      nameOf(lookups.locations, item.locationId ?? ''),
+      nameOf(lookups.staff, item.assignedTo ?? ''),
       localIso(item.purchaseDate),
       localIso(item.warrantyExpiry),
       localIso(item.lastServicedAt),

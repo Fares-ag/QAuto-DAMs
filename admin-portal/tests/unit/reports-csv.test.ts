@@ -125,6 +125,44 @@ describe('buildCsv', () => {
       'A-2,Lift,c,d,active,3,Bay 3,loc-main,staff-1,2024-03-05T12:30:00.000,,,a;b',
     )
   })
+
+  it('writes the location and the assignee by name, as the PDFs do', () => {
+    const assigned = parseItem('x', {
+      assetId: 'A-3',
+      name: 'Lift',
+      locationId: 'loc-main',
+      assignedTo: 'staff-1',
+    })
+    const row = buildCsv([assigned], {
+      locations: [{ id: 'loc-main', name: 'Main yard' }],
+      staff: [{ id: 'staff-1', name: 'Ahmed Khan' }],
+    })
+      .slice(1)
+      .split('\r\n')[1]
+    expect(row).toContain(',Main yard,Ahmed Khan,')
+  })
+
+  it('keeps a location or assignee that matches no record as stored', () => {
+    const loose = parseItem('x', {
+      assetId: 'A-4',
+      name: 'Hilux',
+      locationId: 'Old depot',
+      assignedTo: 'Ahmed',
+    })
+    const row = buildCsv([loose], {
+      locations: [{ id: 'loc-main', name: 'Main yard' }],
+      staff: [{ id: 'staff-1', name: 'Ahmed Khan' }],
+    })
+      .slice(1)
+      .split('\r\n')[1]
+    expect(row).toContain(',Old depot,Ahmed,')
+  })
+
+  it('still guards a staff name that starts like a formula', () => {
+    const assigned = parseItem('x', { assetId: 'A-5', name: 'Van', assignedTo: 's1' })
+    const csv = buildCsv([assigned], { staff: [{ id: 's1', name: '=cmd' }] })
+    expect(csv).toContain(",'=cmd,")
+  })
 })
 
 describe('localIso', () => {

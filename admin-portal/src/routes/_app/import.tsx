@@ -1,6 +1,7 @@
-import { createFileRoute, Link } from '@tanstack/react-router'
+import { createFileRoute, Link, useBlocker } from '@tanstack/react-router'
 import {
   CheckCircle2Icon,
+  CircleAlertIcon,
   DownloadIcon,
   FileSpreadsheetIcon,
   Loader2Icon,
@@ -32,7 +33,12 @@ import {
   type ParsedVehicle,
   type VehicleParseResult,
 } from '@/features/import/parse'
-import { planImport, skippedRowsCsv, type SkippedRow } from '@/features/import/plan'
+import {
+  hasNoDataRows,
+  planImport,
+  skippedRowsCsv,
+  type SkippedRow,
+} from '@/features/import/plan'
 import {
   readFirstSheet,
   writeImport,
@@ -131,13 +137,25 @@ function ImportPage() {
 
   const importing = stage.step === 'importing'
 
-  // Leaving mid-import would cut it off between batches.
+  // Leaving mid-import would cut it off between batches: closing or reloading
+  // the tab asks first, and moving to another page of the portal (sidebar,
+  // search, back button) is refused until it has finished.
   useEffect(() => {
     if (!importing) return
     const warn = (event: BeforeUnloadEvent) => event.preventDefault()
     window.addEventListener('beforeunload', warn)
     return () => window.removeEventListener('beforeunload', warn)
   }, [importing])
+  useBlocker({
+    disabled: !importing,
+    enableBeforeUnload: false,
+    shouldBlockFn: () => {
+      toast.error('The import is still running. Stay on this page until it finishes.', {
+        id: 'import-running',
+      })
+      return true
+    },
+  })
 
   const departmentOptions = useMemo(
     () =>
@@ -183,7 +201,16 @@ function ImportPage() {
     setReading(true)
     try {
       const sheet = await readFirstSheet(file)
-      setStage({ step: 'review', fileName: file.name, parsed: parseVehicleRows(sheet) })
+      const result = parseVehicleRows(sheet)
+      if (hasNoDataRows(result)) {
+        // Headers only (or headers and blank rows): there is nothing to review.
+        setStage({ step: 'choose' })
+        setFileProblem(
+          `${file.name} has a header row but no data rows. Add the vehicles under the headers, save the workbook, and choose it again.`,
+        )
+        return
+      }
+      setStage({ step: 'review', fileName: file.name, parsed: result })
     } catch (error) {
       setStage({ step: 'choose' })
       if (error instanceof ImportFormatError) {
@@ -217,8 +244,12 @@ function ImportPage() {
         onImported: advanceAssetCounter,
       })
       setStage({ step: 'done', fileName, result, skipped })
-      if (result.failed.length === 0) {
-        toast.success(`Imported ${formatCount(result.imported.length)} assets.`)
+      if (result.imported.length === 0) {
+        toast.error('Nothing was imported. See the reasons on the page.')
+      } else if (result.failed.length === 0) {
+        toast.success(
+          `Imported ${formatCount(result.imported.length)} ${result.imported.length === 1 ? 'asset' : 'assets'}.`,
+        )
       } else {
         toast.error(
           `${formatCount(result.failed.length)} rows could not be imported. Download the list for details.`,
@@ -495,12 +526,29 @@ function ImportPage() {
           aria-label="Import result"
           className="bg-card flex flex-col gap-4 rounded-xl border p-6 shadow-(--shadow-card)"
         >
-          <h2 className="flex items-center gap-2 text-base font-semibold">
-            <CheckCircle2Icon className="text-success size-5" aria-hidden />
-            Imported {formatCount(stage.result.imported.length)}{' '}
-            {stage.result.imported.length === 1 ? 'asset' : 'assets'} from{' '}
-            {stage.fileName}
-          </h2>
+          {stage.result.imported.length === 0 ? (
+            <h2 className="flex items-center gap-2 text-base font-semibold">
+              <CircleAlertIcon className="text-warning size-5" aria-hidden />
+              Nothing was imported from {stage.fileName}
+            </h2>
+          ) : (
+            <h2 className="flex items-center gap-2 text-base font-semibold">
+              <CheckCircle2Icon className="text-success size-5" aria-hidden />
+              Imported {formatCount(stage.result.imported.length)}{' '}
+              {stage.result.imported.length === 1 ? 'asset' : 'assets'} from{' '}
+              {stage.fileName}
+            </h2>
+          )}
+
+          {stage.result.followUpFailed ? (
+            <p
+              role="status"
+              className="bg-warning-muted text-warning rounded-md px-3 py-2 text-sm"
+            >
+              The assets were saved, but the next suggested asset ID could not be updated.
+              When you next add an asset, check the suggested ID before using it.
+            </p>
+          ) : null}
 
           {stage.result.failed.length > 0 ? (
             <div

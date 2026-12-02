@@ -1,0 +1,4511 @@
+{
+  "intro": "Every page, button and flow of the Q-Auto admin portal. Unless a case says otherwise: run on the local emulators with fresh demo data (npm run seed), open http://localhost:5173 and sign in as admin@qauto.test with the password Passw0rd!. Run \"npm run seed\" again whenever a case has changed data that a later case relies on. Automated cases are run by \"npm run e2e\"; tick them from its result. \"Bug fixed: re-check\" marks a bug the first QA pass found and fixed: confirm the portal now behaves as written. \"Known issue\" marks one that is not fixed yet.",
+  "cases": [
+    {
+      "id": "AUTH-01",
+      "area": "Sign-in and access",
+      "title": "An administrator signs in and reaches the dashboard",
+      "priority": "P0",
+      "kind": "auto",
+      "steps": [
+        "Sign out if signed in.",
+        "On the sign-in page enter admin@qauto.test and Passw0rd!.",
+        "Choose \"Sign in\"."
+      ],
+      "expected": "The dashboard opens with the heading \"Dashboard\" and \"Welcome back, Aisha.\"",
+      "coverage": "access.spec.ts: an administrator gets in and can sign out"
+    },
+    {
+      "id": "AUTH-02",
+      "area": "Sign-in and access",
+      "title": "Sign out from the account menu",
+      "priority": "P0",
+      "kind": "auto",
+      "steps": ["Open \"Account menu\" in the top bar.", "Choose \"Sign out\"."],
+      "expected": "The sign-in page is shown. Opening any portal address goes back to sign-in.",
+      "coverage": "access.spec.ts: an administrator gets in and can sign out"
+    },
+    {
+      "id": "AUTH-03",
+      "area": "Sign-in and access",
+      "title": "Signing out leaves no data behind in the browser",
+      "priority": "P0",
+      "kind": "auto",
+      "steps": [
+        "Sign in and open \"All assets\".",
+        "Sign out.",
+        "In the browser's developer tools, look at the stored site data (IndexedDB)."
+      ],
+      "expected": "No inventory data from the session remains in the browser.",
+      "coverage": "access.spec.ts: signing out leaves no cached data in the browser"
+    },
+    {
+      "id": "AUTH-04",
+      "area": "Sign-in and access",
+      "title": "The session survives a page reload",
+      "priority": "P0",
+      "kind": "auto",
+      "steps": ["Sign in.", "Reload the page."],
+      "expected": "You stay signed in on the same page, with no flash of the sign-in page.",
+      "coverage": "access.spec.ts: the session survives a reload"
+    },
+    {
+      "id": "AUTH-05",
+      "area": "Sign-in and access",
+      "title": "An operator is refused and can sign out from the refusal page",
+      "priority": "P0",
+      "kind": "auto",
+      "steps": [
+        "Sign in as operator@qauto.test.",
+        "On the refusal page choose \"Sign out\"."
+      ],
+      "expected": "\"No access to the Admin portal\" is shown with \"operator@qauto.test is not set up for this portal.\" Sign out returns to sign-in.",
+      "coverage": "access.spec.ts: an operator is refused, and can sign out from the refusal"
+    },
+    {
+      "id": "AUTH-06",
+      "area": "Sign-in and access",
+      "title": "A finance user is refused",
+      "priority": "P0",
+      "kind": "auto",
+      "steps": ["Sign in as finance@qauto.test."],
+      "expected": "\"No access to the Admin portal\" is shown. No portal page can be opened.",
+      "coverage": "access.spec.ts: a finance user is refused"
+    },
+    {
+      "id": "AUTH-07",
+      "area": "Sign-in and access",
+      "title": "A view-only user is refused",
+      "priority": "P1",
+      "kind": "todo",
+      "steps": [
+        "Sign in as viewer@qauto.test.",
+        "Try to open /users directly in the address bar."
+      ],
+      "expected": "\"No access to the Admin portal\" is shown both times."
+    },
+    {
+      "id": "AUTH-08",
+      "area": "Sign-in and access",
+      "title": "An account nobody set up is refused",
+      "priority": "P0",
+      "kind": "auto",
+      "steps": ["Sign in as noprofile@qauto.test."],
+      "expected": "\"No access to the Admin portal\" is shown.",
+      "coverage": "access.spec.ts: an account nobody provisioned is refused"
+    },
+    {
+      "id": "AUTH-09",
+      "area": "Sign-in and access",
+      "title": "A disabled account cannot sign in",
+      "priority": "P0",
+      "kind": "auto",
+      "steps": ["Sign in as disabled@qauto.test."],
+      "expected": "The sign-in page shows \"This account has been disabled. Contact your administrator.\"",
+      "coverage": "access.spec.ts: a disabled account cannot sign in"
+    },
+    {
+      "id": "AUTH-10",
+      "area": "Sign-in and access",
+      "title": "A wrong password gives one neutral message",
+      "priority": "P0",
+      "kind": "auto",
+      "steps": [
+        "Enter admin@qauto.test with the password wrong-password.",
+        "Choose \"Sign in\"."
+      ],
+      "expected": "\"Incorrect email or password.\" is shown. Nothing reveals whether the account exists.",
+      "coverage": "access.spec.ts: a wrong password gives one neutral message"
+    },
+    {
+      "id": "AUTH-11",
+      "area": "Sign-in and access",
+      "title": "An unknown email gives the same neutral message",
+      "priority": "P1",
+      "kind": "todo",
+      "steps": ["Enter nobody@qauto.test with any password.", "Choose \"Sign in\"."],
+      "expected": "\"Incorrect email or password.\", word for word the same as for a wrong password."
+    },
+    {
+      "id": "AUTH-12",
+      "area": "Sign-in and access",
+      "title": "An old-style administrator profile is let in with a warning",
+      "priority": "P1",
+      "kind": "auto",
+      "steps": ["Sign in as legacy@qauto.test."],
+      "expected": "The dashboard opens with the banner \"You can browse, but changes will be refused. Your profile is missing its permissions list…\" and a \"Check again\" button.",
+      "coverage": "access.spec.ts: a legacy admin profile is admitted with a warning"
+    },
+    {
+      "id": "AUTH-13",
+      "area": "Sign-in and access",
+      "title": "An old-style administrator's changes are refused with a clear message",
+      "priority": "P1",
+      "kind": "todo",
+      "steps": [
+        "Sign in as legacy@qauto.test.",
+        "Open asset QA-2025-0010 and use \"Change status\" to pick \"Inactive\"."
+      ],
+      "expected": "A message says \"You do not have permission to do that.\" The status is unchanged after a reload."
+    },
+    {
+      "id": "AUTH-14",
+      "area": "Sign-in and access",
+      "title": "\"Check again\" clears the warning once the profile is repaired",
+      "priority": "P2",
+      "kind": "todo",
+      "steps": [
+        "Sign in as legacy@qauto.test in one browser.",
+        "In another browser sign in as admin@qauto.test, open Roles and use \"Apply to users\" on the Admin role.",
+        "Back in the first browser choose \"Check again\" on the banner."
+      ],
+      "expected": "The banner disappears and changes are accepted."
+    },
+    {
+      "id": "AUTH-15",
+      "area": "Sign-in and access",
+      "title": "A deep link is kept across sign-in",
+      "priority": "P1",
+      "kind": "auto",
+      "steps": [
+        "Signed out, open /assets?status=pending.",
+        "Sign in as admin@qauto.test."
+      ],
+      "expected": "After sign-in the asset list opens with the Pending filter applied.",
+      "coverage": "access.spec.ts: a deep link is kept across sign-in"
+    },
+    {
+      "id": "AUTH-16",
+      "area": "Sign-in and access",
+      "title": "A redirect to another website is ignored",
+      "priority": "P0",
+      "kind": "auto",
+      "steps": ["Signed out, open /login?redirect=https://example.com.", "Sign in."],
+      "expected": "The dashboard opens. The browser never leaves the portal.",
+      "coverage": "access.spec.ts: a redirect to another site is ignored"
+    },
+    {
+      "id": "AUTH-17",
+      "area": "Sign-in and access",
+      "title": "Trick redirect addresses are ignored",
+      "priority": "P1",
+      "kind": "todo",
+      "steps": [
+        "Signed out, open /login?redirect=//example.com and sign in.",
+        "Repeat with redirect=/%5Cexample.com, redirect=/login and redirect=/no-access."
+      ],
+      "expected": "Every time the dashboard opens; the browser never leaves the portal and never loops."
+    },
+    {
+      "id": "AUTH-18",
+      "area": "Sign-in and access",
+      "title": "Forgot password asks for the email first, then answers neutrally",
+      "priority": "P1",
+      "kind": "auto",
+      "steps": [
+        "On the sign-in page choose \"Forgot password?\" with the email empty.",
+        "Enter admin@qauto.test and choose \"Forgot password?\" again."
+      ],
+      "expected": "First: Enter your email above, then choose \"Forgot password?\". Then: \"If an account exists for admin@qauto.test, a password reset link has been sent to it.\"",
+      "coverage": "access.spec.ts: forgot password asks for the email first, then answers neutrally"
+    },
+    {
+      "id": "AUTH-19",
+      "area": "Sign-in and access",
+      "title": "Forgot password answers the same for an unknown email",
+      "priority": "P1",
+      "kind": "todo",
+      "steps": ["Enter nobody@qauto.test and choose \"Forgot password?\"."],
+      "expected": "\"If an account exists for nobody@qauto.test, a password reset link has been sent to it.\" No error reveals that the account does not exist."
+    },
+    {
+      "id": "AUTH-20",
+      "area": "Sign-in and access",
+      "title": "The password reset email arrives and works",
+      "priority": "P1",
+      "kind": "manual",
+      "steps": [
+        "On the live site, enter a real account's email and choose \"Forgot password?\".",
+        "Open the email and follow the link.",
+        "Set a new password and sign in with it."
+      ],
+      "expected": "The email arrives within a few minutes from the expected sender, the link opens a working reset page, and the new password signs in."
+    },
+    {
+      "id": "AUTH-21",
+      "area": "Sign-in and access",
+      "title": "Show and hide the password",
+      "priority": "P2",
+      "kind": "todo",
+      "steps": ["Type a password.", "Choose \"Show password\", then \"Hide password\"."],
+      "expected": "The password is shown as text, then hidden again. The button's label changes each time."
+    },
+    {
+      "id": "AUTH-22",
+      "area": "Sign-in and access",
+      "title": "The sign-in button waits for both fields, and Enter submits",
+      "priority": "P2",
+      "kind": "todo",
+      "steps": [
+        "Leave the password empty and look at \"Sign in\".",
+        "Fill both fields and press Enter in the password field."
+      ],
+      "expected": "\"Sign in\" is disabled until both fields have text. Enter signs in; the button reads \"Signing in…\" then \"Checking access…\"."
+    },
+    {
+      "id": "AUTH-23",
+      "area": "Sign-in and access",
+      "title": "An invalid email address is refused politely",
+      "priority": "P2",
+      "kind": "todo",
+      "steps": ["Enter \"not-an-email\" with any password and choose \"Sign in\"."],
+      "expected": "\"Enter a valid email address.\" is shown."
+    },
+    {
+      "id": "AUTH-24",
+      "area": "Sign-in and access",
+      "title": "Too many wrong attempts shows a wait message",
+      "priority": "P2",
+      "kind": "manual",
+      "steps": [
+        "On the live site, enter a wrong password for the same account many times in a row."
+      ],
+      "expected": "\"Too many attempts. Wait a few minutes, or reset your password.\" is shown."
+    },
+    {
+      "id": "AUTH-25",
+      "area": "Sign-in and access",
+      "title": "Signing in while offline explains the problem",
+      "priority": "P2",
+      "kind": "todo",
+      "steps": [
+        "Turn the network off in the browser's developer tools.",
+        "Try to sign in."
+      ],
+      "expected": "\"Could not reach the server. Check your connection and try again.\""
+    },
+    {
+      "id": "AUTH-26",
+      "area": "Sign-in and access",
+      "title": "\"Forgot password?\" cannot be used while a sign-in is in progress",
+      "priority": "P2",
+      "kind": "todo",
+      "steps": [
+        "Slow the network down in developer tools.",
+        "Choose \"Sign in\", then quickly choose \"Forgot password?\"."
+      ],
+      "expected": "\"Forgot password?\" is disabled until the sign-in attempt finishes.",
+      "fixed": true
+    },
+    {
+      "id": "AUTH-27",
+      "area": "Sign-in and access",
+      "title": "Someone already signed in skips the sign-in page",
+      "priority": "P2",
+      "kind": "todo",
+      "steps": ["Signed in, open /login in the address bar.", "Then open /no-access."],
+      "expected": "Both times the dashboard opens."
+    },
+    {
+      "id": "AUTH-28",
+      "area": "Sign-in and access",
+      "title": "Opening the portal signed out goes to sign-in",
+      "priority": "P1",
+      "kind": "todo",
+      "steps": ["Signed out, open / and then /users."],
+      "expected": "Both go to the sign-in page. A full-screen spinner may show briefly; no portal page flashes first."
+    },
+    {
+      "id": "AUTH-29",
+      "area": "Sign-in and access",
+      "title": "\"Check again\" on the refusal page lets someone in once they are made an administrator",
+      "priority": "P1",
+      "kind": "todo",
+      "steps": [
+        "Sign in as rana@qauto.test in one browser; the refusal page shows.",
+        "In another browser, as admin@qauto.test, open Users, edit Rana RoleTarget and set the role to Admin.",
+        "Back in the first browser choose \"Check again\"."
+      ],
+      "expected": "The dashboard opens for Rana without signing in again."
+    },
+    {
+      "id": "AUTH-30",
+      "area": "Sign-in and access",
+      "title": "The refusal page explains when access could not be checked",
+      "priority": "P2",
+      "kind": "manual",
+      "steps": [
+        "Sign in as an operator, then block requests to Firestore in developer tools and reload."
+      ],
+      "expected": "The page says \"We could not verify access for {email}. It may have been disabled, or it has not been set up yet.\" with \"Sign out\" and \"Check again\"."
+    },
+    {
+      "id": "AUTH-31",
+      "area": "Sign-in and access",
+      "title": "Disabling an administrator ends their open session",
+      "priority": "P0",
+      "kind": "todo",
+      "steps": [
+        "Sign in as admin2@qauto.test in one browser and leave the dashboard open.",
+        "In another browser, as admin@qauto.test, open Users and use \"Disable account\" on Bilal Admin."
+      ],
+      "expected": "Within a few seconds the first browser is signed out and the sign-in page shows \"This account has been disabled. Contact your administrator.\""
+    },
+    {
+      "id": "AUTH-32",
+      "area": "Sign-in and access",
+      "title": "Removing administrator access ends access to the portal straight away",
+      "priority": "P0",
+      "kind": "todo",
+      "steps": [
+        "Sign in as admin2@qauto.test in one browser and leave a page open.",
+        "In another browser, as admin@qauto.test, edit Bilal Admin and set the role to Operator."
+      ],
+      "expected": "The first browser moves to \"No access to the Admin portal\" without a reload."
+    },
+    {
+      "id": "AUTH-33",
+      "area": "Sign-in and access",
+      "title": "Signing out in one tab signs out the other tabs",
+      "priority": "P1",
+      "kind": "todo",
+      "steps": [
+        "Open the portal in two tabs, signed in.",
+        "Sign out in the first tab.",
+        "Look at the second tab, then click anything in it."
+      ],
+      "expected": "The second tab ends up on the sign-in page and shows no inventory data."
+    },
+    {
+      "id": "SHELL-01",
+      "area": "App shell",
+      "title": "Every sidebar link opens its page",
+      "priority": "P1",
+      "kind": "todo",
+      "steps": [
+        "Choose each link in turn: Dashboard, All assets, Approvals, QR labels, Import, Users, Roles, Staff, Departments, Locations, Categories, Reports, Analytics, Data audit, Settings."
+      ],
+      "expected": "Each opens a page with a matching heading, the link is highlighted as the current page, and no page shows an error."
+    },
+    {
+      "id": "SHELL-02",
+      "area": "App shell",
+      "title": "The navigation drawer works on a narrow screen",
+      "priority": "P1",
+      "kind": "todo",
+      "steps": [
+        "Make the window narrower than a tablet (under 1024 px).",
+        "Choose \"Open navigation\".",
+        "Choose \"Staff\"."
+      ],
+      "expected": "The sidebar is replaced by a drawer. Choosing a link opens the page and closes the drawer. \"Close\" also closes it."
+    },
+    {
+      "id": "SHELL-03",
+      "area": "App shell",
+      "title": "Ctrl+K finds an asset and opens it in the list",
+      "priority": "P1",
+      "kind": "auto",
+      "steps": ["Press Ctrl+K.", "Type QA-2025-0007 and choose the asset."],
+      "expected": "The asset list opens filtered to that asset.",
+      "coverage": "dashboard-assets.spec.ts: Ctrl+K finds an asset and opens it in the list"
+    },
+    {
+      "id": "SHELL-04",
+      "area": "App shell",
+      "title": "The search button in the top bar opens the same search",
+      "priority": "P2",
+      "kind": "todo",
+      "steps": ["Choose \"Search assets…\" in the top bar."],
+      "expected": "The search opens with the placeholder \"Search assets by ID or name, or jump to a page…\"."
+    },
+    {
+      "id": "SHELL-05",
+      "area": "App shell",
+      "title": "Search closes with Esc or the same shortcut",
+      "priority": "P2",
+      "kind": "todo",
+      "steps": [
+        "Press Ctrl+K to open the search.",
+        "Press Ctrl+K again.",
+        "Open it again and press Esc."
+      ],
+      "expected": "It closes both ways and focus returns to the page."
+    },
+    {
+      "id": "SHELL-06",
+      "area": "App shell",
+      "title": "Search jumps to a page",
+      "priority": "P1",
+      "kind": "todo",
+      "steps": ["Press Ctrl+K.", "Type \"roles\" and choose \"Roles\" under \"Go to\"."],
+      "expected": "The Roles page opens."
+    },
+    {
+      "id": "SHELL-07",
+      "area": "App shell",
+      "title": "Search shows the exact asset ID first, and says when nothing matches",
+      "priority": "P2",
+      "kind": "todo",
+      "steps": ["Press Ctrl+K and type QA-2025-0001.", "Clear it and type zzzz-nothing."],
+      "expected": "QA-2025-0001 is the first result (at most 8 assets are listed). The second search shows \"Nothing found.\""
+    },
+    {
+      "id": "SHELL-08",
+      "area": "App shell",
+      "title": "Ctrl+K works while typing in a field",
+      "priority": "P2",
+      "kind": "todo",
+      "steps": ["Open All assets and click into the search box.", "Press Ctrl+K."],
+      "expected": "The search opens; nothing odd is typed into the field underneath."
+    },
+    {
+      "id": "SHELL-09",
+      "area": "App shell",
+      "title": "The key hint matches the computer",
+      "priority": "P2",
+      "kind": "manual",
+      "steps": [
+        "Open the portal on a Mac and on Windows.",
+        "Look at the key hint on the search button."
+      ],
+      "expected": "It reads \"⌘K\" on a Mac and \"Ctrl K\" on Windows, and both shortcuts work.",
+      "fixed": true
+    },
+    {
+      "id": "SHELL-10",
+      "area": "App shell",
+      "title": "The theme switch changes and remembers the theme",
+      "priority": "P1",
+      "kind": "todo",
+      "steps": [
+        "Choose \"Switch to dark theme\".",
+        "Reload the page.",
+        "Choose \"Switch to light theme\"."
+      ],
+      "expected": "The portal turns dark and stays dark after the reload, then returns to light."
+    },
+    {
+      "id": "SHELL-11",
+      "area": "App shell",
+      "title": "Every page is readable in the dark theme",
+      "priority": "P1",
+      "kind": "manual",
+      "steps": [
+        "Switch to the dark theme.",
+        "Visit every page, open one dialog on each, and open one asset."
+      ],
+      "expected": "Text, status chips, charts, tables and the logo are all readable. The signature box stays white with dark ink."
+    },
+    {
+      "id": "SHELL-12",
+      "area": "App shell",
+      "title": "The account menu shows who is signed in",
+      "priority": "P2",
+      "kind": "todo",
+      "steps": ["Open \"Account menu\"."],
+      "expected": "It shows \"Aisha Admin\", admin@qauto.test and \"Sign out\"."
+    },
+    {
+      "id": "SHELL-13",
+      "area": "App shell",
+      "title": "An unknown address shows \"Page not found\"",
+      "priority": "P2",
+      "kind": "todo",
+      "steps": ["Open /this-page-does-not-exist.", "Choose \"Go to the dashboard\"."],
+      "expected": "\"Page not found\" with \"That address does not match any page in the Admin portal.\" The button opens the dashboard."
+    },
+    {
+      "id": "SHELL-14",
+      "area": "App shell",
+      "title": "A page that fails shows a recovery screen",
+      "priority": "P2",
+      "kind": "manual",
+      "steps": [
+        "If any page ever shows \"This page hit a problem\", choose \"Try again\", then \"Reload\"."
+      ],
+      "expected": "The screen says \"Nothing was changed.\" Both buttons work and the rest of the portal stays usable."
+    },
+    {
+      "id": "SHELL-15",
+      "area": "App shell",
+      "title": "The backend badge shows only in development",
+      "priority": "P2",
+      "kind": "todo",
+      "steps": [
+        "On the local site, look at the top bar.",
+        "On the live site, look at the top bar."
+      ],
+      "expected": "Locally a badge reads \"Emulators\". The live site shows no badge."
+    },
+    {
+      "id": "SHELL-16",
+      "area": "App shell",
+      "title": "The layout works on phone, tablet and desktop widths",
+      "priority": "P1",
+      "kind": "manual",
+      "steps": [
+        "Open each page at about 390 px, 800 px and 1440 px wide.",
+        "Open a dialog and a table on each."
+      ],
+      "expected": "Nothing overlaps or is cut off; wide tables scroll sideways inside their own area; dialogs fit the screen; buttons stay reachable."
+    },
+    {
+      "id": "SHELL-17",
+      "area": "App shell",
+      "title": "Dialogs and menus work with the keyboard and a screen reader",
+      "priority": "P2",
+      "kind": "manual",
+      "steps": [
+        "Using only the keyboard, open a row menu, a dialog and a select.",
+        "Repeat with a screen reader on."
+      ],
+      "expected": "Focus moves into each dialog and returns to the button that opened it. Everything has a spoken name. Esc closes menus and dialogs."
+    },
+    {
+      "id": "SHELL-18",
+      "area": "App shell",
+      "title": "Saving while offline does not spin forever",
+      "priority": "P2",
+      "kind": "manual",
+      "steps": [
+        "Turn the network off in developer tools.",
+        "Change an asset's status, then add a department.",
+        "Turn the network back on."
+      ],
+      "expected": "The portal says it cannot reach the server, or finishes the change once the network returns. No button is left spinning with no explanation.",
+      "bug": true
+    },
+    {
+      "id": "DASH-01",
+      "area": "Dashboard",
+      "title": "Key figures match the demo inventory",
+      "priority": "P0",
+      "kind": "auto",
+      "steps": ["Open the dashboard on fresh demo data."],
+      "expected": "Total assets 50, Assigned 19, Tagged with QR 12, Pending approval 5, Staff 3, Departments 4, and the status list shows Active 19 and 6 unrecognised.",
+      "coverage": "dashboard-assets.spec.ts: shows the figures for the seeded inventory"
+    },
+    {
+      "id": "DASH-02",
+      "area": "Dashboard",
+      "title": "Figures update on their own when an asset is added elsewhere",
+      "priority": "P0",
+      "kind": "auto",
+      "steps": ["Leave the dashboard open.", "In another browser add an asset."],
+      "expected": "Total assets goes up by one without a reload.",
+      "coverage": "dashboard-assets.spec.ts: updates live when an asset is added elsewhere"
+    },
+    {
+      "id": "DASH-03",
+      "area": "Dashboard",
+      "title": "The welcome line uses the first name",
+      "priority": "P2",
+      "kind": "todo",
+      "steps": ["Sign in as admin@qauto.test and read the line under \"Dashboard\"."],
+      "expected": "\"Welcome back, Aisha. Here is the inventory right now.\""
+    },
+    {
+      "id": "DASH-04",
+      "area": "Dashboard",
+      "title": "Assigned, Unassigned and Tagged show their share of all assets",
+      "priority": "P2",
+      "kind": "todo",
+      "steps": [
+        "Read the hint under \"Assigned\", \"Unassigned\" and \"Tagged with QR\"."
+      ],
+      "expected": "Each reads \"{n}% of all assets\" and the three numbers are consistent: Assigned 19 (38%), Unassigned 31 (62%), Tagged 12 (24%)."
+    },
+    {
+      "id": "DASH-05",
+      "area": "Dashboard",
+      "title": "The pending link opens the filtered asset list",
+      "priority": "P1",
+      "kind": "auto",
+      "steps": ["On the \"Pending approval\" tile choose \"Review pending assets\"."],
+      "expected": "The asset list opens showing only the 5 pending assets.",
+      "coverage": "dashboard-assets.spec.ts: the pending link on the dashboard opens the filtered list"
+    },
+    {
+      "id": "DASH-06",
+      "area": "Dashboard",
+      "title": "The pending link disappears when nothing is pending",
+      "priority": "P2",
+      "kind": "todo",
+      "steps": [
+        "Approve all five pending assets on the Approvals page.",
+        "Open the dashboard."
+      ],
+      "expected": "\"Pending approval\" shows 0 and no \"Review pending assets\" link."
+    },
+    {
+      "id": "DASH-07",
+      "area": "Dashboard",
+      "title": "Open issues counts issues that have been reported",
+      "priority": "P1",
+      "kind": "todo",
+      "steps": [
+        "Open asset QA-2025-0010, the Issues tab, and report an issue titled \"Brake light\".",
+        "Open the dashboard and reload it."
+      ],
+      "expected": "\"Open issues\" shows 1. After resolving the issue and reloading, it shows 0."
+    },
+    {
+      "id": "DASH-08",
+      "area": "Dashboard",
+      "title": "Open issues counts issues written without a status",
+      "priority": "P2",
+      "kind": "todo",
+      "steps": [
+        "In the emulator's Firestore screen add an issue document with a title and itemId but no status.",
+        "Reload the dashboard."
+      ],
+      "expected": "The issue is counted as open.",
+      "fixed": true
+    },
+    {
+      "id": "DASH-09",
+      "area": "Dashboard",
+      "title": "A failed open-issues count shows one clear message",
+      "priority": "P2",
+      "kind": "todo",
+      "steps": [
+        "Block requests to Firestore in developer tools and reload the dashboard."
+      ],
+      "expected": "The \"Open issues\" tile shows \"Could not load the count\" and nothing else: no loading shimmer beside it.",
+      "fixed": true
+    },
+    {
+      "id": "DASH-10",
+      "area": "Dashboard",
+      "title": "\"Assets by status\" lists every status, including unrecognised ones",
+      "priority": "P1",
+      "kind": "todo",
+      "steps": ["Read the \"Assets by status\" card."],
+      "expected": "It shows a ring chart and one row per status with a count. \"In Use\" appears with its stored spelling, and the counts add up to 50."
+    },
+    {
+      "id": "DASH-11",
+      "area": "Dashboard",
+      "title": "\"Assets by department\" shows the eight largest",
+      "priority": "P2",
+      "kind": "todo",
+      "steps": ["Read the \"Assets by department\" card."],
+      "expected": "Departments are listed by name, largest first. Fleet includes the assets that store \"fleet\" as a name. Assets with no department are grouped in one row."
+    },
+    {
+      "id": "DASH-12",
+      "area": "Dashboard",
+      "title": "\"Top categories\" shows the five largest",
+      "priority": "P2",
+      "kind": "todo",
+      "steps": ["Read the \"Top categories\" card."],
+      "expected": "Categories are listed by name, largest first; Vehicles includes the assets that store \"vehicles\" as a name."
+    },
+    {
+      "id": "DASH-13",
+      "area": "Dashboard",
+      "title": "\"Activity, last 7 days\" charts today's changes and links to Analytics",
+      "priority": "P2",
+      "kind": "todo",
+      "steps": [
+        "Change the status of one asset.",
+        "Reload the dashboard and read the activity card.",
+        "Choose \"Open analytics\"."
+      ],
+      "expected": "Today's point on the chart is above zero. The link opens Analytics."
+    },
+    {
+      "id": "DASH-14",
+      "area": "Dashboard",
+      "title": "\"Recent activity\" lists the newest changes with names",
+      "priority": "P1",
+      "kind": "todo",
+      "steps": [
+        "Change the status of QA-2025-0010 and check out QA-2025-0011 to Sara Ali.",
+        "Reload the dashboard."
+      ],
+      "expected": "Both changes are listed, newest first, each with the asset name, what happened, \"Aisha Admin\" and the time. At most 10 rows."
+    },
+    {
+      "id": "DASH-15",
+      "area": "Dashboard",
+      "title": "\"Recent activity\" says so when nothing has happened",
+      "priority": "P2",
+      "kind": "todo",
+      "steps": ["On fresh demo data, read \"Recent activity\"."],
+      "expected": "\"Nothing has happened yet.\""
+    },
+    {
+      "id": "DASH-16",
+      "area": "Dashboard",
+      "title": "Recent activity never shows a raw account code",
+      "priority": "P2",
+      "kind": "todo",
+      "steps": [
+        "In the emulator's Firestore screen add a history document whose actorId is \"ghost-user\" with a recent timestamp.",
+        "Reload the dashboard."
+      ],
+      "expected": "The row shows \"Unknown user\", the same as the History tab on an asset.",
+      "fixed": true
+    },
+    {
+      "id": "DASH-17",
+      "area": "Dashboard",
+      "title": "A load failure offers \"Try again\"",
+      "priority": "P2",
+      "kind": "todo",
+      "steps": [
+        "Block requests to Firestore in developer tools and reload the dashboard.",
+        "Unblock and choose \"Try again\"."
+      ],
+      "expected": "Cards show \"Could not load the assets.\" / \"Could not load the activity.\" / \"Could not load recent activity.\" with \"Try again\", which then loads the data."
+    },
+    {
+      "id": "DASH-18",
+      "area": "Dashboard",
+      "title": "The dashboard looks right with an empty inventory",
+      "priority": "P2",
+      "kind": "manual",
+      "steps": [
+        "Clear the emulator's Firestore data, keep the admin profile, and open the dashboard."
+      ],
+      "expected": "Tiles show 0 with \"No assets yet\"; the status card says \"No assets yet.\"; nothing is broken or shows \"NaN%\"."
+    },
+    {
+      "id": "DASH-19",
+      "area": "Dashboard",
+      "title": "Charts read well in both themes and on a phone",
+      "priority": "P2",
+      "kind": "manual",
+      "steps": [
+        "Look at the ring chart, bars and activity chart in light and dark themes and at 390 px wide."
+      ],
+      "expected": "Colours are distinguishable, labels are not cut off, and the cards stack on a phone."
+    },
+    {
+      "id": "LIST-01",
+      "area": "Asset list",
+      "title": "Search narrows the list and is kept in the address",
+      "priority": "P0",
+      "kind": "auto",
+      "steps": ["Open All assets.", "Type \"Hilux\" in \"Search assets\"."],
+      "expected": "Only the six Toyota Hilux assets are listed, the header reads \"6 of 50 assets\", and the address contains q=Hilux.",
+      "coverage": "dashboard-assets.spec.ts: search narrows the list and lives in the URL"
+    },
+    {
+      "id": "LIST-02",
+      "area": "Asset list",
+      "title": "Search also matches the description",
+      "priority": "P2",
+      "kind": "todo",
+      "steps": [
+        "Edit QA-2025-0010 and set its description to \"blue toolbox\".",
+        "Search All assets for \"toolbox\"."
+      ],
+      "expected": "QA-2025-0010 is listed."
+    },
+    {
+      "id": "LIST-03",
+      "area": "Asset list",
+      "title": "Assets that store names where records belong still show properly",
+      "priority": "P0",
+      "kind": "auto",
+      "steps": ["Search All assets for \"Hilux\" and for \"forklift\"."],
+      "expected": "Department reads \"Fleet\" and category \"Vehicles\" for these assets, not a blank or a code.",
+      "coverage": "dashboard-assets.spec.ts: names stored where ids belong still resolve"
+    },
+    {
+      "id": "LIST-04",
+      "area": "Asset list",
+      "title": "An asset with no name is still listed",
+      "priority": "P1",
+      "kind": "auto",
+      "steps": ["Search All assets for NO-NAME-1."],
+      "expected": "The asset is listed and can be opened.",
+      "coverage": "dashboard-assets.spec.ts: an asset with no name is still listed"
+    },
+    {
+      "id": "LIST-05",
+      "area": "Asset list",
+      "title": "The status filter treats old \"available\" assets as Active, and can show unrecognised statuses",
+      "priority": "P1",
+      "kind": "auto",
+      "steps": [
+        "Set \"Filter by status\" to Active.",
+        "Set it to \"Unrecognised\".",
+        "Choose \"Clear filters\"."
+      ],
+      "expected": "Active includes the two old forklifts. Unrecognised shows the six \"In Use\" assets. Clearing returns all 50.",
+      "coverage": "dashboard-assets.spec.ts: the status filter treats legacy \"available\" as active"
+    },
+    {
+      "id": "LIST-06",
+      "area": "Asset list",
+      "title": "Filter by department",
+      "priority": "P1",
+      "kind": "todo",
+      "steps": ["Set \"Filter by department\" to Fleet.", "Then to IT."],
+      "expected": "Only Fleet assets are listed, including the ones that store \"fleet\" as a name, and the address contains dept=. The inactive department IT is offered too."
+    },
+    {
+      "id": "LIST-07",
+      "area": "Asset list",
+      "title": "Filter by category",
+      "priority": "P1",
+      "kind": "todo",
+      "steps": ["Set \"Filter by category\" to Vehicles."],
+      "expected": "Only vehicles are listed, including the ones that store \"vehicles\" as a name, and the address contains cat=."
+    },
+    {
+      "id": "LIST-08",
+      "area": "Asset list",
+      "title": "Filter by assignment",
+      "priority": "P1",
+      "kind": "todo",
+      "steps": ["Set \"Filter by assignment\" to \"Assigned\", then \"Unassigned\"."],
+      "expected": "19 assets, then 31. The address contains assigned=yes, then assigned=no."
+    },
+    {
+      "id": "LIST-09",
+      "area": "Asset list",
+      "title": "Filters combine and survive Back and a reload",
+      "priority": "P1",
+      "kind": "todo",
+      "steps": [
+        "Set status Active, department Workshop and search \"scanner\".",
+        "Reload.",
+        "Open an asset, then use the browser's Back button."
+      ],
+      "expected": "The same filters and the same rows are shown each time."
+    },
+    {
+      "id": "LIST-10",
+      "area": "Asset list",
+      "title": "\"Clear filters\" shows only when a filter is set, and keeps the sort",
+      "priority": "P2",
+      "kind": "todo",
+      "steps": ["Sort by Name.", "Set any filter, then choose \"Clear filters\"."],
+      "expected": "The button appears only while a filter or search is set. After clearing, all assets are listed, still sorted by name."
+    },
+    {
+      "id": "LIST-11",
+      "area": "Asset list",
+      "title": "Sorting by a column is kept in the address",
+      "priority": "P1",
+      "kind": "auto",
+      "steps": ["Choose the \"Asset ID\" column header twice."],
+      "expected": "The list sorts ascending then descending; the address carries the sort.",
+      "coverage": "dashboard-assets.spec.ts: sorting by a column header is kept in the URL"
+    },
+    {
+      "id": "LIST-12",
+      "area": "Asset list",
+      "title": "A third click on a column removes the sort",
+      "priority": "P2",
+      "kind": "todo",
+      "steps": [
+        "Choose the \"Name\" header three times.",
+        "Try each other header once: Category, Department, Status, Assigned to, Location, Purchased."
+      ],
+      "expected": "Ascending, descending, then unsorted with the sort gone from the address. Every column sorts sensibly."
+    },
+    {
+      "id": "LIST-13",
+      "area": "Asset list",
+      "title": "The header counts assets with correct wording",
+      "priority": "P2",
+      "kind": "todo",
+      "steps": ["Search for QA-2025-0007.", "Clear the search."],
+      "expected": "\"1 of 50 assets\" while filtered and \"50 assets\" unfiltered. With exactly one asset in the inventory it reads \"1 asset\", never \"1 assets\".",
+      "fixed": true
+    },
+    {
+      "id": "LIST-14",
+      "area": "Asset list",
+      "title": "Nothing matching shows an explanation",
+      "priority": "P2",
+      "kind": "todo",
+      "steps": ["Search for zzzz-nothing."],
+      "expected": "\"No assets match these filters\" with \"Try a different search, or clear the filters.\""
+    },
+    {
+      "id": "LIST-15",
+      "area": "Asset list",
+      "title": "An empty inventory invites adding the first asset",
+      "priority": "P2",
+      "kind": "manual",
+      "steps": ["Clear all assets in the emulator and open All assets."],
+      "expected": "\"No assets yet\" with \"Add the first one with “Add asset”, or import a spreadsheet.\""
+    },
+    {
+      "id": "LIST-16",
+      "area": "Asset list",
+      "title": "Clicking a row opens the asset, and \"Add asset\" opens the form",
+      "priority": "P1",
+      "kind": "todo",
+      "steps": ["Click the row for QA-2025-0010.", "Go back and choose \"Add asset\"."],
+      "expected": "The asset page for QA-2025-0010 opens; then the \"Add asset\" form."
+    },
+    {
+      "id": "LIST-17",
+      "area": "Asset list",
+      "title": "A row can be opened with the keyboard",
+      "priority": "P2",
+      "kind": "auto",
+      "steps": ["Tab to a row in the list and press Enter."],
+      "expected": "The row can take focus and Enter opens the asset.",
+      "fixed": true,
+      "coverage": "qa-regressions.spec.ts: a row opens from the keyboard"
+    },
+    {
+      "id": "LIST-18",
+      "area": "Asset list",
+      "title": "Row tick boxes say which asset they select",
+      "priority": "P2",
+      "kind": "auto",
+      "steps": ["With a screen reader on, move through the tick boxes in the list."],
+      "expected": "Each tick box is announced with the asset it belongs to, not just \"Select row\".",
+      "fixed": true,
+      "coverage": "qa-regressions.spec.ts: buttons act only on selected rows that are still on screen"
+    },
+    {
+      "id": "LIST-19",
+      "area": "Asset list",
+      "title": "Selecting rows shows the selection bar; \"Clear selection\" empties it",
+      "priority": "P1",
+      "kind": "todo",
+      "steps": ["Tick three rows.", "Choose \"Clear selection\"."],
+      "expected": "A bar shows \"3 assets selected\" with Assign, Print labels, Export CSV and Clear selection. Clearing unticks every row and hides the bar."
+    },
+    {
+      "id": "LIST-20",
+      "area": "Asset list",
+      "title": "\"Select all rows\" selects the rows shown",
+      "priority": "P2",
+      "kind": "todo",
+      "steps": ["Search \"Hilux\".", "Tick \"Select all rows\".", "Untick one row."],
+      "expected": "Six assets are selected; after unticking one, five, and the header box shows a partial state."
+    },
+    {
+      "id": "LIST-21",
+      "area": "Asset list",
+      "title": "Rows hidden by a filter are no longer selected",
+      "priority": "P1",
+      "kind": "auto",
+      "steps": [
+        "Tick QA-2025-0010 and QA-2025-0011.",
+        "Search for QA-2025-0010.",
+        "Read the selection bar, then choose \"Export CSV\"."
+      ],
+      "expected": "The bar reads \"1 asset selected\" and the file contains only QA-2025-0010. Bulk actions never touch rows that are not shown.",
+      "fixed": true,
+      "coverage": "qa-regressions.spec.ts: buttons act only on selected rows that are still on screen"
+    },
+    {
+      "id": "LIST-22",
+      "area": "Asset list",
+      "title": "Bulk assign gives the selected assets to a person",
+      "priority": "P0",
+      "kind": "auto",
+      "steps": [
+        "Tick several unassigned assets.",
+        "Choose \"Assign\", set \"Assigned to\" to Sara Ali, choose \"Apply\"."
+      ],
+      "expected": "\"Updated {n} assets.\" The rows show Sara Ali and the selection is cleared.",
+      "coverage": "workflow-assets.spec.ts: bulk assign moves the selected assets"
+    },
+    {
+      "id": "LIST-23",
+      "area": "Asset list",
+      "title": "Bulk assign moves assets to a department and records it",
+      "priority": "P1",
+      "kind": "todo",
+      "steps": [
+        "Tick QA-2025-0030 and QA-2025-0031.",
+        "Choose \"Assign\", set \"Department\" to Finance, leave \"Assigned to\" on \"No change\", choose \"Apply\".",
+        "Open one of the assets and read its History tab."
+      ],
+      "expected": "Both assets show Finance and keep their assignee. Each has one new history row saying the department was updated, by Aisha Admin."
+    },
+    {
+      "id": "LIST-24",
+      "area": "Asset list",
+      "title": "Bulk assign can unassign",
+      "priority": "P1",
+      "kind": "todo",
+      "steps": [
+        "Tick two assets assigned to Ahmed Khan.",
+        "Choose \"Assign\", set \"Assigned to\" to \"Nobody (unassign)\", choose \"Apply\"."
+      ],
+      "expected": "Both show \"Unassigned\" in the list and on their pages, and the dashboard's Assigned figure drops by two."
+    },
+    {
+      "id": "LIST-25",
+      "area": "Asset list",
+      "title": "Unassigning also clears an assignee stored under an old field name",
+      "priority": "P1",
+      "kind": "todo",
+      "steps": [
+        "In the emulator's Firestore screen, give one asset an \"assignedStaff\" field with the value staff-ahmed and no \"assignedTo\".",
+        "In All assets tick it and bulk assign \"Nobody (unassign)\"."
+      ],
+      "expected": "The asset shows \"Unassigned\" afterwards; the old field is removed too.",
+      "fixed": true,
+      "coverage": "unit: assets.test.ts (old field cleared with the new one)"
+    },
+    {
+      "id": "LIST-26",
+      "area": "Asset list",
+      "title": "Bulk assign needs at least one choice",
+      "priority": "P2",
+      "kind": "todo",
+      "steps": [
+        "Tick a row, choose \"Assign\" and choose \"Apply\" with both fields on \"No change\"."
+      ],
+      "expected": "\"Choose a department, a person, or both.\" Nothing is changed."
+    },
+    {
+      "id": "LIST-27",
+      "area": "Asset list",
+      "title": "Bulk assign offers only active departments and staff",
+      "priority": "P2",
+      "kind": "todo",
+      "steps": ["Tick a row, choose \"Assign\" and open both selects."],
+      "expected": "IT (inactive) and Yusuf Noor (inactive) are not offered."
+    },
+    {
+      "id": "LIST-28",
+      "area": "Asset list",
+      "title": "\"Print labels\" carries the selection to QR labels",
+      "priority": "P1",
+      "kind": "todo",
+      "steps": ["Tick QA-2025-0001 and QA-2025-0002.", "Choose \"Print labels\"."],
+      "expected": "QR labels opens showing \"Showing the 2 assets you selected in the asset list.\" with just those two rows."
+    },
+    {
+      "id": "LIST-29",
+      "area": "Asset list",
+      "title": "\"Export CSV\" downloads the selected assets",
+      "priority": "P1",
+      "kind": "todo",
+      "steps": ["Tick three rows.", "Choose \"Export CSV\" and open the file."],
+      "expected": "A file named assets_selection_{time}.csv downloads with a header row of 13 columns (Asset ID, Name, Category, Department, Status, Quantity, Description, Location, Assigned To, Purchase Date, Warranty Expiry, Last Serviced, Tags) and exactly three asset rows."
+    },
+    {
+      "id": "LIST-30",
+      "area": "Asset list",
+      "title": "The selection export shows names, not codes",
+      "priority": "P1",
+      "kind": "todo",
+      "steps": [
+        "Tick an asset assigned to Ahmed Khan that has the location Main yard.",
+        "Choose \"Export CSV\" and open the file."
+      ],
+      "expected": "\"Assigned To\" reads Ahmed Khan and \"Location\" reads Main yard.",
+      "fixed": true,
+      "coverage": "unit: reports-csv.test.ts"
+    },
+    {
+      "id": "LIST-31",
+      "area": "Asset list",
+      "title": "Unknown values in the address do no harm",
+      "priority": "P2",
+      "kind": "todo",
+      "steps": [
+        "Open /assets?assigned=maybe&sort=nope&dir=sideways.",
+        "Open /assets?status=bogus and /assets?dept=bogus."
+      ],
+      "expected": "The first shows the full list as if no options were given. The others show no rows with a blank filter and \"Clear filters\" brings the list back. No error page."
+    },
+    {
+      "id": "LIST-32",
+      "area": "Asset list",
+      "title": "Odd stored values are shown as stored",
+      "priority": "P2",
+      "kind": "todo",
+      "steps": ["Search for \"Hilux\" and for MAP-NAME-1."],
+      "expected": "The Hilux rows show the status \"In Use\" and the assignee \"Ahmed\" as typed. MAP-NAME-1 shows a readable name and department, not \"[object Object]\"."
+    },
+    {
+      "id": "LIST-33",
+      "area": "Asset list",
+      "title": "A very large inventory scrolls smoothly",
+      "priority": "P2",
+      "kind": "manual",
+      "steps": [
+        "Load about 20,000 assets into the emulator.",
+        "Open All assets, scroll to the bottom, search and sort."
+      ],
+      "expected": "Scrolling stays smooth, search and sort respond within about a second, and the browser does not freeze."
+    },
+    {
+      "id": "ASSET-01",
+      "area": "Asset page",
+      "title": "The asset page shows the asset's name, ID, status and details",
+      "priority": "P1",
+      "kind": "todo",
+      "steps": ["Open All assets and click QA-2025-0010."],
+      "expected": "The heading is the asset's name with its ID and a status chip. Sections Basics, Assignment and location, Purchase and finance, Warranty and condition, Technical, Vehicle and Maintenance are shown read-only; empty fields show \"—\", yes/no fields show \"Yes\" or \"No\", and an empty assignee shows \"Unassigned\". \"All assets\" goes back to the list."
+    },
+    {
+      "id": "ASSET-02",
+      "area": "Asset page",
+      "title": "A wrong asset address says the asset was not found",
+      "priority": "P1",
+      "kind": "todo",
+      "steps": ["Open /assets/does-not-exist.", "Choose \"Back to all assets\"."],
+      "expected": "\"Asset not found\" with \"It may have been deleted, or the link is wrong.\" The button opens the list."
+    },
+    {
+      "id": "ASSET-03",
+      "area": "Asset page",
+      "title": "The page reacts when someone else deletes the asset",
+      "priority": "P2",
+      "kind": "todo",
+      "steps": ["Open QA-2025-0039 in one browser.", "Delete it from another browser."],
+      "expected": "The first browser switches to \"Asset not found\" without a reload."
+    },
+    {
+      "id": "ASSET-04",
+      "area": "Asset page",
+      "title": "A load failure is reported as a failure, not as a missing asset",
+      "priority": "P1",
+      "kind": "todo",
+      "steps": [
+        "Block requests to Firestore in developer tools.",
+        "Open an asset's address directly."
+      ],
+      "expected": "The page says the assets could not be loaded and offers \"Try again\". It does not say \"Asset not found\".",
+      "fixed": true
+    },
+    {
+      "id": "ASSET-05",
+      "area": "Asset page",
+      "title": "An old \"available\" asset shows one consistent status",
+      "priority": "P2",
+      "kind": "auto",
+      "steps": ["Search All assets for \"forklift\" and open one."],
+      "expected": "The status chip and the Status field both read \"Active\".",
+      "fixed": true,
+      "coverage": "qa-regressions.spec.ts: a legacy \"available\" status reads as Active everywhere on the page"
+    },
+    {
+      "id": "ASSET-06",
+      "area": "Asset page",
+      "title": "Change status",
+      "priority": "P0",
+      "kind": "todo",
+      "steps": [
+        "Open QA-2025-0010.",
+        "Choose \"Change status\" and pick \"Maintenance\".",
+        "Open the History tab."
+      ],
+      "expected": "\"Status changed to Maintenance.\" The chip updates, the menu no longer offers Maintenance, and History has a new row for the status change by Aisha Admin."
+    },
+    {
+      "id": "ASSET-07",
+      "area": "Asset page",
+      "title": "Add a photo",
+      "priority": "P1",
+      "kind": "todo",
+      "steps": [
+        "Open an asset with \"No photo yet.\"",
+        "Choose \"Add photo\" and pick a small JPEG."
+      ],
+      "expected": "The button reads \"Uploading…\", then \"Photo updated.\" The photo shows, the button becomes \"Replace photo\", and History records the update. The file is stored under the asset's folder in Storage."
+    },
+    {
+      "id": "ASSET-08",
+      "area": "Asset page",
+      "title": "Replace a photo",
+      "priority": "P2",
+      "kind": "todo",
+      "steps": ["On an asset that has a photo choose \"Replace photo\" and pick a PNG."],
+      "expected": "The new photo replaces the old one after \"Photo updated.\""
+    },
+    {
+      "id": "ASSET-09",
+      "area": "Asset page",
+      "title": "A file that is not an image is refused",
+      "priority": "P2",
+      "kind": "todo",
+      "steps": ["Choose \"Add photo\" and pick a PDF or text file."],
+      "expected": "\"Choose a PNG, JPEG or WebP image.\" Nothing is uploaded."
+    },
+    {
+      "id": "ASSET-10",
+      "area": "Asset page",
+      "title": "A photo of 10 MB or more is refused",
+      "priority": "P2",
+      "kind": "todo",
+      "steps": ["Choose \"Add photo\" and pick an image larger than 10 MB."],
+      "expected": "\"The image must be smaller than 10 MB.\" Nothing is uploaded."
+    },
+    {
+      "id": "ASSET-11",
+      "area": "Asset page",
+      "title": "A refused upload says it is a permission problem",
+      "priority": "P2",
+      "kind": "todo",
+      "steps": [
+        "Sign in as legacy@qauto.test.",
+        "Open an asset and try \"Add photo\" with a small JPEG."
+      ],
+      "expected": "\"You do not have permission to do that.\", not a generic \"Try again\".",
+      "fixed": true,
+      "coverage": "unit: describe-error.test.ts"
+    },
+    {
+      "id": "ASSET-12",
+      "area": "Asset page",
+      "title": "Generate a QR code",
+      "priority": "P0",
+      "kind": "todo",
+      "steps": [
+        "Note \"Tagged with QR\" on the dashboard.",
+        "Open QA-2025-0002 (no QR code yet).",
+        "Choose \"Generate QR code\"."
+      ],
+      "expected": "\"QR code saved. The asset now counts as tagged.\" The code is shown, the button becomes \"Regenerate\", and the dashboard's \"Tagged with QR\" goes up by one."
+    },
+    {
+      "id": "ASSET-13",
+      "area": "Asset page",
+      "title": "Regenerate a QR code",
+      "priority": "P2",
+      "kind": "todo",
+      "steps": ["On an asset with a QR code choose \"Regenerate\"."],
+      "expected": "The button reads \"Saving…\", a new code is saved, and History records it. The tagged count does not change."
+    },
+    {
+      "id": "ASSET-14",
+      "area": "Asset page",
+      "title": "Download the QR code as a picture",
+      "priority": "P2",
+      "kind": "todo",
+      "steps": ["On an asset page choose \"Download PNG\"."],
+      "expected": "A file named qr_{asset ID}.png downloads. Nothing is saved to the asset."
+    },
+    {
+      "id": "ASSET-15",
+      "area": "Asset page",
+      "title": "\"Print label\" opens QR labels for this asset",
+      "priority": "P2",
+      "kind": "todo",
+      "steps": ["On an asset page choose \"Print label\"."],
+      "expected": "QR labels opens with just this asset listed and ticked."
+    },
+    {
+      "id": "ASSET-16",
+      "area": "Asset page",
+      "title": "Check out to a staff member with a due date, then check in",
+      "priority": "P0",
+      "kind": "auto",
+      "steps": [
+        "Open an asset and choose \"Check out\".",
+        "Set \"Handed to\" to Sara Ali and a due date, choose \"Check out\".",
+        "Choose \"Check in\" and confirm."
+      ],
+      "expected": "\"Checked out to Sara Ali.\" and a chip \"Checked out to Sara Ali · due {date}\". After check-in the chip is gone and the button reads \"Check out\" again. History has a check-out and a check-in row.",
+      "coverage": "workflow-assets.spec.ts: check-out records who has it and when it is due; check-in clears it"
+    },
+    {
+      "id": "ASSET-17",
+      "area": "Asset page",
+      "title": "Check out to someone not on the staff list",
+      "priority": "P1",
+      "kind": "todo",
+      "steps": [
+        "Choose \"Check out\".",
+        "Set \"Handed to\" to \"Someone not on the staff list…\" and type \"Visiting Contractor\" in \"Their name\".",
+        "Choose \"Check out\"."
+      ],
+      "expected": "\"Checked out to Visiting Contractor.\" The chip and the history row show that name."
+    },
+    {
+      "id": "ASSET-18",
+      "area": "Asset page",
+      "title": "Check-out needs to know who is taking the asset",
+      "priority": "P2",
+      "kind": "todo",
+      "steps": [
+        "Choose \"Check out\" and choose \"Check out\" in the dialog without picking anyone."
+      ],
+      "expected": "\"Say who is taking the asset.\" Nothing is saved."
+    },
+    {
+      "id": "ASSET-19",
+      "area": "Asset page",
+      "title": "Check-out offers only active staff",
+      "priority": "P2",
+      "kind": "todo",
+      "steps": ["Choose \"Check out\" and open \"Handed to\"."],
+      "expected": "Ahmed Khan and Sara Ali are offered; Yusuf Noor (inactive) is not."
+    },
+    {
+      "id": "ASSET-20",
+      "area": "Asset page",
+      "title": "A second check-out of the same asset is refused",
+      "priority": "P0",
+      "kind": "todo",
+      "steps": [
+        "Open the same available asset in two browsers.",
+        "In both, open \"Check out\" and pick a person.",
+        "Choose \"Check out\" in the first, then in the second."
+      ],
+      "expected": "The second shows \"This asset is already checked out to {name}. Check it in first.\" Only one check-out row is in History."
+    },
+    {
+      "id": "ASSET-21",
+      "area": "Asset page",
+      "title": "Checking out an asset that was just deleted explains why it failed",
+      "priority": "P2",
+      "kind": "todo",
+      "steps": [
+        "Open \"Check out\" on an asset in one browser.",
+        "Delete the asset from another browser.",
+        "Choose \"Check out\" in the first."
+      ],
+      "expected": "\"This asset no longer exists. It may have been deleted.\""
+    },
+    {
+      "id": "ASSET-22",
+      "area": "Asset page",
+      "title": "A signature can be added to a check-out",
+      "priority": "P1",
+      "kind": "todo",
+      "steps": [
+        "Choose \"Check out\", pick Ahmed Khan, draw in the \"Signature (optional)\" box, choose \"Check out\".",
+        "Open the History tab and choose \"View signature\"."
+      ],
+      "expected": "The check-out is saved and \"View signature\" opens the drawn signature in a new tab."
+    },
+    {
+      "id": "ASSET-23",
+      "area": "Asset page",
+      "title": "\"Clear\" empties the signature box",
+      "priority": "P2",
+      "kind": "todo",
+      "steps": [
+        "In the check-out dialog draw a signature, then choose \"Clear\".",
+        "Choose \"Check out\" with a person picked."
+      ],
+      "expected": "The box is empty and the check-out is saved with no signature link in History."
+    },
+    {
+      "id": "ASSET-24",
+      "area": "Asset page",
+      "title": "No signature is stored for a check-out that was refused",
+      "priority": "P2",
+      "kind": "manual",
+      "steps": [
+        "Repeat the two-browser check-out with a signature drawn in the second browser.",
+        "Look at the signatures folder for the asset in the emulator's Storage screen."
+      ],
+      "expected": "Only the successful check-out's signature is stored.",
+      "fixed": true
+    },
+    {
+      "id": "ASSET-25",
+      "area": "Asset page",
+      "title": "An overdue check-out is flagged",
+      "priority": "P1",
+      "kind": "todo",
+      "steps": ["Check an asset out with a \"Due back\" date of yesterday."],
+      "expected": "The chip reads \"Checked out to {name} · overdue since {date}\"."
+    },
+    {
+      "id": "ASSET-26",
+      "area": "Asset page",
+      "title": "Check-in can record who returned it and a note",
+      "priority": "P1",
+      "kind": "todo",
+      "steps": [
+        "Check an asset out to Sara Ali.",
+        "Choose \"Check in\"; the dialog says \"Currently with Sara Ali.\"",
+        "Change \"Returned by (optional)\" to \"Driver Hamad\", add a note, confirm."
+      ],
+      "expected": "\"{asset name} is checked in.\" The history row shows the note and that Driver Hamad returned it."
+    },
+    {
+      "id": "ASSET-27",
+      "area": "Asset page",
+      "title": "Checking in twice records it once",
+      "priority": "P2",
+      "kind": "todo",
+      "steps": [
+        "Check an asset out, then open it in two browsers.",
+        "Open \"Check in\" in both and confirm in both."
+      ],
+      "expected": "History has one check-in row. The second attempt says the asset is no longer checked out.",
+      "fixed": true
+    },
+    {
+      "id": "ASSET-28",
+      "area": "Asset page",
+      "title": "Delete an asset",
+      "priority": "P0",
+      "kind": "auto",
+      "steps": [
+        "Open QA-2025-0040.",
+        "Choose \"Delete asset\" and confirm with \"Delete asset\"."
+      ],
+      "expected": "\"Deleted {name}.\" and the list opens without it. A history row naming the deleted asset is kept.",
+      "coverage": "workflow-assets.spec.ts: deletes an asset, leaving a history row that names it"
+    },
+    {
+      "id": "ASSET-29",
+      "area": "Asset page",
+      "title": "Cancelling a delete keeps the asset",
+      "priority": "P2",
+      "kind": "todo",
+      "steps": ["Choose \"Delete asset\", read the dialog, choose \"Cancel\"."],
+      "expected": "The dialog \"Delete {name}?\" suggests changing the status to Retired instead. After Cancel the asset is unchanged."
+    },
+    {
+      "id": "ASSET-30",
+      "area": "Asset page",
+      "title": "History lists what happened, newest first, with names",
+      "priority": "P1",
+      "kind": "todo",
+      "steps": [
+        "On one asset: change the status, add a photo and check it out.",
+        "Open the History tab."
+      ],
+      "expected": "Three rows, newest first, each with a title, what changed, \"Aisha Admin\" and the time."
+    },
+    {
+      "id": "ASSET-31",
+      "area": "Asset page",
+      "title": "History says so when nothing is recorded",
+      "priority": "P2",
+      "kind": "todo",
+      "steps": ["On fresh demo data open any asset's History tab."],
+      "expected": "\"Nothing has been recorded yet.\""
+    },
+    {
+      "id": "ASSET-32",
+      "area": "Asset page",
+      "title": "Add a comment",
+      "priority": "P1",
+      "kind": "auto",
+      "steps": [
+        "Open the Comments tab, type in \"New comment\", choose \"Add comment\"."
+      ],
+      "expected": "The comment appears with the author's name and time.",
+      "coverage": "workflow-assets.spec.ts: comments and issues"
+    },
+    {
+      "id": "ASSET-33",
+      "area": "Asset page",
+      "title": "A blank comment cannot be added",
+      "priority": "P2",
+      "kind": "todo",
+      "steps": [
+        "Open the Comments tab on an asset with no comments.",
+        "Type only spaces."
+      ],
+      "expected": "\"No comments yet.\" is shown and \"Add comment\" stays disabled."
+    },
+    {
+      "id": "ASSET-34",
+      "area": "Asset page",
+      "title": "Delete a comment",
+      "priority": "P1",
+      "kind": "todo",
+      "steps": ["Add a comment, then choose \"Delete comment\" on it."],
+      "expected": "The comment disappears and stays gone after a reload."
+    },
+    {
+      "id": "ASSET-35",
+      "area": "Asset page",
+      "title": "Report an issue and resolve it",
+      "priority": "P1",
+      "kind": "auto",
+      "steps": [
+        "Open the Issues tab, fill \"Issue title\", choose \"Report issue\".",
+        "Choose \"Resolve\" on it."
+      ],
+      "expected": "The issue appears with an \"Open\" chip and \"Medium priority\", then shows \"Resolved\".",
+      "coverage": "workflow-assets.spec.ts: comments and issues"
+    },
+    {
+      "id": "ASSET-36",
+      "area": "Asset page",
+      "title": "An issue keeps its priority and details",
+      "priority": "P2",
+      "kind": "todo",
+      "steps": [
+        "Report an issue with priority High and some text in \"Issue details\".",
+        "Reload."
+      ],
+      "expected": "The issue shows \"High priority\" and the details."
+    },
+    {
+      "id": "ASSET-37",
+      "area": "Asset page",
+      "title": "Reopen a resolved issue",
+      "priority": "P1",
+      "kind": "todo",
+      "steps": ["Resolve an issue, then choose \"Reopen\".", "Reload the dashboard."],
+      "expected": "The chip returns to \"Open\" and the dashboard's \"Open issues\" counts it again."
+    },
+    {
+      "id": "ASSET-38",
+      "area": "Asset page",
+      "title": "The priority select has a spoken name",
+      "priority": "P2",
+      "kind": "manual",
+      "steps": [
+        "With a screen reader on, move to the priority select on the Issues tab."
+      ],
+      "expected": "It is announced as the issue's priority.",
+      "fixed": true
+    },
+    {
+      "id": "ASSET-39",
+      "area": "Asset page",
+      "title": "The History, Comments and Issues tabs work with the keyboard",
+      "priority": "P2",
+      "kind": "auto",
+      "steps": ["Tab to the tabs and use the arrow keys and Enter."],
+      "expected": "Arrow keys move between tabs, the selected tab is announced, and its content follows.",
+      "fixed": true,
+      "coverage": "qa-regressions.spec.ts: a row opens from the keyboard"
+    },
+    {
+      "id": "ASSET-40",
+      "area": "Asset page",
+      "title": "Reminders set in the Operator app are shown",
+      "priority": "P2",
+      "kind": "manual",
+      "steps": [
+        "Add a reminder to an asset in the Operator app.",
+        "Open the asset in the portal."
+      ],
+      "expected": "A \"Reminders\" section lists it. (The portal itself has no way to add a reminder yet.)",
+      "bug": true
+    },
+    {
+      "id": "ASSET-41",
+      "area": "Asset page",
+      "title": "Signing feels right with mouse, touch and pen",
+      "priority": "P2",
+      "kind": "manual",
+      "steps": [
+        "Draw a signature with a mouse, on a touch screen and with a pen.",
+        "Resize the window while the dialog is open and draw again."
+      ],
+      "expected": "Lines follow the pointer exactly, look crisp on a high-resolution screen, and still line up after resizing."
+    },
+    {
+      "id": "FORM-01",
+      "area": "Add and edit asset",
+      "title": "Add an asset with the suggested ID; a duplicate ID is refused",
+      "priority": "P0",
+      "kind": "auto",
+      "steps": [
+        "Choose \"Add asset\".",
+        "Choose \"Use the next ID: QA-2025-0041\", fill Name, Category and Department, choose \"Add asset\".",
+        "Start another new asset with the same Asset ID."
+      ],
+      "expected": "\"Added {name}.\" and the asset page opens. The second attempt shows \"Asset ID “QA-2025-0041” is already used by {name}.\"",
+      "coverage": "workflow-assets.spec.ts: adds an asset with the suggested ID, and refuses a duplicate"
+    },
+    {
+      "id": "FORM-02",
+      "area": "Add and edit asset",
+      "title": "A new asset starts as Pending and waits in Approvals",
+      "priority": "P0",
+      "kind": "todo",
+      "steps": [
+        "Add an asset without touching \"Status\".",
+        "Open Approvals and the dashboard."
+      ],
+      "expected": "The asset page shows \"Pending\", Approvals lists it, the dashboard's \"Pending approval\" is one higher, and its History tab has a row for the creation."
+    },
+    {
+      "id": "FORM-03",
+      "area": "Add and edit asset",
+      "title": "A new asset can only start as Pending, Active or Inactive",
+      "priority": "P2",
+      "kind": "todo",
+      "steps": ["Choose \"Add asset\" and open \"Status\"."],
+      "expected": "Only Pending, Active and Inactive are offered."
+    },
+    {
+      "id": "FORM-04",
+      "area": "Add and edit asset",
+      "title": "Each required field is asked for",
+      "priority": "P1",
+      "kind": "todo",
+      "steps": [
+        "Choose \"Add asset\" and choose \"Add asset\" with everything empty.",
+        "Fill the named field and repeat until it saves."
+      ],
+      "expected": "In turn: \"Asset ID is required.\", \"Name is required.\", \"Category is required.\", \"Department is required.\" Nothing is saved until all are filled."
+    },
+    {
+      "id": "FORM-05",
+      "area": "Add and edit asset",
+      "title": "Number fields refuse text and negative numbers",
+      "priority": "P1",
+      "kind": "todo",
+      "steps": [
+        "In a new asset type \"abc\" in \"Purchase price (QAR)\" and try to save.",
+        "Change it to -5 and try again.",
+        "Change it to 1,250.50 and save."
+      ],
+      "expected": "\"Purchase price (QAR) must be a number.\", then \"Purchase price (QAR) cannot be negative.\", then it saves and the asset page shows 1,250.50."
+    },
+    {
+      "id": "FORM-06",
+      "area": "Add and edit asset",
+      "title": "An asset ID that differs only in capitals is refused",
+      "priority": "P1",
+      "kind": "todo",
+      "steps": [
+        "Start a new asset with the Asset ID qa-2025-0001.",
+        "Fill the other required fields and choose \"Add asset\"."
+      ],
+      "expected": "\"Asset ID “qa-2025-0001” is already used by Diagnostic scanner 1.\""
+    },
+    {
+      "id": "FORM-07",
+      "area": "Add and edit asset",
+      "title": "An ID taken by someone else in the meantime is refused on save",
+      "priority": "P1",
+      "kind": "todo",
+      "steps": [
+        "Open \"Add asset\" in two browsers and use the same new Asset ID in both.",
+        "Save in the first, then in the second."
+      ],
+      "expected": "The second is refused with a message that the asset ID is already in use. Only one asset with that ID exists."
+    },
+    {
+      "id": "FORM-08",
+      "area": "Add and edit asset",
+      "title": "The suggested ID moves on after each new asset",
+      "priority": "P2",
+      "kind": "todo",
+      "steps": ["Add an asset using \"Use the next ID\".", "Choose \"Add asset\" again."],
+      "expected": "The button now offers the next number."
+    },
+    {
+      "id": "FORM-09",
+      "area": "Add and edit asset",
+      "title": "Every optional field is saved and shown",
+      "priority": "P1",
+      "kind": "todo",
+      "steps": [
+        "Add an asset filling every field in all seven sections, including \"Written off\".",
+        "Read the asset page.",
+        "Choose \"Edit\"."
+      ],
+      "expected": "Every value appears on the asset page and again in the edit form, exactly as entered."
+    },
+    {
+      "id": "FORM-10",
+      "area": "Add and edit asset",
+      "title": "\"Standard asset class\" fills in the finance fields",
+      "priority": "P2",
+      "kind": "todo",
+      "steps": ["In a new asset choose a class under \"Standard asset class\"."],
+      "expected": "Asset class, SAP class, APC account and SAP finance code are filled in from the class and can still be edited."
+    },
+    {
+      "id": "FORM-11",
+      "area": "Add and edit asset",
+      "title": "\"Cancel\" leaves without saving",
+      "priority": "P2",
+      "kind": "todo",
+      "steps": ["Choose \"Add asset\", type a name, choose \"Cancel\"."],
+      "expected": "You return to where you came from and no asset is added."
+    },
+    {
+      "id": "FORM-12",
+      "area": "Add and edit asset",
+      "title": "Leaving a half-filled form asks first",
+      "priority": "P2",
+      "kind": "auto",
+      "steps": [
+        "Choose \"Edit\" on an asset and change the name.",
+        "Choose \"Dashboard\" in the sidebar."
+      ],
+      "expected": "The portal asks whether to discard the changes before leaving.",
+      "fixed": true,
+      "coverage": "qa-regressions.spec.ts: leaving a changed form asks first"
+    },
+    {
+      "id": "FORM-13",
+      "area": "Add and edit asset",
+      "title": "An edit saves only what changed, and repairs a name stored where a record belongs",
+      "priority": "P0",
+      "kind": "auto",
+      "steps": [
+        "Open a Toyota Hilux asset and choose \"Edit\".",
+        "Change the name and choose \"Save changes\"."
+      ],
+      "expected": "\"Saved {name}.\" Only the name (and the repaired department and category references) change; History lists the fields that were updated.",
+      "coverage": "workflow-assets.spec.ts: an edit writes only what changed, and repairs a name-style reference"
+    },
+    {
+      "id": "FORM-14",
+      "area": "Add and edit asset",
+      "title": "Saving with no changes says so",
+      "priority": "P2",
+      "kind": "todo",
+      "steps": [
+        "Choose \"Edit\" on QA-2025-0010 and choose \"Save changes\" straight away."
+      ],
+      "expected": "\"Nothing was changed.\" No history row is added."
+    },
+    {
+      "id": "FORM-15",
+      "area": "Add and edit asset",
+      "title": "Clearing a field removes the value",
+      "priority": "P1",
+      "kind": "todo",
+      "steps": [
+        "Edit an asset that has a location and a description.",
+        "Set Location to \"None\", empty the description, save."
+      ],
+      "expected": "The asset page shows \"—\" for both and History lists both fields."
+    },
+    {
+      "id": "FORM-16",
+      "area": "Add and edit asset",
+      "title": "Clearing a field also clears a value stored under an old field name",
+      "priority": "P1",
+      "kind": "todo",
+      "steps": [
+        "Search All assets for \"forklift\", open one and choose \"Edit\".",
+        "Clear a field that shows a value from the old data (for example Location or Licence plate) and save."
+      ],
+      "expected": "The field shows \"—\" on the asset page and stays empty after a reload.",
+      "fixed": true,
+      "coverage": "unit: assets.test.ts (clears the old spelling of a field along with it)"
+    },
+    {
+      "id": "FORM-17",
+      "area": "Add and edit asset",
+      "title": "Changing a finance field needs a signature",
+      "priority": "P0",
+      "kind": "auto",
+      "steps": [
+        "Edit an asset and change \"Purchase price (QAR)\".",
+        "Choose \"Save changes\", draw a signature, choose \"Sign and save\"."
+      ],
+      "expected": "The dialog \"Sign the finance change\" appears; after signing the change is saved and History has a \"Finance edit\" row with \"View signature\".",
+      "coverage": "workflow-assets.spec.ts: changing a finance field needs a signature"
+    },
+    {
+      "id": "FORM-18",
+      "area": "Add and edit asset",
+      "title": "The signature dialog can be backed out of",
+      "priority": "P2",
+      "kind": "todo",
+      "steps": [
+        "Change a finance field and choose \"Save changes\".",
+        "Check \"Sign and save\" before drawing.",
+        "Draw, choose \"Clear\", then \"Back\"."
+      ],
+      "expected": "\"Sign and save\" is disabled until something is drawn. \"Back\" (or Esc) returns to the form with the change still typed in and nothing saved."
+    },
+    {
+      "id": "FORM-19",
+      "area": "Add and edit asset",
+      "title": "No signature is stored when the save is refused",
+      "priority": "P2",
+      "kind": "manual",
+      "steps": [
+        "Edit an asset: change a finance field and set the Asset ID to one that another browser has just taken.",
+        "Sign and save.",
+        "Look at the asset's signatures folder in the emulator's Storage screen."
+      ],
+      "expected": "The save is refused and no signature file is left behind.",
+      "fixed": true
+    },
+    {
+      "id": "FORM-20",
+      "area": "Add and edit asset",
+      "title": "Changing an asset's ID",
+      "priority": "P1",
+      "kind": "todo",
+      "steps": [
+        "Edit QA-2025-0012 and change its Asset ID to QA-2025-0001; save.",
+        "Change it to QA-2025-9012; save."
+      ],
+      "expected": "The first is refused as already used by Diagnostic scanner 1. The second saves and the new ID shows in the list and on the page."
+    },
+    {
+      "id": "FORM-21",
+      "area": "Add and edit asset",
+      "title": "Editing offers every status, and keeps an unrecognised one visible",
+      "priority": "P2",
+      "kind": "todo",
+      "steps": [
+        "Edit QA-2025-0010 and open \"Status\".",
+        "Edit a Toyota Hilux asset and open \"Status\"."
+      ],
+      "expected": "All six statuses are offered. The Hilux also shows \"In Use (not a status)\" as its current value."
+    },
+    {
+      "id": "FORM-22",
+      "area": "Add and edit asset",
+      "title": "A reference that matches nothing is marked \"(not found)\"",
+      "priority": "P2",
+      "kind": "todo",
+      "steps": ["Edit a Toyota Hilux asset and look at \"Assigned to\"."],
+      "expected": "It shows \"Ahmed (not found)\". Saving without touching it keeps the stored value."
+    },
+    {
+      "id": "FORM-23",
+      "area": "Add and edit asset",
+      "title": "Saving an old \"available\" asset stores it as Active",
+      "priority": "P2",
+      "kind": "todo",
+      "steps": ["Search for \"forklift\", edit one, change the description, save."],
+      "expected": "The asset saves, its status reads Active everywhere, and the list still shows its department and category by name."
+    },
+    {
+      "id": "FORM-24",
+      "area": "Add and edit asset",
+      "title": "Editing an asset with no name does not invent one",
+      "priority": "P2",
+      "kind": "auto",
+      "steps": ["Open NO-NAME-1 and choose \"Edit\"."],
+      "expected": "The Name field is empty and saving asks for a name; the record's internal code is not offered as the name.",
+      "fixed": true,
+      "coverage": "qa-regressions.spec.ts: an asset with no name is not offered its code as a name"
+    },
+    {
+      "id": "FORM-25",
+      "area": "Add and edit asset",
+      "title": "Two people editing the same asset do not undo each other",
+      "priority": "P1",
+      "kind": "auto",
+      "steps": [
+        "Open \"Edit\" on the same asset in two browsers.",
+        "In the first change the description and save.",
+        "In the second change only the name and save."
+      ],
+      "expected": "Both changes are kept: the asset has the new name and the new description.",
+      "fixed": true,
+      "coverage": "qa-regressions.spec.ts: saving an edit does not undo a change made elsewhere meanwhile"
+    },
+    {
+      "id": "FORM-26",
+      "area": "Add and edit asset",
+      "title": "The edit page reports a load failure",
+      "priority": "P1",
+      "kind": "todo",
+      "steps": [
+        "Block requests to Firestore in developer tools.",
+        "Open an asset's edit address directly."
+      ],
+      "expected": "A message says the data could not be loaded, with \"Try again\". The page does not stay on a loading placeholder for ever.",
+      "fixed": true
+    },
+    {
+      "id": "FORM-27",
+      "area": "Add and edit asset",
+      "title": "A validation problem points at the field",
+      "priority": "P2",
+      "kind": "manual",
+      "steps": ["In a long new-asset form leave Name empty and choose \"Add asset\"."],
+      "expected": "The message is visible without scrolling and the field at fault is marked and focused.",
+      "bug": true
+    },
+    {
+      "id": "FORM-28",
+      "area": "Add and edit asset",
+      "title": "The save bar stays reachable on a phone",
+      "priority": "P2",
+      "kind": "manual",
+      "steps": ["Open \"Add asset\" at 390 px wide and scroll through the form."],
+      "expected": "\"Cancel\" and \"Add asset\" stay visible at the bottom and never cover the field being typed in."
+    },
+    {
+      "id": "APPR-01",
+      "area": "Approvals",
+      "title": "Approve one asset and reject another with a reason",
+      "priority": "P0",
+      "kind": "auto",
+      "steps": [
+        "Open Approvals.",
+        "Choose \"Approve Diagnostic scanner 1\".",
+        "Choose \"Reject Laptop 2\", type a reason, choose \"Reject\"."
+      ],
+      "expected": "\"Approved Diagnostic scanner 1.\" and \"Rejected Laptop 2.\" Both leave the list; their statuses are Active and Rejected, and the reason is in the rejected asset's History.",
+      "coverage": "workflow-assets.spec.ts: approvals: approve one, reject one with a reason"
+    },
+    {
+      "id": "APPR-02",
+      "area": "Approvals",
+      "title": "The header counts what is waiting",
+      "priority": "P2",
+      "kind": "todo",
+      "steps": [
+        "Open Approvals on fresh demo data.",
+        "Approve assets until one is left."
+      ],
+      "expected": "\"5 assets are waiting for approval.\", later \"1 asset is waiting for approval.\""
+    },
+    {
+      "id": "APPR-03",
+      "area": "Approvals",
+      "title": "Nothing waiting shows \"All caught up\"",
+      "priority": "P2",
+      "kind": "todo",
+      "steps": ["Approve or reject every pending asset."],
+      "expected": "\"Nothing is waiting for approval.\" and \"All caught up\" with \"New assets added as Pending will appear here for a decision.\""
+    },
+    {
+      "id": "APPR-04",
+      "area": "Approvals",
+      "title": "Approve several at once",
+      "priority": "P0",
+      "kind": "todo",
+      "steps": ["Tick \"Select all rows\".", "Choose \"Approve 5 selected\"."],
+      "expected": "\"Approved 5 assets.\" The list empties, all five are Active, and each has a history row for the approval."
+    },
+    {
+      "id": "APPR-05",
+      "area": "Approvals",
+      "title": "Reject several at once",
+      "priority": "P1",
+      "kind": "todo",
+      "steps": [
+        "Tick two rows.",
+        "Choose \"Reject 2 selected\", type a reason, choose \"Reject\"."
+      ],
+      "expected": "The dialog is titled \"Reject 2 assets?\". Afterwards both are Rejected with the reason in their History."
+    },
+    {
+      "id": "APPR-06",
+      "area": "Approvals",
+      "title": "Reject without giving a reason",
+      "priority": "P2",
+      "kind": "todo",
+      "steps": [
+        "Choose \"Reject {name}\" on a row and choose \"Reject\" with the reason empty."
+      ],
+      "expected": "The asset is rejected; its history row has no note."
+    },
+    {
+      "id": "APPR-07",
+      "area": "Approvals",
+      "title": "A cancelled rejection does not leave its reason behind",
+      "priority": "P2",
+      "kind": "auto",
+      "steps": [
+        "Choose \"Reject\" on one row, type \"wrong asset\", choose \"Cancel\".",
+        "Choose \"Reject\" on a different row."
+      ],
+      "expected": "The reason field is empty.",
+      "fixed": true,
+      "coverage": "qa-regressions.spec.ts: a reject reason is not carried over to the next asset"
+    },
+    {
+      "id": "APPR-08",
+      "area": "Approvals",
+      "title": "Approve and Reject cannot be pressed twice",
+      "priority": "P1",
+      "kind": "todo",
+      "steps": [
+        "Slow the network in developer tools.",
+        "Double-click \"Approve {name}\" on a row.",
+        "Open that asset's History."
+      ],
+      "expected": "The buttons are disabled while the decision is saving, and History has exactly one approval row.",
+      "fixed": true
+    },
+    {
+      "id": "APPR-09",
+      "area": "Approvals",
+      "title": "The reject dialog explains what happens next accurately",
+      "priority": "P2",
+      "kind": "todo",
+      "steps": ["Choose \"Reject\" on a row and read the dialog."],
+      "expected": "It says rejected assets stay in the inventory with the status Rejected, and that the status can be changed from the asset's page. It does not suggest the asset will come back to Approvals.",
+      "fixed": true
+    },
+    {
+      "id": "APPR-10",
+      "area": "Approvals",
+      "title": "The asset ID opens the asset",
+      "priority": "P2",
+      "kind": "todo",
+      "steps": ["Click an Asset ID in the Approvals table."],
+      "expected": "That asset's page opens."
+    },
+    {
+      "id": "APPR-11",
+      "area": "Approvals",
+      "title": "Pending assets written with different capitals are listed",
+      "priority": "P2",
+      "kind": "todo",
+      "steps": [
+        "In the emulator's Firestore screen set one asset's status to \"Pending\" with a capital P.",
+        "Open Approvals."
+      ],
+      "expected": "The asset is listed and can be approved."
+    },
+    {
+      "id": "APPR-12",
+      "area": "Approvals",
+      "title": "Two administrators deciding the same asset",
+      "priority": "P2",
+      "kind": "manual",
+      "steps": [
+        "Open Approvals in two browsers.",
+        "Approve an asset in one and reject the same asset in the other a moment later."
+      ],
+      "expected": "The asset ends in one clear status and its History shows both decisions in order; neither browser is left showing the asset as pending."
+    },
+    {
+      "id": "LABEL-01",
+      "area": "QR labels",
+      "title": "Download labels for chosen assets as a PDF",
+      "priority": "P0",
+      "kind": "auto",
+      "steps": [
+        "In All assets tick two assets and choose \"Print labels\".",
+        "Choose \"Download labels (2)\"."
+      ],
+      "expected": "A PDF named qr_labels_… downloads and \"Downloaded 2 labels.\" is shown.",
+      "coverage": "tools.spec.ts: QR labels download as a PDF for the chosen assets"
+    },
+    {
+      "id": "LABEL-02",
+      "area": "QR labels",
+      "title": "\"Choose other assets\" returns to the full list",
+      "priority": "P2",
+      "kind": "todo",
+      "steps": [
+        "Arrive on QR labels from a selection.",
+        "Choose \"Choose other assets\"."
+      ],
+      "expected": "The banner goes away and every asset is listed with the department filter and search available."
+    },
+    {
+      "id": "LABEL-03",
+      "area": "QR labels",
+      "title": "Selected assets that no longer exist are mentioned and left out",
+      "priority": "P2",
+      "kind": "todo",
+      "steps": [
+        "Open /labels?ids= with one real asset's code and one made-up code.",
+        "Open it again with only made-up codes."
+      ],
+      "expected": "First: one row and \"1 asset was not found and left out.\" Then: \"No assets to label\" with \"The selected assets no longer exist. Choose other assets.\""
+    },
+    {
+      "id": "LABEL-04",
+      "area": "QR labels",
+      "title": "Filter labels by department",
+      "priority": "P1",
+      "kind": "todo",
+      "steps": [
+        "Open QR labels from the sidebar.",
+        "Set \"Filter by department\" to Fleet."
+      ],
+      "expected": "Only Fleet assets are listed, all ticked; the count line and the button's number match; the address contains the department."
+    },
+    {
+      "id": "LABEL-05",
+      "area": "QR labels",
+      "title": "Search labels by ID or name",
+      "priority": "P2",
+      "kind": "todo",
+      "steps": ["Type \"Hilux\" in \"Search assets\".", "Then type zzzz-nothing."],
+      "expected": "Six rows; then \"No assets to label\" with \"Nothing matches this department and search.\""
+    },
+    {
+      "id": "LABEL-06",
+      "area": "QR labels",
+      "title": "Unticked assets are left out and stay unticked",
+      "priority": "P1",
+      "kind": "todo",
+      "steps": [
+        "Untick \"Print a label for QA-2025-0001\".",
+        "Change the department filter and change it back."
+      ],
+      "expected": "The count line and the button drop by one, and that asset is still unticked afterwards."
+    },
+    {
+      "id": "LABEL-07",
+      "area": "QR labels",
+      "title": "Clicking a row or \"Select all assets\" changes the ticks",
+      "priority": "P2",
+      "kind": "todo",
+      "steps": [
+        "Click anywhere on a row.",
+        "Untick \"Select all assets\", then tick it again."
+      ],
+      "expected": "The row's tick flips. Select all clears every tick (\"Download labels (0)\" is disabled) and then restores them."
+    },
+    {
+      "id": "LABEL-08",
+      "area": "QR labels",
+      "title": "The preview shows the first ticked asset",
+      "priority": "P2",
+      "kind": "todo",
+      "steps": ["Read the \"Preview\" panel.", "Untick every asset."],
+      "expected": "It shows the first ticked asset's label with its QR code, then \"Select an asset to see its label.\""
+    },
+    {
+      "id": "LABEL-09",
+      "area": "QR labels",
+      "title": "Download labels for the whole inventory",
+      "priority": "P1",
+      "kind": "todo",
+      "steps": ["Open QR labels with no filter and choose \"Download labels (50)\"."],
+      "expected": "The button counts \"Preparing … of 50…\", then one PDF downloads and \"Downloaded 50 labels.\" is shown."
+    },
+    {
+      "id": "LABEL-10",
+      "area": "QR labels",
+      "title": "The PDF follows the order shown in the table",
+      "priority": "P2",
+      "kind": "manual",
+      "steps": ["Sort the table by Name, descending.", "Download and open the PDF."],
+      "expected": "Labels are in the same order as the table.",
+      "bug": true
+    },
+    {
+      "id": "LABEL-11",
+      "area": "QR labels",
+      "title": "The banner fits how you arrived",
+      "priority": "P2",
+      "kind": "todo",
+      "steps": ["Open an asset and choose \"Print label\"."],
+      "expected": "The banner does not claim the asset was \"selected in the asset list\".",
+      "fixed": true
+    },
+    {
+      "id": "LABEL-12",
+      "area": "QR labels",
+      "title": "Printing labels does not mark assets as tagged",
+      "priority": "P2",
+      "kind": "todo",
+      "steps": [
+        "Note \"Tagged with QR\" on the dashboard.",
+        "Download labels for untagged assets."
+      ],
+      "expected": "The figure is unchanged."
+    },
+    {
+      "id": "LABEL-13",
+      "area": "QR labels",
+      "title": "Large jobs are split into files of 500",
+      "priority": "P2",
+      "kind": "manual",
+      "steps": [
+        "Load more than 500 assets into the emulator.",
+        "Open QR labels.",
+        "Download."
+      ],
+      "expected": "The count line says \"Larger jobs are split: this one makes {k} files of up to 500 labels.\" The files are named …part_1_of_{k}… and all download (the browser may ask to allow multiple downloads)."
+    },
+    {
+      "id": "LABEL-14",
+      "area": "QR labels",
+      "title": "Labels print correctly on the real label stock",
+      "priority": "P0",
+      "kind": "manual",
+      "steps": [
+        "Download labels for three assets.",
+        "Print on the 33 × 106.68 mm strips with the label printer at 100% scale."
+      ],
+      "expected": "Three labels per strip, nothing cut off or shifted, QR codes sharp, text readable."
+    },
+    {
+      "id": "LABEL-15",
+      "area": "QR labels",
+      "title": "Long and Arabic names fit on a label",
+      "priority": "P1",
+      "kind": "manual",
+      "steps": [
+        "Create assets with a very long name, an Arabic name and a long asset ID.",
+        "Download and print their labels."
+      ],
+      "expected": "Long text is cut cleanly with an ellipsis on one line, Arabic letters are joined and read right to left, and the QR code is never covered."
+    },
+    {
+      "id": "LABEL-16",
+      "area": "QR labels",
+      "title": "A failed download explains itself",
+      "priority": "P2",
+      "kind": "manual",
+      "steps": [
+        "Turn the network off in developer tools before the first download on a fresh page load.",
+        "Choose \"Download labels\"."
+      ],
+      "expected": "\"Could not create the labels. Try again.\" The button becomes usable again."
+    },
+    {
+      "id": "USER-01",
+      "area": "Users",
+      "title": "Accounts are listed with role and department names",
+      "priority": "P0",
+      "kind": "auto",
+      "steps": ["Open Users."],
+      "expected": "Every demo account is listed with its name, email, department, role name (Admin, Operator, Finance, Viewer) and status. The header counts the sign-in accounts.",
+      "coverage": "people.spec.ts: lists accounts with role and department names"
+    },
+    {
+      "id": "USER-02",
+      "area": "Users",
+      "title": "Search by name, email, department or role, kept in the address",
+      "priority": "P1",
+      "kind": "todo",
+      "steps": [
+        "Type \"rana\" in \"Search users\".",
+        "Replace it with \"Finance\".",
+        "Reload."
+      ],
+      "expected": "Only matching accounts are listed; the address contains q=; the search survives the reload."
+    },
+    {
+      "id": "USER-03",
+      "area": "Users",
+      "title": "A search with no match explains itself",
+      "priority": "P2",
+      "kind": "todo",
+      "steps": ["Search for zzzz-nothing."],
+      "expected": "\"No users match this search\" with \"Try a different name or email.\""
+    },
+    {
+      "id": "USER-04",
+      "area": "Users",
+      "title": "Your own row is marked, and every column sorts",
+      "priority": "P2",
+      "kind": "todo",
+      "steps": ["Find Aisha Admin in the table.", "Choose each column header once."],
+      "expected": "Aisha Admin has a \"You\" badge. Name, Email, Department, Role and Status each sort the table."
+    },
+    {
+      "id": "USER-05",
+      "area": "Users",
+      "title": "Create an account and see its temporary password once",
+      "priority": "P0",
+      "kind": "auto",
+      "steps": [
+        "Choose \"Add user\".",
+        "Fill Name, Email and Role, leave Password empty, choose \"Create account\"."
+      ],
+      "expected": "\"Account created\" shows a 16-character temporary password with \"Copy\" and the note \"This is shown once.\" The account appears in the list as Active.",
+      "coverage": "people.spec.ts: creates an account and shows its temporary password once"
+    },
+    {
+      "id": "USER-06",
+      "area": "Users",
+      "title": "Create an account with a password you choose",
+      "priority": "P1",
+      "kind": "todo",
+      "steps": [
+        "Choose \"Add user\", fill the form with the role Admin and type \"Chosen-Pass-1\" in \"Password\".",
+        "Choose \"Create account\".",
+        "Sign out and sign in as the new account with that password."
+      ],
+      "expected": "The result says \"They sign in with the password you set.\" and shows no generated password. The new account signs in and reaches the dashboard."
+    },
+    {
+      "id": "USER-07",
+      "area": "Users",
+      "title": "Spaces around a chosen password are handled the same way everywhere",
+      "priority": "P1",
+      "kind": "auto",
+      "steps": [
+        "Choose \"Add user\", fill the form and type a space followed by \"abcdefg\" in \"Password\".",
+        "Choose \"Create account\".",
+        "Repeat in \"Set password\" on Karim PasswordTarget."
+      ],
+      "expected": "Both dialogs refuse it with \"Use at least 8 characters.\" because spaces at the ends do not count. A password is never swapped for a generated one without saying so.",
+      "fixed": true,
+      "coverage": "qa-regressions.spec.ts: a password is measured without the spaces around it"
+    },
+    {
+      "id": "USER-08",
+      "area": "Users",
+      "title": "A short password is refused",
+      "priority": "P2",
+      "kind": "todo",
+      "steps": [
+        "In \"Add user\" type \"short\" in \"Password\" and choose \"Create account\"."
+      ],
+      "expected": "\"Use at least 8 characters.\" No account is created."
+    },
+    {
+      "id": "USER-09",
+      "area": "Users",
+      "title": "Name, email and role are required",
+      "priority": "P1",
+      "kind": "todo",
+      "steps": [
+        "Choose \"Add user\" and choose \"Create account\" with everything empty.",
+        "Fill each named field in turn; try the email \"not-an-email\"."
+      ],
+      "expected": "In turn: \"Enter their name.\", \"Enter a valid email address.\", \"Choose a role.\""
+    },
+    {
+      "id": "USER-10",
+      "area": "Users",
+      "title": "A second account with the same email is refused",
+      "priority": "P0",
+      "kind": "auto",
+      "steps": ["Choose \"Add user\" and use the email operator@qauto.test."],
+      "expected": "\"An account with this email already exists.\" The dialog stays open and nothing is created.",
+      "coverage": "people.spec.ts: refuses a second account with the same email"
+    },
+    {
+      "id": "USER-11",
+      "area": "Users",
+      "title": "A new operator account is kept out of the portal",
+      "priority": "P0",
+      "kind": "todo",
+      "steps": [
+        "Create an account with the role Operator and note the temporary password.",
+        "Sign out and sign in as that account."
+      ],
+      "expected": "Sign-in succeeds but \"No access to the Admin portal\" is shown."
+    },
+    {
+      "id": "USER-12",
+      "area": "Users",
+      "title": "Only active departments are offered for a new user",
+      "priority": "P2",
+      "kind": "todo",
+      "steps": ["Choose \"Add user\" and open \"Department\"."],
+      "expected": "\"No department\", Workshop, Fleet and Finance are offered. IT (inactive) is not."
+    },
+    {
+      "id": "USER-13",
+      "area": "Users",
+      "title": "\"Copy\" copies the temporary password",
+      "priority": "P2",
+      "kind": "todo",
+      "steps": [
+        "Create an account and choose \"Copy\" in the result.",
+        "Paste into a text field."
+      ],
+      "expected": "The button changes to \"Copied\" and the pasted text is the password shown."
+    },
+    {
+      "id": "USER-14",
+      "area": "Users",
+      "title": "The one-time password cannot be dismissed by accident",
+      "priority": "P1",
+      "kind": "auto",
+      "steps": [
+        "Create an account.",
+        "With the temporary password showing, press Esc, then click outside the dialog.",
+        "Choose \"Done\"."
+      ],
+      "expected": "The dialog stays open until \"Done\" is chosen.",
+      "fixed": true,
+      "coverage": "qa-regressions.spec.ts: a generated password stays on screen until \"Done\""
+    },
+    {
+      "id": "USER-15",
+      "area": "Users",
+      "title": "Dialogs cannot be closed while they are saving",
+      "priority": "P2",
+      "kind": "manual",
+      "steps": [
+        "Slow the network in developer tools.",
+        "In Edit user, Set password, Add staff member, Add department and Add role: choose the save button and press Esc straight away."
+      ],
+      "expected": "Each dialog stays open with its buttons disabled until the save finishes, then closes or shows the error.",
+      "fixed": true
+    },
+    {
+      "id": "USER-16",
+      "area": "Users",
+      "title": "Change a user's role, name and department",
+      "priority": "P0",
+      "kind": "auto",
+      "steps": [
+        "Open \"Actions for Rana RoleTarget\" and choose \"Edit\".",
+        "Change the name, department and role; choose \"Save\"."
+      ],
+      "expected": "\"Saved {name}.\" The row shows the new values, and the account's permissions follow the new role.",
+      "coverage": "people.spec.ts: changes a role, name and department"
+    },
+    {
+      "id": "USER-17",
+      "area": "Users",
+      "title": "Saving an edit with no changes just closes",
+      "priority": "P2",
+      "kind": "todo",
+      "steps": [
+        "Choose \"Edit\" on a user and choose \"Save\" without changing anything."
+      ],
+      "expected": "The dialog closes with no message and nothing is written."
+    },
+    {
+      "id": "USER-18",
+      "area": "Users",
+      "title": "Making someone an administrator lets them into the portal",
+      "priority": "P0",
+      "kind": "todo",
+      "steps": [
+        "Edit Rana RoleTarget and set the role to Admin; save.",
+        "In another browser sign in as rana@qauto.test."
+      ],
+      "expected": "Rana reaches the dashboard and can make a change (for example add a department)."
+    },
+    {
+      "id": "USER-19",
+      "area": "Users",
+      "title": "The email cannot be changed after the account is created",
+      "priority": "P2",
+      "kind": "todo",
+      "steps": ["Choose \"Edit\" on a user."],
+      "expected": "The email is shown under the title but there is no field to change it."
+    },
+    {
+      "id": "USER-20",
+      "area": "Users",
+      "title": "An administrator cannot disable, demote or reset themselves",
+      "priority": "P0",
+      "kind": "auto",
+      "steps": [
+        "Open \"Actions for Aisha Admin\".",
+        "Choose \"Edit\" and look at \"Role\"."
+      ],
+      "expected": "\"Disable account\" and \"Set password\" are disabled. The role cannot be changed: \"You cannot change your own role. Ask another administrator.\"",
+      "coverage": "people.spec.ts: an administrator cannot disable or demote themselves"
+    },
+    {
+      "id": "USER-21",
+      "area": "Users",
+      "title": "A failed role change does not leave the edit half saved",
+      "priority": "P2",
+      "kind": "manual",
+      "steps": [
+        "Edit a user: change the name and the role.",
+        "Block the functions emulator (or go offline) just before choosing \"Save\"."
+      ],
+      "expected": "Either everything is saved or nothing is. If the role cannot be changed, the message says clearly whether the name was saved.",
+      "fixed": true
+    },
+    {
+      "id": "USER-22",
+      "area": "Users",
+      "title": "A user on an old copy of their role is marked \"Out of date\"",
+      "priority": "P1",
+      "kind": "todo",
+      "steps": ["Find Layla Legacy in the list."],
+      "expected": "The Role column shows \"Admin\" with an \"Out of date\" chip whose tooltip says to open Roles and apply it."
+    },
+    {
+      "id": "USER-23",
+      "area": "Users",
+      "title": "A user whose role no longer exists is marked \"Unknown\"",
+      "priority": "P2",
+      "kind": "todo",
+      "steps": [
+        "In the emulator's Firestore screen set one user's roleId and role to \"ghost\".",
+        "Open Users, then \"Edit\" on that user."
+      ],
+      "expected": "The Role column shows \"ghost\" with an \"Unknown\" chip. The dialog says \"Currently “ghost”, which is not one of the roles. Choose one to replace it.\""
+    },
+    {
+      "id": "USER-24",
+      "area": "Users",
+      "title": "Set another account's password to a generated one",
+      "priority": "P0",
+      "kind": "auto",
+      "steps": [
+        "Open \"Actions for Karim PasswordTarget\" and choose \"Set password\".",
+        "Leave \"New password\" empty and choose \"Set password\"."
+      ],
+      "expected": "\"Password updated\" shows a new temporary password once. Karim can sign in with it and not with the old one.",
+      "coverage": "people.spec.ts: sets another account's password directly"
+    },
+    {
+      "id": "USER-25",
+      "area": "Users",
+      "title": "Set another account's password to one you choose",
+      "priority": "P1",
+      "kind": "todo",
+      "steps": [
+        "Choose \"Set password\" on Karim PasswordTarget and type \"Chosen-Pass-2\".",
+        "Choose \"Set password\".",
+        "In another browser sign in as karim@qauto.test with it."
+      ],
+      "expected": "The result says \"They sign in with the password you set.\" The new password works; Passw0rd! no longer does."
+    },
+    {
+      "id": "USER-26",
+      "area": "Users",
+      "title": "The Set password wording is accurate",
+      "priority": "P2",
+      "kind": "manual",
+      "steps": [
+        "Open \"Set password\" and read the description before saving.",
+        "Save and read the result.",
+        "Repeat on Dana Disabled."
+      ],
+      "expected": "Before saving, the text says the person will be signed out, not that they already are. The result does not promise more than happens (open sessions end within the hour), and for a disabled account it does not say they can sign in.",
+      "fixed": true
+    },
+    {
+      "id": "USER-27",
+      "area": "Users",
+      "title": "Setting a password ends the person's open sessions",
+      "priority": "P1",
+      "kind": "manual",
+      "steps": [
+        "Sign in as karim@qauto.test in the Operator app or another browser.",
+        "Set Karim's password from the portal.",
+        "Keep using Karim's session for up to an hour."
+      ],
+      "expected": "Karim's session stops working and asks for sign-in again, at the latest within an hour."
+    },
+    {
+      "id": "USER-28",
+      "area": "Users",
+      "title": "Send a password reset email",
+      "priority": "P1",
+      "kind": "todo",
+      "steps": [
+        "Open \"Actions for Omar Operator\" and choose \"Send password reset email\"."
+      ],
+      "expected": "\"Password reset email sent to operator@qauto.test.\" (On the emulators the link appears in the emulator log instead of an inbox.)"
+    },
+    {
+      "id": "USER-29",
+      "area": "Users",
+      "title": "Disable an account and enable it again",
+      "priority": "P0",
+      "kind": "auto",
+      "steps": [
+        "Choose \"Disable account\" on Dalia DisableTarget and confirm.",
+        "Choose \"Enable account\" and confirm."
+      ],
+      "expected": "\"Dalia DisableTarget has been disabled.\" and the status reads Disabled; dalia@qauto.test cannot sign in. After enabling: \"Dalia DisableTarget can sign in again.\"",
+      "coverage": "people.spec.ts: disables and re-enables an account"
+    },
+    {
+      "id": "USER-30",
+      "area": "Users",
+      "title": "The disable and enable dialogs explain the effect",
+      "priority": "P2",
+      "kind": "todo",
+      "steps": [
+        "Choose \"Disable account\" on a user and read the dialog; cancel.",
+        "On a disabled user choose \"Enable account\" and read the dialog; cancel."
+      ],
+      "expected": "\"Disable {name}?\" says they are signed out everywhere, cannot sign in to any app, and nothing is deleted. \"Enable {name}?\" says they can sign in again with the role they had. Cancel changes nothing."
+    },
+    {
+      "id": "USER-31",
+      "area": "Users",
+      "title": "An account with no name still shows something useful",
+      "priority": "P2",
+      "kind": "todo",
+      "steps": [
+        "In the emulator's Firestore screen remove displayName and name from one user.",
+        "Open Users."
+      ],
+      "expected": "The row shows the email in place of the name, and the row menu still works."
+    },
+    {
+      "id": "USER-32",
+      "area": "Users",
+      "title": "An old-style administrator sees why Users cannot load",
+      "priority": "P2",
+      "kind": "todo",
+      "steps": ["Sign in as legacy@qauto.test and open Users."],
+      "expected": "\"Could not load the users.\" with \"Try again\", under the warning banner. No blank table."
+    },
+    {
+      "id": "USER-33",
+      "area": "Users",
+      "title": "Account actions explain a lost connection",
+      "priority": "P2",
+      "kind": "manual",
+      "steps": [
+        "Turn the network off in developer tools.",
+        "Try \"Add user\" and \"Disable account\"."
+      ],
+      "expected": "\"Could not reach the server. Check your connection and try again.\" Nothing is half done."
+    },
+    {
+      "id": "ROLE-01",
+      "area": "Roles",
+      "title": "Each role shows its permissions and who holds it",
+      "priority": "P1",
+      "kind": "todo",
+      "steps": ["Open Roles on fresh demo data."],
+      "expected": "Cards for Admin, Finance, Operator and Viewer. Admin has an \"Administrator\" badge. Each lists its permissions in plain words and \"Held by N users\" (or \"No users hold this role\")."
+    },
+    {
+      "id": "ROLE-02",
+      "area": "Roles",
+      "title": "Add a role and delete it; a role in use cannot be deleted",
+      "priority": "P0",
+      "kind": "auto",
+      "steps": [
+        "Choose \"Add role\", name it, tick a permission, choose \"Create role\".",
+        "Delete it from its menu.",
+        "Open the menu of Operator."
+      ],
+      "expected": "\"Created the {name} role.\" then \"Deleted the {name} role.\" Operator's menu shows \"Delete (in use)\", disabled.",
+      "coverage": "people.spec.ts: adds a role and deletes it; a role in use cannot be deleted"
+    },
+    {
+      "id": "ROLE-03",
+      "area": "Roles",
+      "title": "A role needs a name that is not taken",
+      "priority": "P1",
+      "kind": "todo",
+      "steps": [
+        "Choose \"Add role\" and choose \"Create role\" with no name.",
+        "Name it \"finance\" and try again."
+      ],
+      "expected": "\"Give the role a name.\" then: There is already a role called \"Finance\"."
+    },
+    {
+      "id": "ROLE-04",
+      "area": "Roles",
+      "title": "Add and remove a custom permission",
+      "priority": "P2",
+      "kind": "todo",
+      "steps": [
+        "Edit the Viewer role.",
+        "Type approve_writeoffs in \"Other permissions\" and press Enter.",
+        "Save, reopen, choose \"Remove approve_writeoffs\", save."
+      ],
+      "expected": "The permission appears as a chip and on the card, then is gone after removal."
+    },
+    {
+      "id": "ROLE-05",
+      "area": "Roles",
+      "title": "Making a role an administrator role warns first",
+      "priority": "P1",
+      "kind": "todo",
+      "steps": ["Edit the Viewer role and tick \"Administrator\"."],
+      "expected": "A warning says this makes all holders of this role a full administrator, before saving."
+    },
+    {
+      "id": "ROLE-06",
+      "area": "Roles",
+      "title": "An edited role reaches the users who already hold it",
+      "priority": "P0",
+      "kind": "auto",
+      "steps": ["Edit the Operator role, tick \"View reports\", choose \"Save\"."],
+      "expected": "\"Saved the Operator role and applied it to N users.\" Each holder's permissions now include it.",
+      "coverage": "people.spec.ts: an edited role reaches the users who already hold it"
+    },
+    {
+      "id": "ROLE-07",
+      "area": "Roles",
+      "title": "Holders left on old permissions are flagged and can be repaired",
+      "priority": "P0",
+      "kind": "auto",
+      "steps": [
+        "Change a role's permissions directly in the database so its holders are behind.",
+        "Open Roles and choose \"Apply to users\" on that card."
+      ],
+      "expected": "The card says how many users are still on the role's old permissions; after \"Apply to users\": \"Applied {role} to N users.\" and the notice goes away.",
+      "coverage": "people.spec.ts: flags holders left on old permissions and repairs them"
+    },
+    {
+      "id": "ROLE-08",
+      "area": "Roles",
+      "title": "\"Apply to users\" repairs an old-style administrator",
+      "priority": "P1",
+      "kind": "todo",
+      "steps": [
+        "On fresh demo data open Roles; the Admin card says 1 user is still on this role's old permissions.",
+        "Choose \"Apply to users\".",
+        "In another browser sign in as legacy@qauto.test."
+      ],
+      "expected": "Layla Legacy now gets in with no warning banner and can make changes."
+    },
+    {
+      "id": "ROLE-09",
+      "area": "Roles",
+      "title": "Users linked to a role through the older field are updated too",
+      "priority": "P1",
+      "kind": "todo",
+      "steps": [
+        "In the emulator's Firestore screen give one user a permissionSetId of \"opset\" and remove their roleId and role.",
+        "Edit the Operator role's permissions and save."
+      ],
+      "expected": "That user is counted as a holder, receives the new permissions, and does not stay \"Out of date\".",
+      "fixed": true,
+      "coverage": "security_tests/user_admin.test.mjs: Y5b"
+    },
+    {
+      "id": "ROLE-10",
+      "area": "Roles",
+      "title": "An administrator cannot strip administrator access from their own role",
+      "priority": "P0",
+      "kind": "auto",
+      "steps": [
+        "Edit the Admin role and untick \"Administrator\" and \"Everything (wildcard)\".",
+        "Choose \"Save\"."
+      ],
+      "expected": "\"You hold this role. Removing administrator access from it would lock you out; ask another administrator to make this change.\" Nothing is saved.",
+      "coverage": "people.spec.ts: an administrator cannot strip admin from their own role"
+    },
+    {
+      "id": "ROLE-11",
+      "area": "Roles",
+      "title": "A role cannot be renamed while users point at it by name",
+      "priority": "P1",
+      "kind": "todo",
+      "steps": [
+        "On fresh demo data edit the Admin role and rename it \"Administrators\".",
+        "Choose \"Save\"."
+      ],
+      "expected": "\"1 user points at this role by its name. Re-select their role on the Users page before renaming it.\" The name is unchanged."
+    },
+    {
+      "id": "ROLE-12",
+      "area": "Roles",
+      "title": "A role named on a staff record cannot be deleted",
+      "priority": "P2",
+      "kind": "todo",
+      "steps": [
+        "Add a role \"Temp\".",
+        "On Staff add a member with \"Also create a sign-in account\" and the role Temp; then set that user's role to Operator on Users.",
+        "Open the Temp card."
+      ],
+      "expected": "The card says it is named on 1 staff record and its menu shows \"Delete (in use)\"."
+    },
+    {
+      "id": "ROLE-13",
+      "area": "Roles",
+      "title": "A role's description can be cleared",
+      "priority": "P2",
+      "kind": "todo",
+      "steps": ["Edit the Viewer role, empty \"Description\", save."],
+      "expected": "The card shows no description, and it stays gone after a reload."
+    },
+    {
+      "id": "ROLE-14",
+      "area": "Roles",
+      "title": "\"Create default roles\" restores a missing standard role",
+      "priority": "P1",
+      "kind": "todo",
+      "steps": [
+        "On fresh demo data check the Roles header: there is no \"Create default roles\" button.",
+        "In the emulator's Firestore screen delete the Finance role's record, then reload Roles.",
+        "Choose \"Create default roles\".",
+        "Run \"npm run seed\" afterwards to reset."
+      ],
+      "expected": "The button appears only while a standard role (Admin, Finance, Operator) is missing. It recreates the missing one: \"Created Finance.\" and the button goes away."
+    },
+    {
+      "id": "ROLE-15",
+      "area": "Roles",
+      "title": "No roles at all offers the standard three",
+      "priority": "P2",
+      "kind": "manual",
+      "steps": ["Remove every role record in the emulator and open Roles."],
+      "expected": "\"No roles yet\" with \"Start with the three standard roles (Admin, Finance, Operator), or add your own.\" and \"Create default roles\"."
+    },
+    {
+      "id": "ROLE-16",
+      "area": "Roles",
+      "title": "A role with nobody on it cannot be applied",
+      "priority": "P2",
+      "kind": "todo",
+      "steps": ["Add a new role and open its menu."],
+      "expected": "\"Apply to users\" is disabled and the card reads \"No users hold this role\"."
+    },
+    {
+      "id": "ROLE-17",
+      "area": "Roles",
+      "title": "A role with no permissions says what that means",
+      "priority": "P2",
+      "kind": "todo",
+      "steps": ["Add a role with no permission ticked."],
+      "expected": "Its card reads \"No permissions. Holders cannot use any app.\""
+    },
+    {
+      "id": "ROLE-18",
+      "area": "Roles",
+      "title": "If the list of users cannot be loaded, roles are not treated as unused",
+      "priority": "P0",
+      "kind": "todo",
+      "steps": [
+        "Sign in as legacy@qauto.test (this profile cannot read the list of users) and open Roles.",
+        "Open the menu of the Operator card."
+      ],
+      "expected": "The page says the users could not be loaded. No card claims \"No users hold this role\", and Delete is not offered for any role.",
+      "fixed": true
+    },
+    {
+      "id": "STAFF-01",
+      "area": "Staff",
+      "title": "Add, edit, deactivate and delete a staff member",
+      "priority": "P0",
+      "kind": "auto",
+      "steps": [
+        "Choose \"Add staff member\", fill the name, choose \"Add staff member\".",
+        "Edit the phone; choose \"Mark inactive\"; then \"Delete\"."
+      ],
+      "expected": "\"Added {name} to staff.\", \"Saved {name}.\", \"{name} is now inactive.\", \"Removed {name} from staff.\" The table follows each step.",
+      "coverage": "people.spec.ts: adds, edits, deactivates and deletes a staff member"
+    },
+    {
+      "id": "STAFF-02",
+      "area": "Staff",
+      "title": "Create a sign-in account together with the staff record",
+      "priority": "P0",
+      "kind": "auto",
+      "steps": [
+        "Choose \"Add staff member\", fill name and email, tick \"Also create a sign-in account\", choose a role, save."
+      ],
+      "expected": "\"Account created\" shows the temporary password. The person appears on Staff with Sign-in \"Yes\" and on Users.",
+      "coverage": "people.spec.ts: can create a sign-in account along with the staff record"
+    },
+    {
+      "id": "STAFF-03",
+      "area": "Staff",
+      "title": "Search staff, kept in the address",
+      "priority": "P2",
+      "kind": "todo",
+      "steps": [
+        "Type \"sara\" in \"Search staff\".",
+        "Reload.",
+        "Search for zzzz-nothing."
+      ],
+      "expected": "Only Sara Ali is listed and the search survives the reload. No match shows \"No staff match this search\"."
+    },
+    {
+      "id": "STAFF-04",
+      "area": "Staff",
+      "title": "Mark an inactive staff member active again",
+      "priority": "P2",
+      "kind": "todo",
+      "steps": ["Open the menu for Yusuf Noor and choose \"Mark active\"; confirm."],
+      "expected": "\"Yusuf Noor is active again.\" and he is offered again when assigning assets."
+    },
+    {
+      "id": "STAFF-05",
+      "area": "Staff",
+      "title": "Marking someone with a sign-in account inactive warns that it locks them out",
+      "priority": "P1",
+      "kind": "todo",
+      "steps": [
+        "Add a staff member with a sign-in account.",
+        "Choose \"Mark inactive\" on them and read the dialog."
+      ],
+      "expected": "The dialog adds, in bold, that this also blocks their sign-in account, and the confirm button is red."
+    },
+    {
+      "id": "STAFF-06",
+      "area": "Staff",
+      "title": "You cannot mark your own staff record inactive",
+      "priority": "P0",
+      "kind": "auto",
+      "steps": [
+        "In the emulator's Firestore screen add a staff record whose document ID is seed-admin (displayName Aisha Admin, isActive true).",
+        "Open Staff and open the menu for Aisha Admin."
+      ],
+      "expected": "\"Mark inactive\" is not available on your own record, with an explanation that it would lock you out. Your access to the portal is unchanged.",
+      "fixed": true,
+      "coverage": "qa-regressions.spec.ts: an administrator cannot mark their own staff record inactive"
+    },
+    {
+      "id": "STAFF-07",
+      "area": "Staff",
+      "title": "Deleting someone with a sign-in account says the account is kept",
+      "priority": "P2",
+      "kind": "todo",
+      "steps": [
+        "Choose \"Delete\" on a staff member who has a sign-in account and read the dialog."
+      ],
+      "expected": "It says their sign-in account is not deleted and can be disabled on the Users page."
+    },
+    {
+      "id": "STAFF-08",
+      "area": "Staff",
+      "title": "The staff form checks name, email and role",
+      "priority": "P1",
+      "kind": "todo",
+      "steps": [
+        "Choose \"Add staff member\" and save with no name.",
+        "Enter a name and the email \"nope\"; save.",
+        "Tick \"Also create a sign-in account\" with the email empty; save. Then fill the email and save with no role."
+      ],
+      "expected": "In turn: \"Enter their name.\", \"Enter a valid email address, or leave it empty.\", \"A sign-in account needs a valid email address.\", \"Choose a role.\""
+    },
+    {
+      "id": "STAFF-09",
+      "area": "Staff",
+      "title": "A sign-in account with an email already in use is refused",
+      "priority": "P1",
+      "kind": "todo",
+      "steps": [
+        "Add a staff member with \"Also create a sign-in account\" and the email operator@qauto.test."
+      ],
+      "expected": "\"An account with this email already exists.\" No staff record is added."
+    },
+    {
+      "id": "STAFF-10",
+      "area": "Staff",
+      "title": "Inactive staff are not offered when assigning or checking out",
+      "priority": "P1",
+      "kind": "todo",
+      "steps": [
+        "Edit an asset and open \"Assigned to\".",
+        "Open \"Check out\" on an asset and open \"Handed to\"."
+      ],
+      "expected": "Yusuf Noor (inactive) is in neither list. An asset already assigned to an inactive person still shows their name."
+    },
+    {
+      "id": "STAFF-11",
+      "area": "Staff",
+      "title": "Assets keep showing a deleted staff member's reference",
+      "priority": "P2",
+      "kind": "todo",
+      "steps": [
+        "Delete Ahmed Khan from Staff.",
+        "Open an asset that was assigned to him and choose \"Edit\"."
+      ],
+      "expected": "The asset shows the stored reference, marked \"(not found)\" in the form, until it is reassigned."
+    },
+    {
+      "id": "STAFF-12",
+      "area": "Staff",
+      "title": "A staff record stored without a display name still shows the person's name",
+      "priority": "P1",
+      "kind": "auto",
+      "steps": [
+        "In the emulator's Firestore screen add a staff record with only \"name\": \"Huda Saleh\" and an email (no displayName).",
+        "Open Staff."
+      ],
+      "expected": "The row reads \"Huda Saleh\" (or the email if there is no name at all), never the record's internal code.",
+      "fixed": true,
+      "coverage": "qa-regressions.spec.ts: a staff record with no display name shows a name, not its code"
+    },
+    {
+      "id": "STAFF-13",
+      "area": "Staff",
+      "title": "A department stored by name on a staff record is recognised",
+      "priority": "P2",
+      "kind": "todo",
+      "steps": [
+        "In the emulator's Firestore screen set a staff record's departmentId to \"Fleet\".",
+        "Open Staff and choose \"Edit\" on that person."
+      ],
+      "expected": "The table shows Fleet and the Department select shows Fleet, not a blank.",
+      "fixed": true,
+      "coverage": "unit: readers.test.ts"
+    },
+    {
+      "id": "STAFF-14",
+      "area": "Staff",
+      "title": "Editing a staff email says it does not change the sign-in email",
+      "priority": "P2",
+      "kind": "todo",
+      "steps": [
+        "Choose \"Edit\" on a staff member who has a sign-in account and look at the Email field."
+      ],
+      "expected": "A hint says the sign-in email stays the same and cannot be changed here.",
+      "fixed": true
+    },
+    {
+      "id": "STAFF-15",
+      "area": "Staff",
+      "title": "Clearing the phone removes it",
+      "priority": "P2",
+      "kind": "todo",
+      "steps": ["Edit a staff member, add a phone, save; edit again, empty it, save."],
+      "expected": "The Phone column shows the number, then nothing."
+    },
+    {
+      "id": "DEPT-01",
+      "area": "Departments",
+      "title": "Add, rename, deactivate and delete a department",
+      "priority": "P0",
+      "kind": "auto",
+      "steps": [
+        "Open Departments and choose \"Add department\"; name it and save.",
+        "Edit its name; choose \"Mark inactive\"; then \"Delete\"."
+      ],
+      "expected": "The table follows each step: the new row, the new name, the status Inactive (\"{name} is now inactive.\"), and \"Deleted {name}.\"",
+      "coverage": "org.spec.ts: add, rename, deactivate and delete"
+    },
+    {
+      "id": "DEPT-02",
+      "area": "Departments",
+      "title": "A duplicate name is refused, and a department in use cannot be deleted",
+      "priority": "P0",
+      "kind": "auto",
+      "steps": ["Add a department called \"fleet\".", "Choose \"Delete\" on Fleet."],
+      "expected": "\"There is already a department called “Fleet”.\" Deleting Fleet is refused: it is still used by assets and people, with the advice to mark it inactive or move them first.",
+      "coverage": "org.spec.ts: refuses a duplicate name and deleting a department in use"
+    },
+    {
+      "id": "DEPT-03",
+      "area": "Departments",
+      "title": "A department needs a name",
+      "priority": "P2",
+      "kind": "todo",
+      "steps": ["Choose \"Add department\" and save with the name empty or only spaces."],
+      "expected": "\"Give the department a name.\""
+    },
+    {
+      "id": "DEPT-04",
+      "area": "Departments",
+      "title": "Mark an inactive department active again",
+      "priority": "P2",
+      "kind": "todo",
+      "steps": ["Choose \"Mark active\" on IT."],
+      "expected": "\"IT is active again.\" and IT is offered in the asset form."
+    },
+    {
+      "id": "DEPT-05",
+      "area": "Departments",
+      "title": "The Assets and People columns count correctly",
+      "priority": "P1",
+      "kind": "todo",
+      "steps": [
+        "Read the Fleet and Workshop rows.",
+        "Compare with All assets filtered by each department, and with Users and Staff."
+      ],
+      "expected": "Assets includes assets that store the department's name instead of its record (the six Toyota Hilux count under Fleet). People counts users and staff in the department."
+    },
+    {
+      "id": "DEPT-06",
+      "area": "Departments",
+      "title": "Someone who is both a user and a staff member counts once",
+      "priority": "P2",
+      "kind": "todo",
+      "steps": [
+        "On Staff add a member in Workshop with \"Also create a sign-in account\".",
+        "Read Workshop's People count before and after."
+      ],
+      "expected": "The count goes up by one, not two.",
+      "fixed": true,
+      "coverage": "unit: org-logic.test.ts (countPeople)"
+    },
+    {
+      "id": "DEPT-07",
+      "area": "Departments",
+      "title": "Delete is not offered until usage is known",
+      "priority": "P0",
+      "kind": "todo",
+      "steps": [
+        "Sign in as legacy@qauto.test (this profile cannot read the list of users) and open Departments.",
+        "Also: slow the network, reload Departments and open a row menu at once."
+      ],
+      "expected": "While assets, users or staff are still loading, or failed to load, the counts are not shown as 0 and Delete is refused with an explanation.",
+      "fixed": true,
+      "coverage": "unit: org-logic.test.ts (usageStatus)"
+    },
+    {
+      "id": "DEPT-08",
+      "area": "Departments",
+      "title": "Renaming a department keeps its assets",
+      "priority": "P0",
+      "kind": "auto",
+      "steps": [
+        "Note Fleet's Assets count.",
+        "Edit Fleet and rename it \"Fleet Services\".",
+        "Search All assets for \"Hilux\"."
+      ],
+      "expected": "The count is unchanged and the Toyota Hilux assets (which stored the old name) show \"Fleet Services\". Data audit does not report them under \"Departments that do not exist\".",
+      "fixed": true,
+      "coverage": "qa-regressions.spec.ts: renaming a department takes along the records that stored its name"
+    },
+    {
+      "id": "DEPT-09",
+      "area": "Departments",
+      "title": "A description can be added and cleared",
+      "priority": "P2",
+      "kind": "todo",
+      "steps": ["Edit Workshop, add a description, save; edit again, empty it, save."],
+      "expected": "The Description column shows the text, then nothing."
+    },
+    {
+      "id": "DEPT-10",
+      "area": "Departments",
+      "title": "An inactive department is not offered for new work but stays on its assets",
+      "priority": "P1",
+      "kind": "todo",
+      "steps": [
+        "Mark Workshop inactive.",
+        "Open \"Add asset\" and the bulk \"Assign\" dialog and look at Department.",
+        "Open an existing Workshop asset."
+      ],
+      "expected": "Workshop is not offered for new choices. Existing assets still show Workshop."
+    },
+    {
+      "id": "DEPT-11",
+      "area": "Departments",
+      "title": "Search departments",
+      "priority": "P2",
+      "kind": "todo",
+      "steps": ["Type \"fin\" in \"Search departments\".", "Then zzzz-nothing."],
+      "expected": "Only Finance is listed; then \"Nothing matches this search\" with \"Try a different word.\""
+    },
+    {
+      "id": "LOC-01",
+      "area": "Locations",
+      "title": "There is only ever one primary location",
+      "priority": "P0",
+      "kind": "auto",
+      "steps": [
+        "Open Locations and edit Warehouse B.",
+        "Turn on \"Primary location\" and save."
+      ],
+      "expected": "Warehouse B has the \"Primary\" badge and sorts first; Main yard no longer has it.",
+      "coverage": "org.spec.ts: there is only ever one primary location"
+    },
+    {
+      "id": "LOC-02",
+      "area": "Locations",
+      "title": "Add a location with an address and notes",
+      "priority": "P1",
+      "kind": "todo",
+      "steps": [
+        "Choose \"Add location\"; fill Name, Address and Notes; choose \"Add location\".",
+        "Open \"Add asset\" and look at \"Location\"."
+      ],
+      "expected": "The row appears with its address and notes, and the location is offered in the asset form."
+    },
+    {
+      "id": "LOC-03",
+      "area": "Locations",
+      "title": "A location needs a name that is not taken",
+      "priority": "P2",
+      "kind": "todo",
+      "steps": [
+        "Choose \"Add location\" and save with no name.",
+        "Name it \"main yard\" and save."
+      ],
+      "expected": "\"Give the location a name.\" then \"There is already a location called “Main yard”.\""
+    },
+    {
+      "id": "LOC-04",
+      "area": "Locations",
+      "title": "Edit a location and clear its optional fields",
+      "priority": "P2",
+      "kind": "todo",
+      "steps": ["Edit Main yard, empty the address, save."],
+      "expected": "The Address column is empty for Main yard after a reload."
+    },
+    {
+      "id": "LOC-05",
+      "area": "Locations",
+      "title": "Turning \"Primary location\" off leaves no primary",
+      "priority": "P2",
+      "kind": "todo",
+      "steps": ["Edit Main yard, turn \"Primary location\" off, save."],
+      "expected": "No location has the \"Primary\" badge and nothing else breaks."
+    },
+    {
+      "id": "LOC-06",
+      "area": "Locations",
+      "title": "Delete a location nothing uses",
+      "priority": "P1",
+      "kind": "todo",
+      "steps": [
+        "Add a location \"Temp bay\".",
+        "Choose \"Delete\" on it and confirm with \"Delete location\"."
+      ],
+      "expected": "The dialog says no assets are kept there. \"Deleted Temp bay.\" and the row is gone."
+    },
+    {
+      "id": "LOC-07",
+      "area": "Locations",
+      "title": "A location that holds assets cannot be deleted",
+      "priority": "P1",
+      "kind": "todo",
+      "steps": [
+        "Edit an asset and set its location to Warehouse B.",
+        "On Locations choose \"Delete\" on Warehouse B."
+      ],
+      "expected": "\"Warehouse B still holds 1 asset. Move them to another location first.\" Nothing is deleted."
+    },
+    {
+      "id": "LOC-08",
+      "area": "Locations",
+      "title": "Delete is not offered until asset counts are known",
+      "priority": "P1",
+      "kind": "todo",
+      "steps": [
+        "Slow the network in developer tools, reload Locations and choose \"Delete\" on a location at once."
+      ],
+      "expected": "Until the assets have loaded (or if they fail to load) the delete is refused with an explanation rather than treated as \"no assets\".",
+      "fixed": true,
+      "coverage": "unit: org-logic.test.ts (usageStatus)"
+    },
+    {
+      "id": "LOC-09",
+      "area": "Locations",
+      "title": "Renaming a location keeps its assets",
+      "priority": "P1",
+      "kind": "todo",
+      "steps": [
+        "In the emulator's Firestore screen set one asset's location to the name \"Main yard\" (not the record).",
+        "Rename Main yard to \"Main depot\".",
+        "Open that asset."
+      ],
+      "expected": "The asset shows \"Main depot\" and Main depot's Assets count still includes it.",
+      "fixed": true,
+      "coverage": "unit: org-logic.test.ts (looseReferenceIds); same code as DEPT-08"
+    },
+    {
+      "id": "CAT-01",
+      "area": "Categories",
+      "title": "A category can be added inactive",
+      "priority": "P1",
+      "kind": "auto",
+      "steps": [
+        "Open Categories and choose \"Add category\".",
+        "Name it, turn \"Active\" off, choose \"Add category\"."
+      ],
+      "expected": "The row appears with the status Inactive and is not offered in the asset form.",
+      "coverage": "org.spec.ts: a category can be added inactive"
+    },
+    {
+      "id": "CAT-02",
+      "area": "Categories",
+      "title": "Add an active category and use it",
+      "priority": "P1",
+      "kind": "todo",
+      "steps": [
+        "Add a category \"Tools\" with a description.",
+        "Open \"Add asset\" and look at \"Category\"."
+      ],
+      "expected": "Tools is listed on Categories with 0 assets and is offered in the asset form."
+    },
+    {
+      "id": "CAT-03",
+      "area": "Categories",
+      "title": "A category needs a name that is not taken",
+      "priority": "P2",
+      "kind": "todo",
+      "steps": [
+        "Choose \"Add category\" and save with no name.",
+        "Name it \"vehicles\" and save."
+      ],
+      "expected": "\"Give the category a name.\" then \"There is already a category called “Vehicles”.\""
+    },
+    {
+      "id": "CAT-04",
+      "area": "Categories",
+      "title": "Making a category inactive keeps it on its assets",
+      "priority": "P1",
+      "kind": "todo",
+      "steps": [
+        "Edit Equipment and turn \"Active\" off; save.",
+        "Open \"Add asset\" and an existing Equipment asset."
+      ],
+      "expected": "Equipment is not offered for new assets; existing assets still show Equipment."
+    },
+    {
+      "id": "CAT-05",
+      "area": "Categories",
+      "title": "Delete a category nothing uses",
+      "priority": "P1",
+      "kind": "todo",
+      "steps": [
+        "Add a category \"Temp\".",
+        "Choose \"Delete\" on it and confirm with \"Delete category\"."
+      ],
+      "expected": "The dialog says no assets use it. \"Deleted Temp.\" and the row is gone."
+    },
+    {
+      "id": "CAT-06",
+      "area": "Categories",
+      "title": "A category in use cannot be deleted",
+      "priority": "P1",
+      "kind": "todo",
+      "steps": ["Choose \"Delete\" on Vehicles."],
+      "expected": "\"Vehicles is still used by N assets. Make it inactive instead, or move them to another category first.\" The count includes assets that store \"vehicles\" as a name."
+    },
+    {
+      "id": "CAT-07",
+      "area": "Categories",
+      "title": "Delete is not offered until asset counts are known",
+      "priority": "P1",
+      "kind": "todo",
+      "steps": [
+        "Slow the network in developer tools, reload Categories and choose \"Delete\" on Vehicles at once."
+      ],
+      "expected": "Until the assets have loaded (or if they fail to load) the delete is refused with an explanation rather than offered as if nothing used the category.",
+      "fixed": true,
+      "coverage": "unit: org-logic.test.ts (usageStatus)"
+    },
+    {
+      "id": "CAT-08",
+      "area": "Categories",
+      "title": "Renaming a category keeps its assets",
+      "priority": "P0",
+      "kind": "todo",
+      "steps": [
+        "Note the Assets count of Vehicles.",
+        "Rename Vehicles to \"Fleet vehicles\".",
+        "Search All assets for \"Hilux\"."
+      ],
+      "expected": "The count is unchanged and the Toyota Hilux assets (which stored the old name) show \"Fleet vehicles\".",
+      "fixed": true,
+      "coverage": "unit: org-logic.test.ts (looseReferenceIds); same code as DEPT-08"
+    },
+    {
+      "id": "SET-01",
+      "area": "Settings",
+      "title": "Save the company name and time zone; a made-up zone is refused",
+      "priority": "P1",
+      "kind": "auto",
+      "steps": [
+        "Open Settings.",
+        "Change \"Company name\", set \"Default time zone\" to Mars/Phobos, choose \"Save settings\".",
+        "Set the zone to Asia/Qatar and save."
+      ],
+      "expected": "First: \"“Mars/Phobos” is not a time zone. Pick one from the list, such as Asia/Qatar.\" Then \"Settings saved.\" and the values are still there after a reload.",
+      "coverage": "org.spec.ts: saves the company name and time zone, and refuses a made-up zone"
+    },
+    {
+      "id": "SET-02",
+      "area": "Settings",
+      "title": "Both settings can be cleared",
+      "priority": "P2",
+      "kind": "todo",
+      "steps": [
+        "Empty \"Company name\" and \"Default time zone\"; choose \"Save settings\".",
+        "Reload."
+      ],
+      "expected": "\"Settings saved.\" Both fields are empty after the reload."
+    },
+    {
+      "id": "SET-03",
+      "area": "Settings",
+      "title": "The time zone field suggests real zones",
+      "priority": "P2",
+      "kind": "todo",
+      "steps": [
+        "Click into \"Default time zone\" and type \"Asia/Q\".",
+        "Also try saving \"UTC\"."
+      ],
+      "expected": "Asia/Qatar is suggested. \"UTC\" is accepted."
+    },
+    {
+      "id": "SET-04",
+      "area": "Settings",
+      "title": "The time zone hint says only what is true",
+      "priority": "P2",
+      "kind": "todo",
+      "steps": [
+        "Read the hint under \"Default time zone\".",
+        "Set the zone to Pacific/Auckland, save, and download the Full CSV export."
+      ],
+      "expected": "The hint does not claim the zone is used for dates on reports unless report dates really follow it.",
+      "fixed": true
+    },
+    {
+      "id": "SET-05",
+      "area": "Settings",
+      "title": "The company name appears on PDF reports",
+      "priority": "P1",
+      "kind": "manual",
+      "steps": [
+        "Set \"Company name\" to \"QA Motors\".",
+        "On Reports download the quarterly PDF and the complete assets PDF; open both."
+      ],
+      "expected": "The quarterly cover shows QA MOTORS and the assets PDF shows QA Motors in its footer. With the name cleared, reports print \"Q-Auto Inventory\"."
+    },
+    {
+      "id": "SET-06",
+      "area": "Settings",
+      "title": "A load failure offers \"Try again\"",
+      "priority": "P2",
+      "kind": "todo",
+      "steps": ["Block requests to Firestore in developer tools and open Settings."],
+      "expected": "\"Could not load the settings.\" with \"Try again\". The form is not shown empty as if nothing were saved."
+    },
+    {
+      "id": "AUDIT-01",
+      "area": "Data audit",
+      "title": "Collections are counted and data problems are named",
+      "priority": "P1",
+      "kind": "auto",
+      "steps": ["Open Data audit on fresh demo data."],
+      "expected": "\"Collections\" shows a count for each collection (items 50). \"Asset data quality\" names what needs tidying, such as statuses that are not a real status and departments stored by name.",
+      "coverage": "org.spec.ts: data audit counts collections and names what needs tidying"
+    },
+    {
+      "id": "AUDIT-02",
+      "area": "Data audit",
+      "title": "\"Refresh counts\" re-counts",
+      "priority": "P2",
+      "kind": "todo",
+      "steps": [
+        "Note the items count.",
+        "Add an asset in another tab.",
+        "Choose \"Refresh counts\"."
+      ],
+      "expected": "The button spins briefly and items goes up by one."
+    },
+    {
+      "id": "AUDIT-03",
+      "area": "Data audit",
+      "title": "Each finding gives examples",
+      "priority": "P2",
+      "kind": "todo",
+      "steps": ["Read each finding under \"Asset data quality\"."],
+      "expected": "Each line reads \"{title}: {count}\" followed by up to five example asset IDs, then \", …\" when there are more. The demo data shows: assets with no name (NO-NAME-1), statuses that are not a real status (the six \"In Use\"), departments and categories stored by name."
+    },
+    {
+      "id": "AUDIT-04",
+      "area": "Data audit",
+      "title": "A duplicated asset ID is reported",
+      "priority": "P2",
+      "kind": "todo",
+      "steps": [
+        "In the emulator's Firestore screen set one asset's assetId to QA-2025-0001.",
+        "Reload Data audit."
+      ],
+      "expected": "\"Asset IDs used more than once: 1\" with QA-2025-0001 as the example."
+    },
+    {
+      "id": "AUDIT-05",
+      "area": "Data audit",
+      "title": "A collection's sample shows its first records",
+      "priority": "P1",
+      "kind": "todo",
+      "steps": [
+        "Choose \"items\" under Collections.",
+        "Close it and choose a collection with a count of 0, such as stocktakes."
+      ],
+      "expected": "A dialog titled with the collection shows \"The first few documents, as stored.\" and up to five records. The empty one shows \"This collection is empty.\""
+    },
+    {
+      "id": "AUDIT-06",
+      "area": "Data audit",
+      "title": "Collections the account cannot read say \"No access\"",
+      "priority": "P2",
+      "kind": "todo",
+      "steps": ["Sign in as legacy@qauto.test and open Data audit."],
+      "expected": "\"users\" (and any other collection this profile cannot read) shows \"No access\" instead of a count; the rest still show counts."
+    },
+    {
+      "id": "AUDIT-07",
+      "area": "Data audit",
+      "title": "A load failure is reported instead of loading for ever",
+      "priority": "P1",
+      "kind": "todo",
+      "steps": [
+        "Sign in as legacy@qauto.test (or block one lookup request in developer tools) and open Data audit.",
+        "Wait ten seconds."
+      ],
+      "expected": "\"Asset data quality\" shows that the data could not be loaded, with \"Try again\". It does not stay as grey placeholders.",
+      "fixed": true
+    },
+    {
+      "id": "AUDIT-08",
+      "area": "Data audit",
+      "title": "A clean inventory says there is nothing to fix",
+      "priority": "P2",
+      "kind": "manual",
+      "steps": [
+        "Fix or delete the awkward demo assets (the Hilux rows, forklifts, NO-NAME-1, MAP-NAME-1).",
+        "Reload Data audit."
+      ],
+      "expected": "\"Nothing to fix in N assets.\""
+    },
+    {
+      "id": "IMPORT-01",
+      "area": "Import",
+      "title": "The import page explains what it needs",
+      "priority": "P2",
+      "kind": "auto",
+      "steps": ["Open Import."],
+      "expected": "\"Choose an Excel workbook (.xlsx)\" with help naming the Plate, Name, Model, Assigned to and Value columns, and a \"Choose file\" button.",
+      "coverage": "tools.spec.ts: the import page explains what it needs"
+    },
+    {
+      "id": "IMPORT-02",
+      "area": "Import",
+      "title": "Choosing a workbook shows what will be imported",
+      "priority": "P0",
+      "kind": "todo",
+      "steps": [
+        "Make a workbook with the headers Plate, Name, Model, Assigned to, Value and five rows with new plates.",
+        "Choose \"Choose file\" and pick it."
+      ],
+      "expected": "The review step shows the file name, \"To import\" 5, \"Skipped\" 0, and a \"Rows to import\" table with Row, Asset ID (the plate), Name, Model, Assigned to and Current value (\"QAR …\")."
+    },
+    {
+      "id": "IMPORT-03",
+      "area": "Import",
+      "title": "Department and category must be chosen before importing",
+      "priority": "P1",
+      "kind": "todo",
+      "steps": [
+        "On the review step look at the \"Import 5 assets\" button.",
+        "Choose a Department, then a Category.",
+        "Open the Department, Category and Status selects."
+      ],
+      "expected": "The button is disabled with the hint \"Choose a department and a category first.\" until both are chosen. Only active departments and categories are offered; Status offers Pending, Active and Inactive, starting on Active."
+    },
+    {
+      "id": "IMPORT-04",
+      "area": "Import",
+      "title": "Import the rows",
+      "priority": "P0",
+      "kind": "todo",
+      "steps": [
+        "Choose Fleet, Vehicles and Active; choose \"Import 5 assets\".",
+        "Read the confirmation and choose \"Import\".",
+        "Choose \"View all assets\"."
+      ],
+      "expected": "The confirmation names the department, category and status. Progress shows \"Importing… X of 5\", then \"Imported 5 assets from {file}\". All five are in the asset list."
+    },
+    {
+      "id": "IMPORT-05",
+      "area": "Import",
+      "title": "Imported assets are complete and have a history",
+      "priority": "P0",
+      "kind": "todo",
+      "steps": ["Open one imported asset.", "Read its fields and its History tab."],
+      "expected": "Asset ID is the plate, the name is the Name column, the description is the model, department Fleet, category Vehicles, status Active, \"Assigned to\" as typed, current value as given. History has a row for the creation by Aisha Admin."
+    },
+    {
+      "id": "IMPORT-06",
+      "area": "Import",
+      "title": "Imported assets carry the same fields as assets added by hand",
+      "priority": "P2",
+      "kind": "manual",
+      "steps": [
+        "Import one row and add one asset with the form.",
+        "Compare the two records in the emulator's Firestore screen."
+      ],
+      "expected": "Both have the same basic fields (including the record's own id field), so the Operator and Finance apps treat them alike.",
+      "fixed": true
+    },
+    {
+      "id": "IMPORT-07",
+      "area": "Import",
+      "title": "Rows that repeat a plate are skipped",
+      "priority": "P1",
+      "kind": "todo",
+      "steps": [
+        "Pick a workbook where two rows share a plate, one of them in different capitals."
+      ],
+      "expected": "\"1 row will be skipped\" with the reason: Row N: asset ID \"…\" repeats an earlier row. \"To import\" counts the rest."
+    },
+    {
+      "id": "IMPORT-08",
+      "area": "Import",
+      "title": "Rows already in the inventory are skipped",
+      "priority": "P1",
+      "kind": "todo",
+      "steps": [
+        "Pick a workbook that includes a row with the plate 100001 (a seeded Toyota Hilux)."
+      ],
+      "expected": "That row is skipped with: Row N: asset ID \"100001\" is already in the inventory."
+    },
+    {
+      "id": "IMPORT-09",
+      "area": "Import",
+      "title": "\"Download the list\" gives the skipped rows",
+      "priority": "P1",
+      "kind": "todo",
+      "steps": [
+        "With skipped rows on the review step choose \"Download the list\" and open the file."
+      ],
+      "expected": "import_skipped_rows.csv has the columns Sheet row, Asset ID, Name, Reason and one line per skipped row."
+    },
+    {
+      "id": "IMPORT-10",
+      "area": "Import",
+      "title": "A workbook with the wrong headers is refused",
+      "priority": "P1",
+      "kind": "todo",
+      "steps": ["Pick a workbook whose first row is \"Foo, Bar, Baz\"."],
+      "expected": "\"Unrecognised header row. The first row must contain at least one of these column headers: Plate, Name, Model. Found: Foo, Bar, Baz.\""
+    },
+    {
+      "id": "IMPORT-11",
+      "area": "Import",
+      "title": "A workbook with headers but no rows says there is nothing to import",
+      "priority": "P2",
+      "kind": "todo",
+      "steps": [
+        "Pick a workbook that has only the header row.",
+        "Pick one whose rows are all blank."
+      ],
+      "expected": "The page says the file has no rows to import. It does not say that every row is already in the inventory.",
+      "fixed": true,
+      "coverage": "unit: import.test.ts"
+    },
+    {
+      "id": "IMPORT-12",
+      "area": "Import",
+      "title": "A file that is not a readable workbook is refused",
+      "priority": "P1",
+      "kind": "todo",
+      "steps": [
+        "Rename a text file to data.xlsx and pick it.",
+        "Pick a password-protected workbook."
+      ],
+      "expected": "\"Could not read this file. It must be an Excel workbook (.xlsx) that is not password-protected.\""
+    },
+    {
+      "id": "IMPORT-13",
+      "area": "Import",
+      "title": "An empty workbook is refused",
+      "priority": "P2",
+      "kind": "todo",
+      "steps": ["Pick a workbook with one completely empty sheet."],
+      "expected": "\"The workbook has no sheet with data.\""
+    },
+    {
+      "id": "IMPORT-14",
+      "area": "Import",
+      "title": "Rows without a plate get an ID that does not clash with earlier imports",
+      "priority": "P2",
+      "kind": "todo",
+      "steps": [
+        "Import a workbook with two rows that have a name but no plate.",
+        "Import a second workbook with two different rows that also have no plate."
+      ],
+      "expected": "Each row gets its own generated asset ID. The second file's rows are imported, not skipped as \"already in the inventory\".",
+      "fixed": true,
+      "coverage": "unit: import.test.ts"
+    },
+    {
+      "id": "IMPORT-15",
+      "area": "Import",
+      "title": "Values are read as numbers; text values are left out",
+      "priority": "P2",
+      "kind": "todo",
+      "steps": [
+        "Pick a workbook with the values 45000, \"45,000\" and \"QAR 1,000\" in three rows."
+      ],
+      "expected": "The first two show \"QAR 45,000\". The third row is still imported but with no current value."
+    },
+    {
+      "id": "IMPORT-16",
+      "area": "Import",
+      "title": "Blank rows are ignored and counted",
+      "priority": "P2",
+      "kind": "todo",
+      "steps": ["Pick a workbook with two blank rows between data rows."],
+      "expected": "The summary notes \"2 blank rows ignored\" and they are neither imported nor listed as skipped."
+    },
+    {
+      "id": "IMPORT-17",
+      "area": "Import",
+      "title": "\"Choose a different file\" starts over",
+      "priority": "P2",
+      "kind": "todo",
+      "steps": ["On the review step choose \"Choose a different file\"."],
+      "expected": "The first step returns and nothing is imported."
+    },
+    {
+      "id": "IMPORT-18",
+      "area": "Import",
+      "title": "Leaving the page during an import is blocked",
+      "priority": "P1",
+      "kind": "todo",
+      "steps": [
+        "Slow the network in developer tools and start importing a few hundred rows.",
+        "While \"Importing…\" shows, choose \"Dashboard\" in the sidebar."
+      ],
+      "expected": "The portal asks to stay until the import finishes. Staying lets the import complete with every row written.",
+      "fixed": true
+    },
+    {
+      "id": "IMPORT-19",
+      "area": "Import",
+      "title": "Closing the tab during an import warns first",
+      "priority": "P2",
+      "kind": "manual",
+      "steps": ["Start a large import and try to close the tab or reload."],
+      "expected": "The browser asks for confirmation. The page also says \"Keep this page open until it finishes.\""
+    },
+    {
+      "id": "IMPORT-20",
+      "area": "Import",
+      "title": "A finished import is not reported as failed because of a follow-up step",
+      "priority": "P2",
+      "kind": "manual",
+      "steps": [
+        "Import a file while signed in with an account that can add assets but cannot change the asset counter (or block that one request in developer tools)."
+      ],
+      "expected": "The page reports the assets as imported and mentions the follow-up problem separately. It does not say the import stopped unexpectedly.",
+      "fixed": true
+    },
+    {
+      "id": "IMPORT-21",
+      "area": "Import",
+      "title": "An import that brings in nothing is not shown as a success",
+      "priority": "P2",
+      "kind": "manual",
+      "steps": [
+        "Sign in as legacy@qauto.test (changes are refused) and import a small workbook."
+      ],
+      "expected": "The result shows that 0 assets were imported with a warning, not a green tick, and \"Download rows not imported\" gives the rows and the reason.",
+      "fixed": true
+    },
+    {
+      "id": "IMPORT-22",
+      "area": "Import",
+      "title": "After an import: import another file, and the next suggested ID",
+      "priority": "P2",
+      "kind": "todo",
+      "steps": [
+        "After a successful import choose \"Import another file\".",
+        "Then open \"Add asset\"."
+      ],
+      "expected": "The first step returns. \"Use the next ID\" still offers an ID that is not in use."
+    },
+    {
+      "id": "IMPORT-23",
+      "area": "Import",
+      "title": "Workbooks saved by Excel, Google Sheets and LibreOffice all import",
+      "priority": "P1",
+      "kind": "manual",
+      "steps": [
+        "Save the same five rows as .xlsx from Excel, Google Sheets and LibreOffice.",
+        "Pick each; also try one with a date cell and one with merged cells."
+      ],
+      "expected": "All three are read the same way. A date cell arrives as year-month-day text. Nothing crashes on merged cells."
+    },
+    {
+      "id": "IMPORT-24",
+      "area": "Import",
+      "title": "A very large workbook imports without freezing",
+      "priority": "P2",
+      "kind": "manual",
+      "steps": ["Import a workbook with about 10,000 rows."],
+      "expected": "The review step appears within a few seconds, progress advances steadily, the browser stays responsive, and the final count is right."
+    },
+    {
+      "id": "REPORT-01",
+      "area": "Reports",
+      "title": "The full CSV export has the header row and every asset",
+      "priority": "P0",
+      "kind": "auto",
+      "steps": ["Open Reports.", "On \"Full CSV export\" choose \"Download CSV\"."],
+      "expected": "inventory_export_{time}.csv downloads with 13 columns and one row per asset (50 on fresh demo data). \"Downloaded {file}\" is shown.",
+      "coverage": "tools.spec.ts: the full CSV export has the header row and every asset"
+    },
+    {
+      "id": "REPORT-02",
+      "area": "Reports",
+      "title": "The quarterly report downloads as a PDF",
+      "priority": "P0",
+      "kind": "auto",
+      "steps": ["On \"Quarterly asset report\" choose \"Download quarterly PDF\"."],
+      "expected": "A PDF named Q{quarter}_{year}_Asset_Report_{time}.pdf downloads and opens.",
+      "coverage": "tools.spec.ts: the quarterly report downloads as a PDF"
+    },
+    {
+      "id": "REPORT-03",
+      "area": "Reports",
+      "title": "The quarter and year can be chosen",
+      "priority": "P2",
+      "kind": "todo",
+      "steps": [
+        "Open \"Quarter\" and \"Year\".",
+        "Choose Q1 of the earliest year offered and download."
+      ],
+      "expected": "Quarter offers Q1 to Q4 starting on the current one; Year offers this year and the five before. The file name carries the chosen quarter and year, or the card says \"No assets recorded up to the end of Q1 {year}.\" when nothing qualifies."
+    },
+    {
+      "id": "REPORT-04",
+      "area": "Reports",
+      "title": "The complete assets report downloads as a PDF",
+      "priority": "P1",
+      "kind": "todo",
+      "steps": ["On \"Complete assets report\" choose \"Download assets PDF\"."],
+      "expected": "asset_summary_{time}.pdf downloads and opens; \"Downloaded {file}\" is shown."
+    },
+    {
+      "id": "REPORT-05",
+      "area": "Reports",
+      "title": "The department report downloads for the chosen department",
+      "priority": "P1",
+      "kind": "todo",
+      "steps": [
+        "On \"Department report\" choose \"Download department PDF\" with nothing chosen.",
+        "Choose Fleet and download; open the PDF."
+      ],
+      "expected": "First: \"Choose a department first.\" Then a PDF titled \"Inventory Summary: Fleet\" that includes the Toyota Hilux assets, which store the department by name."
+    },
+    {
+      "id": "REPORT-06",
+      "area": "Reports",
+      "title": "A department with no assets says so",
+      "priority": "P2",
+      "kind": "todo",
+      "steps": [
+        "Add a department \"Empty dept\".",
+        "On \"Department report\" choose it and download."
+      ],
+      "expected": "\"No assets belong to Empty dept.\" No file downloads."
+    },
+    {
+      "id": "REPORT-07",
+      "area": "Reports",
+      "title": "Inactive departments can still be reported on",
+      "priority": "P2",
+      "kind": "todo",
+      "steps": [
+        "Open \"Department\" on the Department report and on the Custom CSV export."
+      ],
+      "expected": "IT (inactive) is offered in both, marked as inactive.",
+      "fixed": true
+    },
+    {
+      "id": "REPORT-08",
+      "area": "Reports",
+      "title": "The custom CSV export filters by department and status",
+      "priority": "P1",
+      "kind": "todo",
+      "steps": [
+        "On \"Custom CSV export\" set Department to Workshop and Status to Active.",
+        "Choose \"Download custom CSV\" and open the file."
+      ],
+      "expected": "custom_report_{time}.csv contains only active Workshop assets, the same ones All assets shows with those filters."
+    },
+    {
+      "id": "REPORT-09",
+      "area": "Reports",
+      "title": "A custom export with no match says so",
+      "priority": "P2",
+      "kind": "todo",
+      "steps": [
+        "Set Department to Finance and Status to Retired (or another pair with no assets).",
+        "Choose \"Download custom CSV\"."
+      ],
+      "expected": "\"No assets match the selected filters.\" No file downloads."
+    },
+    {
+      "id": "REPORT-10",
+      "area": "Reports",
+      "title": "CSV exports show names for location and assignee",
+      "priority": "P1",
+      "kind": "todo",
+      "steps": [
+        "Make sure one asset is assigned to Ahmed Khan and located at Main yard.",
+        "Download the Full CSV export and find its row."
+      ],
+      "expected": "\"Location\" reads Main yard and \"Assigned To\" reads Ahmed Khan, as the PDFs do. No internal codes.",
+      "fixed": true,
+      "coverage": "unit: reports-csv.test.ts"
+    },
+    {
+      "id": "REPORT-11",
+      "area": "Reports",
+      "title": "Only one report builds at a time",
+      "priority": "P2",
+      "kind": "todo",
+      "steps": [
+        "Choose \"Download quarterly PDF\" and look at the other buttons straight away."
+      ],
+      "expected": "The pressed button reads \"Building…\" and every other download button is disabled until it finishes."
+    },
+    {
+      "id": "REPORT-12",
+      "area": "Reports",
+      "title": "CSV files open correctly in Excel",
+      "priority": "P1",
+      "kind": "manual",
+      "steps": [
+        "Give one asset an Arabic name and another the name \"=SUM(1,2)\".",
+        "Download the Full CSV export and open it in Excel."
+      ],
+      "expected": "Arabic text displays correctly, the formula-like name appears as text (not calculated), dates read as dates, and each value sits in its own column."
+    },
+    {
+      "id": "REPORT-13",
+      "area": "Reports",
+      "title": "The quarterly PDF is laid out correctly",
+      "priority": "P1",
+      "kind": "manual",
+      "steps": ["Download the quarterly PDF and read every page."],
+      "expected": "Cover (company name, period, total assets, date, \"CONFIDENTIAL\"), Executive Summary, Asset Distribution, Category Distribution, Detailed Asset Register ending \"End of Asset Register\", and a closing page. \"Page N of M\" is right, long names are cut cleanly, and no row overflows its page."
+    },
+    {
+      "id": "REPORT-14",
+      "area": "Reports",
+      "title": "The figures in the quarterly PDF are right",
+      "priority": "P0",
+      "kind": "manual",
+      "steps": [
+        "Download the quarterly PDF for the current quarter on fresh demo data.",
+        "Compare Total Assets, Active, Assigned, Departments and Categories with the dashboard and All assets."
+      ],
+      "expected": "The figures agree with the portal (50 assets in total on fresh demo data)."
+    },
+    {
+      "id": "REPORT-15",
+      "area": "Reports",
+      "title": "The assets and department PDFs are laid out correctly",
+      "priority": "P2",
+      "kind": "manual",
+      "steps": ["Open the complete assets PDF and a department PDF."],
+      "expected": "Title \"Inventory Summary\", the totals line, a table of Asset ID, Name, Department, Assigned To and Status, and a footer with the company name and \"Page N of M\"."
+    },
+    {
+      "id": "REPORT-16",
+      "area": "Reports",
+      "title": "Arabic text prints properly in PDFs",
+      "priority": "P1",
+      "kind": "manual",
+      "steps": [
+        "Set an Arabic company name and give two assets Arabic names.",
+        "Download the quarterly and assets PDFs."
+      ],
+      "expected": "Arabic letters are joined and read right to left on the cover and in the tables; nothing is replaced by boxes or dashes."
+    },
+    {
+      "id": "REPORT-17",
+      "area": "Reports",
+      "title": "Totals agree between Analytics and the PDF report",
+      "priority": "P2",
+      "kind": "manual",
+      "steps": [
+        "Give one asset a purchase price of 0.",
+        "Compare \"Total value\" and \"Average value\" on Analytics with \"Total Value\" and \"Avg. Value\" in the quarterly PDF."
+      ],
+      "expected": "Both show the same totals and the same average for the same assets.",
+      "fixed": true,
+      "coverage": "unit: analytics.test.ts (value totals agree)"
+    },
+    {
+      "id": "REPORT-18",
+      "area": "Reports",
+      "title": "Reports cope with a large inventory",
+      "priority": "P2",
+      "kind": "manual",
+      "steps": [
+        "Load about 10,000 assets into the emulator.",
+        "Download each PDF and CSV."
+      ],
+      "expected": "Each finishes within about a minute without the browser freezing or running out of memory."
+    },
+    {
+      "id": "ANALYTICS-01",
+      "area": "Analytics",
+      "title": "Analytics shows figures in QAR",
+      "priority": "P1",
+      "kind": "auto",
+      "steps": ["Open Analytics."],
+      "expected": "The value tiles and charts show amounts in QAR.",
+      "coverage": "tools.spec.ts: analytics shows figures in QAR"
+    },
+    {
+      "id": "ANALYTICS-02",
+      "area": "Analytics",
+      "title": "The time range changes the activity figures and is kept in the address",
+      "priority": "P1",
+      "kind": "todo",
+      "steps": [
+        "Choose \"7 days\", \"90 days\", \"1 year\" and \"All time\" under \"Time range\".",
+        "Reload on \"1 year\"."
+      ],
+      "expected": "The chosen range is highlighted, the address carries it (none for the default \"30 days\"), the Activity hint names the range, and the choice survives the reload."
+    },
+    {
+      "id": "ANALYTICS-03",
+      "area": "Analytics",
+      "title": "An unknown range in the address falls back to 30 days",
+      "priority": "P2",
+      "kind": "todo",
+      "steps": ["Open /analytics?range=bogus."],
+      "expected": "The page loads with \"30 days\" selected."
+    },
+    {
+      "id": "ANALYTICS-04",
+      "area": "Analytics",
+      "title": "The asset tiles match the inventory",
+      "priority": "P1",
+      "kind": "todo",
+      "steps": [
+        "Read \"Total assets\", \"Total value\", \"Average value\" and \"Current value\" on fresh demo data."
+      ],
+      "expected": "Total assets is 50. Total value is the sum of purchase prices of the 40 priced assets; the hint says \"Purchase price of 40 priced assets\". Current value covers the six imported assets and says it is not included in total value."
+    },
+    {
+      "id": "ANALYTICS-05",
+      "area": "Analytics",
+      "title": "Activity, check-outs and check-ins count what was done",
+      "priority": "P1",
+      "kind": "todo",
+      "steps": [
+        "Check one asset out and in again, and change one status.",
+        "Reload Analytics on \"7 days\"."
+      ],
+      "expected": "Activity is at least 3, Check-outs 1 and Check-ins 1. \"Daily activity\" shows today's bar and \"Most active staff\" lists Aisha Admin by name."
+    },
+    {
+      "id": "ANALYTICS-06",
+      "area": "Analytics",
+      "title": "\"Daily activity\" shows only for the shorter ranges",
+      "priority": "P2",
+      "kind": "todo",
+      "steps": ["Choose \"90 days\", then \"1 year\"."],
+      "expected": "\"Daily activity\" is shown for 7, 30 and 90 days and hidden for 1 year and All time; \"Monthly activity\" stays."
+    },
+    {
+      "id": "ANALYTICS-07",
+      "area": "Analytics",
+      "title": "Empty panels explain themselves",
+      "priority": "P2",
+      "kind": "todo",
+      "steps": [
+        "On fresh demo data read \"Monthly activity\" and \"Assets by location\"."
+      ],
+      "expected": "\"No activity in this range.\" Panels with no data say why (for example \"No asset has a location yet.\") instead of showing an empty chart."
+    },
+    {
+      "id": "ANALYTICS-08",
+      "area": "Analytics",
+      "title": "Assets that store a department or category by name are grouped with the real one",
+      "priority": "P1",
+      "kind": "todo",
+      "steps": ["Read \"Assets by department\" and \"Assets by category\"."],
+      "expected": "Fleet and Vehicles each include the six Toyota Hilux assets; there is no separate \"fleet\" or \"vehicles\" row."
+    },
+    {
+      "id": "ANALYTICS-09",
+      "area": "Analytics",
+      "title": "Open issues shows the current count",
+      "priority": "P2",
+      "kind": "todo",
+      "steps": ["Report an issue on any asset.", "Reload Analytics."],
+      "expected": "\"Open issues\" shows 1 with the hint \"Right now\"."
+    },
+    {
+      "id": "ANALYTICS-10",
+      "area": "Analytics",
+      "title": "A failure to load activity is reported",
+      "priority": "P1",
+      "kind": "todo",
+      "steps": [
+        "Block the history request in developer tools and open Analytics.",
+        "Wait ten seconds."
+      ],
+      "expected": "The activity tiles and panels show that the activity could not be loaded, with \"Try again\". They do not stay as grey placeholders. The asset panels still work.",
+      "fixed": true
+    },
+    {
+      "id": "ANALYTICS-11",
+      "area": "Analytics",
+      "title": "A very busy range warns that figures are capped",
+      "priority": "P2",
+      "kind": "manual",
+      "steps": [
+        "Load more than 20,000 history entries into the emulator.",
+        "Open Analytics on \"All time\"."
+      ],
+      "expected": "A warning says the range holds more than 20,000 history entries and the figures cover the newest 20,000."
+    },
+    {
+      "id": "ANALYTICS-12",
+      "area": "Analytics",
+      "title": "Charts are readable",
+      "priority": "P2",
+      "kind": "manual",
+      "steps": [
+        "Look at every chart on \"1 year\" and \"All time\", in both themes and at 390 px wide."
+      ],
+      "expected": "Month labels do not overlap, colours are distinguishable, the ring chart's legend matches, and the range buttons fit on a phone."
+    },
+    {
+      "id": "FLUTTER-01",
+      "area": "Works with the Flutter apps",
+      "title": "A printed label scans in the Operator app",
+      "priority": "P0",
+      "kind": "manual",
+      "steps": [
+        "Download and print a label for a known asset.",
+        "In the Operator app on a phone, scan it."
+      ],
+      "expected": "The app opens that asset."
+    },
+    {
+      "id": "FLUTTER-02",
+      "area": "Works with the Flutter apps",
+      "title": "The on-screen QR code scans too",
+      "priority": "P1",
+      "kind": "manual",
+      "steps": [
+        "Open an asset in the portal, generate its QR code and choose \"Download PNG\".",
+        "Scan the code on screen and the downloaded picture with the Operator app."
+      ],
+      "expected": "Both open the right asset."
+    },
+    {
+      "id": "FLUTTER-03",
+      "area": "Works with the Flutter apps",
+      "title": "An asset added in the portal looks right in the Operator app",
+      "priority": "P0",
+      "kind": "manual",
+      "steps": [
+        "Add an asset in the portal with every field filled.",
+        "Find it in the Operator app and open it."
+      ],
+      "expected": "It is listed with the right name, ID, status, department and category, and every detail section shows what was entered. Nothing shows as blank, \"null\" or a code."
+    },
+    {
+      "id": "FLUTTER-04",
+      "area": "Works with the Flutter apps",
+      "title": "An asset added in the portal looks right in the Finance portal",
+      "priority": "P0",
+      "kind": "manual",
+      "steps": [
+        "Add an asset in the portal with purchase price, current value and the SAP fields filled.",
+        "Open it in the Finance portal."
+      ],
+      "expected": "Finance shows the same financial values and can edit them."
+    },
+    {
+      "id": "FLUTTER-05",
+      "area": "Works with the Flutter apps",
+      "title": "An edit in the portal shows up in the apps",
+      "priority": "P1",
+      "kind": "manual",
+      "steps": [
+        "With an asset open in the Operator app, edit its name and location in the portal."
+      ],
+      "expected": "The app shows the new values without reinstalling or signing in again, and the History in the app lists the portal's edit."
+    },
+    {
+      "id": "FLUTTER-06",
+      "area": "Works with the Flutter apps",
+      "title": "A finance edit made in the Finance portal shows in the admin portal",
+      "priority": "P1",
+      "kind": "manual",
+      "steps": [
+        "Change an asset's current value in the Finance portal (with its signature).",
+        "Open the asset in the admin portal."
+      ],
+      "expected": "The new value shows, and History has the finance edit with \"View signature\"."
+    },
+    {
+      "id": "FLUTTER-07",
+      "area": "Works with the Flutter apps",
+      "title": "A check-out made in the portal shows in the Operator app",
+      "priority": "P0",
+      "kind": "manual",
+      "steps": [
+        "Check an asset out to Sara Ali in the portal with a due date.",
+        "Open it in the Operator app."
+      ],
+      "expected": "The app shows it as checked out to Sara Ali with the due date, and offers check-in."
+    },
+    {
+      "id": "FLUTTER-08",
+      "area": "Works with the Flutter apps",
+      "title": "A check-out made in the Operator app shows in the portal",
+      "priority": "P0",
+      "kind": "manual",
+      "steps": [
+        "Check an asset out in the Operator app.",
+        "Open it in the portal, then choose \"Check in\"."
+      ],
+      "expected": "The portal shows the custody chip with the right person, and the check-in is then visible in the app."
+    },
+    {
+      "id": "FLUTTER-09",
+      "area": "Works with the Flutter apps",
+      "title": "An approval in the portal shows in the Operator app",
+      "priority": "P1",
+      "kind": "manual",
+      "steps": [
+        "Add an asset in the Operator app so that it is pending.",
+        "Approve it in the portal."
+      ],
+      "expected": "It appears on the portal's Approvals page, and after approval the app shows it as active."
+    },
+    {
+      "id": "FLUTTER-10",
+      "area": "Works with the Flutter apps",
+      "title": "A new user can sign in to the Operator app with the temporary password",
+      "priority": "P0",
+      "kind": "manual",
+      "steps": [
+        "Create an Operator user in the portal and copy the temporary password.",
+        "Sign in to the Operator app with it."
+      ],
+      "expected": "Sign-in works and the app offers what an operator may do."
+    },
+    {
+      "id": "FLUTTER-11",
+      "area": "Works with the Flutter apps",
+      "title": "A new finance user can sign in to the Finance portal",
+      "priority": "P0",
+      "kind": "manual",
+      "steps": [
+        "Create a user with the Finance role.",
+        "Sign in to the Finance portal with the temporary password."
+      ],
+      "expected": "Sign-in works and financial fields can be edited. The same account is refused by the admin portal."
+    },
+    {
+      "id": "FLUTTER-12",
+      "area": "Works with the Flutter apps",
+      "title": "Disabling a user locks them out of the apps",
+      "priority": "P0",
+      "kind": "manual",
+      "steps": [
+        "Sign in to the Operator app as a test user.",
+        "Disable that user in the portal.",
+        "Keep using the app, then sign out and try to sign in again."
+      ],
+      "expected": "The open session stops working within the hour at most, and a new sign-in is refused."
+    },
+    {
+      "id": "FLUTTER-13",
+      "area": "Works with the Flutter apps",
+      "title": "A role change in the portal changes what the user can do in the app",
+      "priority": "P1",
+      "kind": "manual",
+      "steps": [
+        "Sign in to the Operator app as a Viewer-role user.",
+        "In the portal change their role to Operator."
+      ],
+      "expected": "After the app refreshes, the user can add and edit assets; changing back removes that again."
+    },
+    {
+      "id": "FLUTTER-14",
+      "area": "Works with the Flutter apps",
+      "title": "Departments, categories, locations and staff added in the portal are offered in the app",
+      "priority": "P1",
+      "kind": "manual",
+      "steps": [
+        "Add one of each in the portal.",
+        "Open \"Add item\" and the assign screen in the Operator app."
+      ],
+      "expected": "The new records are offered. Ones marked inactive in the portal are not."
+    },
+    {
+      "id": "FLUTTER-15",
+      "area": "Works with the Flutter apps",
+      "title": "Issues and comments travel both ways",
+      "priority": "P1",
+      "kind": "manual",
+      "steps": [
+        "Report an issue and add a comment on an asset in the Operator app.",
+        "Open the asset in the portal; resolve the issue and add a reply comment.",
+        "Look again in the app."
+      ],
+      "expected": "Each side shows the other's issue, comment and resolution, with the right author names."
+    },
+    {
+      "id": "FLUTTER-16",
+      "area": "Works with the Flutter apps",
+      "title": "A photo added in the portal shows in the app",
+      "priority": "P2",
+      "kind": "manual",
+      "steps": [
+        "Add a photo to an asset in the portal.",
+        "Open the asset in the Operator app."
+      ],
+      "expected": "The photo is shown."
+    },
+    {
+      "id": "FLUTTER-17",
+      "area": "Works with the Flutter apps",
+      "title": "Imported assets open in the Operator app",
+      "priority": "P1",
+      "kind": "manual",
+      "steps": [
+        "Import a small workbook in the portal.",
+        "Find one of the assets in the Operator app."
+      ],
+      "expected": "It opens with the right name, department, category and status and can be checked out."
+    },
+    {
+      "id": "FLUTTER-18",
+      "area": "Works with the Flutter apps",
+      "title": "A stocktake done in the Operator app does not disturb the portal",
+      "priority": "P2",
+      "kind": "manual",
+      "steps": [
+        "Run a stocktake in the Operator app.",
+        "Open the dashboard, All assets and Data audit in the portal."
+      ],
+      "expected": "Everything loads; Data audit counts the stocktake; no asset shows odd values."
+    },
+    {
+      "id": "FLUTTER-19",
+      "area": "Works with the Flutter apps",
+      "title": "The quarterly PDF matches the one from the old admin portal",
+      "priority": "P1",
+      "kind": "manual",
+      "steps": [
+        "On the same data, download the quarterly report from the old Flutter admin portal and from the new portal.",
+        "Compare the figures and the register."
+      ],
+      "expected": "Every figure and every register row agrees."
+    },
+    {
+      "id": "FLUTTER-20",
+      "area": "Works with the Flutter apps",
+      "title": "The shared data checks pass on both sides",
+      "priority": "P0",
+      "kind": "manual",
+      "steps": [
+        "In the repository root run: flutter test test/contracts",
+        "In admin-portal run: npx vitest run",
+        "In security_tests run: npm test"
+      ],
+      "expected": "All three pass. They prove the portal and the Flutter apps read the same records the same way, and that the security rules still hold."
+    },
+    {
+      "id": "LIVE-01",
+      "area": "Live smoke",
+      "title": "The QA administrator signs in on the live site",
+      "priority": "P0",
+      "kind": "live",
+      "steps": [
+        "Open https://qauto-dam-admin.web.app.",
+        "Sign in with the QA administrator account."
+      ],
+      "expected": "The dashboard opens. No \"Emulators\" badge is shown."
+    },
+    {
+      "id": "LIVE-02",
+      "area": "Live smoke",
+      "title": "The demo accounts do not work on the live site",
+      "priority": "P0",
+      "kind": "live",
+      "steps": ["On the live sign-in page enter admin@qauto.test and Passw0rd!."],
+      "expected": "\"Incorrect email or password.\""
+    },
+    {
+      "id": "LIVE-03",
+      "area": "Live smoke",
+      "title": "Every page loads with no errors in the browser console",
+      "priority": "P0",
+      "kind": "live",
+      "steps": [
+        "On https://qauto-dam-admin.web.app, signed in with the QA administrator account.",
+        "Open developer tools on the Console tab.",
+        "Visit every sidebar page and open one asset."
+      ],
+      "expected": "Every page shows its data. The console has no red errors and no \"Content Security Policy\" messages."
+    },
+    {
+      "id": "LIVE-04",
+      "area": "Live smoke",
+      "title": "The dashboard agrees with Data audit",
+      "priority": "P1",
+      "kind": "live",
+      "steps": [
+        "On https://qauto-dam-admin.web.app, signed in with the QA administrator account.",
+        "Note \"Total assets\", \"Staff\" and \"Departments\" on the dashboard.",
+        "Open Data audit."
+      ],
+      "expected": "The numbers equal the counts for items, staff and departments."
+    },
+    {
+      "id": "LIVE-05",
+      "area": "Live smoke",
+      "title": "Add a test asset",
+      "priority": "P0",
+      "kind": "live",
+      "steps": [
+        "On https://qauto-dam-admin.web.app, signed in with the QA administrator account.",
+        "Choose \"Add asset\"; set the Asset ID to QA-SMOKE- followed by today's date, the name \"QA smoke test\", any category and department; choose \"Add asset\"."
+      ],
+      "expected": "\"Added QA smoke test.\" and its page opens with the status Pending."
+    },
+    {
+      "id": "LIVE-06",
+      "area": "Live smoke",
+      "title": "Edit the test asset, including a signed finance change",
+      "priority": "P0",
+      "kind": "live",
+      "steps": [
+        "Open the QA-SMOKE asset and choose \"Edit\".",
+        "Change the description and \"Purchase price (QAR)\"; choose \"Save changes\"; sign and save."
+      ],
+      "expected": "\"Saved QA smoke test.\" History shows the update and a finance edit with \"View signature\", which opens."
+    },
+    {
+      "id": "LIVE-07",
+      "area": "Live smoke",
+      "title": "Add a photo and a QR code to the test asset",
+      "priority": "P1",
+      "kind": "live",
+      "steps": [
+        "On the QA-SMOKE asset choose \"Add photo\" and pick a small image.",
+        "Choose \"Generate QR code\"."
+      ],
+      "expected": "\"Photo updated.\" and \"QR code saved. The asset now counts as tagged.\" Both are shown on the page."
+    },
+    {
+      "id": "LIVE-08",
+      "area": "Live smoke",
+      "title": "Check the test asset out and in",
+      "priority": "P1",
+      "kind": "live",
+      "steps": [
+        "On the QA-SMOKE asset choose \"Check out\", pick \"Someone not on the staff list…\", type \"QA tester\", confirm.",
+        "Choose \"Check in\" and confirm."
+      ],
+      "expected": "The custody chip appears, then goes away. History has both rows."
+    },
+    {
+      "id": "LIVE-09",
+      "area": "Live smoke",
+      "title": "Download a label PDF for the test asset",
+      "priority": "P0",
+      "kind": "live",
+      "steps": [
+        "On the QA-SMOKE asset choose \"Print label\".",
+        "Choose \"Download labels (1)\" and open the PDF."
+      ],
+      "expected": "A PDF downloads with a confirmation message. It shows one label with a QR code and the asset's ID and name."
+    },
+    {
+      "id": "LIVE-10",
+      "area": "Live smoke",
+      "title": "Download a report PDF and a CSV",
+      "priority": "P0",
+      "kind": "live",
+      "steps": [
+        "On https://qauto-dam-admin.web.app, signed in with the QA administrator account.",
+        "On Reports choose \"Download quarterly PDF\", then \"Download CSV\"."
+      ],
+      "expected": "Both files download and open. The CSV includes the QA-SMOKE asset."
+    },
+    {
+      "id": "LIVE-11",
+      "area": "Live smoke",
+      "title": "Delete the test asset",
+      "priority": "P0",
+      "kind": "live",
+      "steps": [
+        "On the QA-SMOKE asset choose \"Delete asset\" and confirm.",
+        "Search All assets for QA-SMOKE."
+      ],
+      "expected": "\"Deleted QA smoke test.\" Nothing named QA-SMOKE remains in the list."
+    },
+    {
+      "id": "LIVE-12",
+      "area": "Live smoke",
+      "title": "Sign out on the live site",
+      "priority": "P0",
+      "kind": "live",
+      "steps": [
+        "Open \"Account menu\" and choose \"Sign out\".",
+        "Reload, then open /users directly."
+      ],
+      "expected": "The sign-in page is shown each time."
+    }
+  ]
+}

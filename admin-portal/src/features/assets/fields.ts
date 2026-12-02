@@ -10,7 +10,7 @@
  */
 import { deleteField, Timestamp, type FieldValue } from 'firebase/firestore'
 
-import type { InventoryItem } from '@/data/schema/item'
+import { ITEM_LEGACY_KEYS, type InventoryItem } from '@/data/schema/item'
 import {
   numberFromUnknown,
   parseTimestamp,
@@ -85,7 +85,9 @@ export const ASSET_FIELDS: readonly AssetField[] = [
     type: 'text',
     section: 'Basics',
     required: true,
-    read: (item) => item.name,
+    // A nameless asset is listed under its document id; that is not a name
+    // to save back.
+    read: (item) => (item.name === item.id ? '' : item.name),
   },
   {
     key: 'categoryId',
@@ -658,6 +660,12 @@ export function assetChanges(item: InventoryItem, values: AssetFormValues): Asse
     const write = next ?? deleteField()
     changes.updates[field.stored] = write
     for (const mirror of field.mirrors ?? []) changes.updates[mirror] = write
+    if (next === null) {
+      // The reader falls back to these, so a cleared field would reappear.
+      for (const legacy of ITEM_LEGACY_KEYS[field.stored] ?? []) {
+        changes.updates[legacy] = deleteField()
+      }
+    }
     changes.changed.push(field.stored)
     if (field.finance) changes.finance = true
   }

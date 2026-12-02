@@ -5,6 +5,7 @@ import { Controller, useForm } from 'react-hook-form'
 import { toast } from 'sonner'
 import { z } from 'zod'
 
+import { FormDialog } from '@/components/form-dialog'
 import { FormField } from '@/components/form-field'
 import { OptionSelect, type Option } from '@/components/option-select'
 import { Button } from '@/components/ui/button'
@@ -17,9 +18,15 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
-import { createAppUser, describeError, setUserRole } from '@/data/functions'
+import {
+  createAppUser,
+  describeError,
+  setUserPassword,
+  setUserRole,
+} from '@/data/functions'
 import { updateUserProfile } from '@/data/people'
 import type { AppUser } from '@/data/schema/lookups'
+import { useDialogBusy } from '@/lib/use-dialog-busy'
 
 import type { CreatedAccount } from './temp-password-dialog'
 
@@ -30,6 +37,7 @@ const createSchema = z.object({
   roleId: z.string().min(1, 'Choose a role.'),
   password: z
     .string()
+    .trim()
     .refine((value) => value === '' || value.length >= 8, 'Use at least 8 characters.'),
 })
 
@@ -238,16 +246,11 @@ interface EditUserDialogProps {
 export function EditUserDialog(props: EditUserDialogProps) {
   // Remounting per user gives the form fresh defaults without an effect.
   return (
-    <Dialog
-      open={props.open}
-      onOpenChange={(open) => (open ? undefined : props.onClose())}
-    >
-      <DialogContent>
-        {props.user ? (
-          <EditUserForm key={props.user.id} {...props} user={props.user} />
-        ) : null}
-      </DialogContent>
-    </Dialog>
+    <FormDialog open={props.open} onClose={props.onClose}>
+      {props.user ? (
+        <EditUserForm key={props.user.id} {...props} user={props.user} />
+      ) : null}
+    </FormDialog>
   )
 }
 
@@ -268,6 +271,7 @@ function EditUserForm({
     },
   })
   const { errors, isSubmitting } = form.formState
+  useDialogBusy(isSubmitting)
   const [failure, setFailure] = useState<string | null>(null)
 
   const submit = form.handleSubmit(async (values) => {
@@ -279,20 +283,27 @@ function EditUserForm({
     const roleChanged =
       !isSelf && values.roleId !== null && values.roleId !== currentRoleId
 
+    let roleSaved = false
     try {
+      if (roleChanged && values.roleId !== null) {
+        await setUserRole(user.id, values.roleId)
+        roleSaved = true
+      }
       if (profileChanged) {
         await updateUserProfile(user.id, {
           displayName: name,
           departmentId: values.departmentId,
         })
       }
-      if (roleChanged && values.roleId !== null) {
-        await setUserRole(user.id, values.roleId)
-      }
       if (profileChanged || roleChanged) toast.success(`Saved ${name}.`)
       onClose()
     } catch (error) {
-      setFailure(describeError(error, 'Could not save the changes. Try again.'))
+      const reason = describeError(error, 'Could not save the changes. Try again.')
+      setFailure(
+        roleSaved
+          ? `The role was changed, but the name and department were not saved. ${reason}`
+          : reason,
+      )
     }
   })
 
@@ -387,6 +398,134 @@ function EditUserForm({
           <Button type="submit" disabled={isSubmitting}>
             {isSubmitting ? <Loader2Icon className="animate-spin" aria-hidden /> : null}
             Save
+          </Button>
+        </DialogFooter>
+      </form>
+    </>
+  )
+}
+
+const passwordSchema = z.object({
+  password: z
+    .string()
+    .trim()
+    .refine((value) => value === '' || value.length >= 8, 'Use at least 8 characters.'),
+})
+
+type PasswordValues = z.infer<typeof passwordSchema>
+
+interface SetPasswordDialogProps {
+  open: boolean
+  user: AppUser | null
+  onClose: () => void
+  onSet: (account: CreatedAccount) => void
+}
+
+/** Sets another account's sign-in password through setUserPassword. */
+export function SetPasswordDialog({
+  open,
+  user,
+  onClose,
+  onSet,
+}: SetPasswordDialogProps) {
+  return (
+    <FormDialog open={open} onClose={onClose}>
+      {user ? (
+        <SetPasswordForm key={user.id} user={user} onClose={onClose} onSet={onSet} />
+      ) : null}
+    </FormDialog>
+  )
+}
+
+function SetPasswordForm({
+  user,
+  onClose,
+  onSet,
+}: {
+  user: AppUser
+  onClose: () => void
+  onSet: (account: CreatedAccount) => void
+}) {
+  const form = useForm<PasswordValues>({
+    resolver: zodResolver(passwordSchema),
+    defaultValues: { password: '' },
+  })
+  const { errors, isSubmitting } = form.formState
+  useDialogBusy(isSubmitting)
+  const [failure, setFailure] = useState<string | null>(null)
+
+  const submit = form.handleSubmit(async (values) => {
+    setFailure(null)
+    try {
+      const result = await setUserPassword(
+        user.id,
+        values.password === '' ? undefined : values.password,
+      )
+      onClose()
+      onSet({
+        displayName: user.displayName,
+        email: user.email,
+        temporaryPassword: result.temporaryPassword,
+        reason: 'password-set',
+      })
+    } catch (error) {
+      setFailure(describeError(error, 'Could not update the password. Try again.'))
+    }
+  })
+
+  return (
+    <>
+      <DialogHeader>
+        <DialogTitle>Set password</DialogTitle>
+        <DialogDescription>
+          The old password stops working at once, and {user.displayName} is signed out of
+          every device within the hour. Leave the field empty to generate a temporary
+          password, shown once after saving.
+        </DialogDescription>
+      </DialogHeader>
+
+      <form
+        onSubmit={(event) => void submit(event)}
+        className="flex flex-col gap-4"
+        noValidate
+      >
+        <FormField
+          htmlFor="set-password"
+          label="New password"
+          optional
+          hint="At least 8 characters, or leave empty to generate one."
+          error={errors.password?.message}
+        >
+          <Input
+            id="set-password"
+            type="text"
+            autoComplete="off"
+            aria-invalid={errors.password ? true : undefined}
+            {...form.register('password')}
+          />
+        </FormField>
+
+        {failure ? (
+          <p
+            role="alert"
+            className="bg-danger-muted text-danger rounded-md px-3 py-2 text-sm"
+          >
+            {failure}
+          </p>
+        ) : null}
+
+        <DialogFooter>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={onClose}
+            disabled={isSubmitting}
+          >
+            Cancel
+          </Button>
+          <Button type="submit" disabled={isSubmitting}>
+            {isSubmitting ? <Loader2Icon className="animate-spin" aria-hidden /> : null}
+            Set password
           </Button>
         </DialogFooter>
       </form>

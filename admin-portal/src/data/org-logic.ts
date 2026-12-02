@@ -40,6 +40,55 @@ export function countReferences<T>(
   return count
 }
 
+/**
+ * The ids of the records that point at `target` by its *name* instead of its
+ * id. Renaming `target` would orphan them, so they are re-pointed at the id
+ * first.
+ */
+export function looseReferenceIds<T extends { id: string }>(
+  records: readonly T[],
+  refOf: (record: T) => string | null | undefined,
+  list: readonly Named[],
+  target: Named,
+): string[] {
+  const ids: string[] = []
+  for (const record of records) {
+    const ref = refOf(record)
+    if (isLooseRef(list, ref) && resolveRef(list, ref)?.id === target.id) {
+      ids.push(record.id)
+    }
+  }
+  return ids
+}
+
+/**
+ * How many people point at `target`. A person with both a sign-in account and
+ * a staff record (same id) counts once.
+ */
+export function countPeople<T extends { id: string }>(
+  groups: readonly (readonly T[])[],
+  refOf: (record: T) => string | null | undefined,
+  list: readonly Named[],
+  target: Named,
+): number {
+  const ids = new Set<string>()
+  for (const records of groups) {
+    for (const record of records) {
+      if (resolveRef(list, refOf(record))?.id === target.id) ids.add(record.id)
+    }
+  }
+  return ids.size
+}
+
+/** Whether everything a "still in use?" check reads has loaded. */
+export function usageStatus(
+  ...states: readonly { status: 'idle' | 'loading' | 'ready' | 'error' }[]
+): 'loading' | 'error' | 'ready' {
+  if (states.some((state) => state.status === 'error')) return 'error'
+  if (states.some((state) => state.status !== 'ready')) return 'loading'
+  return 'ready'
+}
+
 export interface QualityFinding {
   id: string
   title: string

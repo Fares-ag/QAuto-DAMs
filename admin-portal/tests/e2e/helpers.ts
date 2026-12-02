@@ -58,6 +58,24 @@ export async function waitForNoDoc(path: string, field: string, value: string) {
     .toBe(0)
 }
 
+/** Signs in against the Auth emulator REST API. Null when the password is wrong. */
+export async function emulatorPasswordSignIn(
+  email: string,
+  password: string,
+): Promise<string | null> {
+  const host = process.env.FIREBASE_AUTH_EMULATOR_HOST ?? '127.0.0.1:9099'
+  const response = await fetch(
+    `http://${host}/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=fake`,
+    {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ email, password, returnSecureToken: true }),
+    },
+  )
+  const body = (await response.json()) as { idToken?: string }
+  return body.idToken ?? null
+}
+
 export async function signIn(page: Page, email: string, password: string = PASSWORD) {
   await page.getByLabel('Email').fill(email)
   await page.getByLabel('Password', { exact: true }).fill(password)

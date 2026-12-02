@@ -1,9 +1,11 @@
 import { useQuery } from '@tanstack/react-query'
+import { useBlocker } from '@tanstack/react-router'
 import { doc, getDoc } from 'firebase/firestore'
 import { Loader2Icon, WandSparklesIcon } from 'lucide-react'
 import { useMemo, useRef, useState, type FormEvent } from 'react'
 import { toast } from 'sonner'
 
+import { ConfirmDialog } from '@/components/confirm-dialog'
 import { FormField } from '@/components/form-field'
 import { OptionSelect, type Option } from '@/components/option-select'
 import { SignatureField, type SignatureHandle } from '@/components/signature-field'
@@ -19,7 +21,13 @@ import {
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
-import { AssetError, createAsset, updateAsset, uploadSignature } from '@/data/assets'
+import {
+  AssetError,
+  assetIdInUse,
+  createAsset,
+  updateAsset,
+  uploadSignature,
+} from '@/data/assets'
 import {
   useCategories,
   useDepartments,
@@ -81,7 +89,11 @@ interface AssetFormProps {
 }
 
 /** The add / edit form for an asset. One form, sections from ASSET_FIELDS. */
-export function AssetForm({ item, onSaved, onCancel }: AssetFormProps) {
+export function AssetForm({ item: liveItem, onSaved, onCancel }: AssetFormProps) {
+  // The asset as it was when the form opened. The list keeps updating live;
+  // comparing against that would write this form's stale values back over a
+  // field somebody else changed in the meantime.
+  const [item] = useState(liveItem)
   const items = useItems()
   const departments = useDepartments()
   const categories = useCategories()
@@ -109,6 +121,16 @@ export function AssetForm({ item, onSaved, onCancel }: AssetFormProps) {
       if (isKnownStatus(status)) initial.status = status
     }
     return initial
+  })
+  // What the form showed when it opened, to tell whether anything was typed.
+  const [opened] = useState(() => JSON.stringify(values))
+  const dirty = JSON.stringify(values) !== opened
+  // Set just before the form navigates away itself (saved, or Cancel).
+  const leaving = useRef(false)
+  const blocker = useBlocker({
+    shouldBlockFn: () => dirty && !leaving.current,
+    enableBeforeUnload: () => dirty && !leaving.current,
+    withResolver: true,
   })
   const [problem, setProblem] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
@@ -156,10 +178,12 @@ export function AssetForm({ item, onSaved, onCancel }: AssetFormProps) {
       if (item === null) {
         const id = await createAsset(values)
         toast.success(`Added ${text('name').trim()}.`)
+        leaving.current = true
         onSaved(id)
       } else {
         const changed = await updateAsset(item, values, signatureUrl)
         toast.success(changed ? `Saved ${text('name').trim()}.` : 'Nothing was changed.')
+        leaving.current = true
         onSaved(item.id)
       }
     } catch (error) {
@@ -173,7 +197,7 @@ export function AssetForm({ item, onSaved, onCancel }: AssetFormProps) {
     }
   }
 
-  const submit = (event: FormEvent<HTMLFormElement>) => {
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     const refusal = assetFormProblem(values)
     setProblem(refusal)
@@ -190,10 +214,29 @@ export function AssetForm({ item, onSaved, onCancel }: AssetFormProps) {
     }
 
     // Changing a finance field on an existing asset needs a signature.
-    if (item !== null && assetChanges(item, values).finance) {
-      setHasSignature(false)
-      setSigning(true)
-      return
+    if (item !== null) {
+      const changes = assetChanges(item, values)
+      if (changes.finance) {
+        // Signatures cannot be deleted once uploaded, so everything that can
+        // refuse the save is checked before one is asked for.
+        if (changes.updates.assetId !== undefined) {
+          setSaving(true)
+          try {
+            if (await assetIdInUse(text('assetId').trim(), item.id)) {
+              setProblem(`Asset ID “${text('assetId').trim()}” is already in use.`)
+              return
+            }
+          } catch (error) {
+            setProblem(describeError(error, 'Could not check the asset ID. Try again.'))
+            return
+          } finally {
+            setSaving(false)
+          }
+        }
+        setHasSignature(false)
+        setSigning(true)
+        return
+      }
     }
     void save()
   }
@@ -307,7 +350,11 @@ export function AssetForm({ item, onSaved, onCancel }: AssetFormProps) {
   }
 
   return (
-    <form onSubmit={submit} className="flex flex-col gap-6" noValidate>
+    <form
+      onSubmit={(event) => void submit(event)}
+      className="flex flex-col gap-6"
+      noValidate
+    >
       {ASSET_SECTIONS.map((section) => (
         <fieldset
           key={section}
@@ -409,7 +456,15 @@ export function AssetForm({ item, onSaved, onCancel }: AssetFormProps) {
       ) : null}
 
       <div className="bg-background/95 sticky bottom-0 -mx-4 flex justify-end gap-2 border-t px-4 py-3 backdrop-blur lg:-mx-6 lg:px-6">
-        <Button type="button" variant="outline" onClick={onCancel} disabled={saving}>
+        <Button
+          type="button"
+          variant="outline"
+          onClick={() => {
+            leaving.current = true
+            onCancel()
+          }}
+          disabled={saving}
+        >
           Cancel
         </Button>
         <Button type="submit" disabled={saving}>
@@ -417,6 +472,19 @@ export function AssetForm({ item, onSaved, onCancel }: AssetFormProps) {
           {item === null ? 'Add asset' : 'Save changes'}
         </Button>
       </div>
+
+      <ConfirmDialog
+        open={blocker.status === 'blocked'}
+        onOpenChange={(open) => (open ? undefined : blocker.reset?.())}
+        title="Leave without saving?"
+        description="The changes you made on this form have not been saved."
+        confirmLabel="Leave"
+        destructive
+        onConfirm={() => {
+          blocker.proceed?.()
+          return Promise.resolve()
+        }}
+      />
 
       <Dialog
         open={signing}

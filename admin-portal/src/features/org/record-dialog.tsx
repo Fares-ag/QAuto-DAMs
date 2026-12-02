@@ -1,11 +1,10 @@
 import { Loader2Icon } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 
+import { FormDialog } from '@/components/form-dialog'
 import { FormField } from '@/components/form-field'
 import { Button } from '@/components/ui/button'
 import {
-  Dialog,
-  DialogContent,
   DialogDescription,
   DialogFooter,
   DialogHeader,
@@ -15,6 +14,7 @@ import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { describeError } from '@/data/functions'
+import { useDialogBusy } from '@/lib/use-dialog-busy'
 
 export type RecordValues = Record<string, string | boolean>
 
@@ -44,14 +44,9 @@ interface RecordDialogProps {
 /** A small add/edit form for the simple organisation records. */
 export function RecordDialog(props: RecordDialogProps) {
   return (
-    <Dialog
-      open={props.open}
-      onOpenChange={(open) => (open ? undefined : props.onClose())}
-    >
-      <DialogContent>
-        <RecordForm key={props.formKey} {...props} />
-      </DialogContent>
-    </Dialog>
+    <FormDialog open={props.open} onClose={props.onClose}>
+      <RecordForm key={props.formKey} {...props} />
+    </FormDialog>
   )
 }
 
@@ -68,6 +63,7 @@ function RecordForm({
   const [values, setValues] = useState<RecordValues>(initial)
   const [problem, setProblem] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
+  useDialogBusy(saving)
 
   const set = (key: string, value: string | boolean) =>
     setValues((current) => ({ ...current, [key]: value }))
