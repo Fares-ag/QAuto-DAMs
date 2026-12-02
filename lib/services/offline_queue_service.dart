@@ -25,6 +25,12 @@ class OfflineQueueService extends ChangeNotifier {
 
   static final Set<OfflineQueueService> _instances = <OfflineQueueService>{};
 
+  /// The queue already running in this app, if any. Lets a second way of
+  /// reaching the services (Riverpod beside Provider) share one queue, so
+  /// the offline banner counts every waiting write.
+  static OfflineQueueService? get existing =>
+      _instances.isEmpty ? null : _instances.first;
+
   /// Drops every pending job in every live queue. Called on sign-out so one
   /// user's queued writes can never replay under the next user's account.
   static void clearAll() {

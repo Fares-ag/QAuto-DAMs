@@ -1,13 +1,20 @@
+import 'dart:async';
+
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart'
+    show AsyncValueX, Consumer;
 import 'package:flutter_svg/flutter_svg.dart';
-import 'package:provider/provider.dart';
+import 'package:provider/provider.dart' hide Consumer;
 
 import '../../models/firestore_models.dart';
 import '../../navigation/app_router.dart';
+import '../../providers/permission_providers.dart';
+import '../../providers/service_providers.dart';
 import '../../services/firebase_services.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/due_date.dart';
+import '../../utils/friendly_errors.dart';
 import '../../widgets/permission_guard.dart';
 import '../../widgets/porcelain.dart';
 import '../custody/checked_out_items_screen.dart';
@@ -81,15 +88,54 @@ class TodayScreen extends StatefulWidget {
   State<TodayScreen> createState() => _TodayScreenState();
 }
 
-class _TodayScreenState extends State<TodayScreen> {
+class _TodayScreenState extends State<TodayScreen>
+    with WidgetsBindingObserver {
   static const _maxDueRows = 5;
 
   late Stream<List<InventoryItem>> _checkedOut;
+
+  /// The time the page is drawn for. This tab is kept alive, so it is moved
+  /// on once a minute and whenever the app returns to the foreground;
+  /// otherwise the greeting, the date and what counts as overdue go stale.
+  DateTime _now = DateTime.now();
+  Timer? _clock;
 
   @override
   void initState() {
     super.initState();
     _checkedOut = context.read<CatalogService>().watchCheckedOutItems();
+    WidgetsBinding.instance.addObserver(this);
+    _scheduleTick();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _clock?.cancel();
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      // Timers do not run reliably in the background: catch up at once.
+      setState(() => _now = DateTime.now());
+      _scheduleTick();
+    } else if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.detached) {
+      _clock?.cancel();
+      _clock = null;
+    }
+  }
+
+  /// Arms a one-shot timer for the start of the next minute.
+  void _scheduleTick() {
+    _clock?.cancel();
+    _clock = Timer(untilNextMinute(DateTime.now()), () {
+      if (!mounted) return;
+      setState(() => _now = DateTime.now());
+      _scheduleTick();
+    });
   }
 
   void _retry() {
@@ -113,7 +159,7 @@ class _TodayScreenState extends State<TodayScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final now = DateTime.now();
+    final now = _now;
     final user = FirebaseAuth.instance.currentUser;
     final fullName = user?.displayName?.trim() ?? '';
     final firstName = fullName.isEmpty ? null : fullName.split(RegExp(r'\s+')).first;
@@ -203,7 +249,7 @@ class _TodayScreenState extends State<TodayScreen> {
                   ),
                 ),
                 const SizedBox(height: 22),
-                _ScanHero(onTap: _openScanner),
+                TodayScanHero(onTap: _openScanner),
                 const SizedBox(height: 14),
                 Row(
                   children: [
@@ -238,7 +284,7 @@ class _TodayScreenState extends State<TodayScreen> {
                         Text('Could not load checked-out items.',
                             style: theme.textTheme.titleSmall),
                         const SizedBox(height: 4),
-                        Text('${snapshot.error}',
+                        Text(friendlyLoadError(snapshot.error!),
                             style: theme.textTheme.bodySmall),
                         TextButton(
                             onPressed: _retry, child: const Text('Retry')),
@@ -286,63 +332,60 @@ class _TodayScreenState extends State<TodayScreen> {
                       ],
                     ),
                   ),
-                const SizedBox(height: 26),
-                const PorcelainSectionHeader(title: 'Shortcuts'),
-                const SizedBox(height: 10),
-                PorcelainCard(
-                  radius: 26,
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
-                  child: Column(
-                    children: [
-                      ItemManagementOnly(
-                        child: _Shortcut(
-                          icon: Icons.add_rounded,
-                          label: 'Add an item',
-                          onTap: () =>
-                              Navigator.of(context).pushNamed('/items/add'),
-                        ),
+                _ShortcutsSection(
+                  children: [
+                    ItemManagementOnly(
+                      child: _Shortcut(
+                        icon: Icons.add_rounded,
+                        label: 'Add an item',
+                        onTap: () =>
+                            Navigator.of(context).pushNamed('/items/add'),
                       ),
-                      ItemManagementOnly(
-                        child: _Shortcut(
-                          icon: Icons.fact_check_outlined,
-                          label: 'Stocktake',
-                          onTap: () =>
-                              Navigator.of(context).pushNamed('/stocktake'),
-                        ),
+                    ),
+                    ItemManagementOnly(
+                      child: _Shortcut(
+                        icon: Icons.fact_check_outlined,
+                        label: 'Stocktake',
+                        onTap: () =>
+                            Navigator.of(context).pushNamed('/stocktake'),
                       ),
-                      _Shortcut(
+                    ),
+                    // The approvals and label routes both need manage_items.
+                    ItemManagementOnly(
+                      child: _Shortcut(
                         icon: Icons.pending_actions_rounded,
                         label: 'Pending approvals',
                         onTap: () =>
                             Navigator.of(context).pushNamed('/approvals'),
                       ),
-                      ItemManagementOnly(
-                        child: _Shortcut(
-                          icon: Icons.group_add_outlined,
-                          label: 'Bulk assign',
-                          onTap: () => Navigator.of(context).push(
-                            MaterialPageRoute(
-                                builder: (_) => const BulkAssignScreen()),
-                          ),
+                    ),
+                    ItemManagementOnly(
+                      child: _Shortcut(
+                        icon: Icons.group_add_outlined,
+                        label: 'Bulk assign',
+                        onTap: () => Navigator.of(context).push(
+                          MaterialPageRoute(
+                              builder: (_) => const BulkAssignScreen()),
                         ),
                       ),
-                      _Shortcut(
+                    ),
+                    ItemManagementOnly(
+                      child: _Shortcut(
                         icon: Icons.print_outlined,
                         label: 'Print QR labels',
                         onTap: () => Navigator.of(context)
                             .pushNamed(BulkQrPrintScreen.routeName),
                       ),
-                      ReportsOnly(
-                        child: _Shortcut(
-                          icon: Icons.bar_chart_rounded,
-                          label: 'Reports',
-                          onTap: () => Navigator.of(context)
-                              .pushNamed(AppRouter.reportsRoute),
-                        ),
+                    ),
+                    ReportsOnly(
+                      child: _Shortcut(
+                        icon: Icons.bar_chart_rounded,
+                        label: 'Reports',
+                        onTap: () => Navigator.of(context)
+                            .pushNamed(AppRouter.reportsRoute),
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               ],
             );
@@ -353,11 +396,68 @@ class _TodayScreenState extends State<TodayScreen> {
   }
 }
 
+/// How long until the clock next shows a new minute (never zero).
+@visibleForTesting
+Duration untilNextMinute(DateTime now) {
+  final elapsed = Duration(
+    seconds: now.second,
+    milliseconds: now.millisecond,
+    microseconds: now.microsecond,
+  );
+  return const Duration(minutes: 1) - elapsed;
+}
+
+/// The "Shortcuts" title and card. Every shortcut needs a permission, so an
+/// account that holds none of them gets no section at all rather than a
+/// title above an empty card.
+class _ShortcutsSection extends StatelessWidget {
+  const _ShortcutsSection({required this.children});
+
+  /// The shortcut rows, each inside its own permission guard.
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    return Consumer(
+      builder: (context, ref, _) {
+        final permissions =
+            ref.watch(currentUserDataProvider).valueOrNull?.permissions;
+        if (permissions == null) return const SizedBox.shrink();
+        final service = ref.read(permissionServiceProvider);
+        final hasAny = const ['admin', 'manage_items', 'view_reports']
+            .any((p) => service.hasPermission(permissions, p));
+        if (!hasAny) return const SizedBox.shrink();
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const SizedBox(height: 26),
+            const PorcelainSectionHeader(title: 'Shortcuts'),
+            const SizedBox(height: 10),
+            PorcelainCard(
+              radius: 26,
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+              child: Column(children: children),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
 /// The one solid black block on the page: the primary job, scanning.
-class _ScanHero extends StatelessWidget {
-  const _ScanHero({required this.onTap});
+///
+/// The white scan circle is pinned to the bottom-right corner and the text
+/// sits top-left, so the card keeps its 160px height at normal text sizes
+/// and grows, rather than overflowing, when the text is larger.
+@visibleForTesting
+class TodayScanHero extends StatelessWidget {
+  const TodayScanHero({super.key, required this.onTap});
 
   final VoidCallback onTap;
+
+  static const double _padding = 24;
+  static const double _circle = 60;
 
   @override
   Widget build(BuildContext context) {
@@ -374,58 +474,70 @@ class _ScanHero extends StatelessWidget {
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
-          child: SizedBox(
-            height: 160,
-            child: Stack(
-              children: [
-                Positioned(
-                  right: -36,
-                  bottom: -48,
-                  child: Opacity(
-                    opacity: 0.09,
-                    child: SvgPicture.asset('assets/Q-Auto Logo White.svg',
-                        width: 200, height: 200, excludeFromSemantics: true),
+          // Up to 1.3x the title line (39px) ends above the circle, which
+          // starts 76px down; beyond that the two could meet on a narrow
+          // phone, so this display-size block stops growing there.
+          child: MediaQuery.withClampedTextScaling(
+            maxScaleFactor: 1.3,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 160),
+              child: Stack(
+                children: [
+                  Positioned(
+                    right: -36,
+                    bottom: -48,
+                    child: Opacity(
+                      opacity: 0.09,
+                      child: SvgPicture.asset('assets/Q-Auto Logo White.svg',
+                          width: 200, height: 200, excludeFromSemantics: true),
+                    ),
                   ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.all(24),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'Scan an item',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 26,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: -0.6,
+                  Padding(
+                    padding: const EdgeInsets.all(_padding),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'Scan an item',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 26,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: -0.6,
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        'Check out · Check in · Look up',
-                        style: TextStyle(
-                          color: Colors.white.withValues(alpha: 0.82),
-                          fontSize: 14,
-                          fontWeight: FontWeight.w500,
+                        const SizedBox(height: 6),
+                        // This line is level with the circle, so it wraps
+                        // before reaching it instead of running underneath.
+                        Padding(
+                          padding: const EdgeInsets.only(right: _circle + 12),
+                          child: Text(
+                            'Check out · Check in · Look up',
+                            style: TextStyle(
+                              color: Colors.white.withValues(alpha: 0.82),
+                              fontSize: 14,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
                         ),
-                      ),
-                      const Spacer(),
-                      Align(
-                        alignment: Alignment.bottomRight,
-                        child: Container(
-                          width: 60,
-                          height: 60,
-                          decoration: const BoxDecoration(
-                              color: Colors.white, shape: BoxShape.circle),
-                          child: const Icon(Icons.qr_code_scanner_rounded,
-                              color: AppTheme.primary, size: 28),
-                        ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
-              ],
+                  Positioned(
+                    right: _padding,
+                    bottom: _padding,
+                    child: Container(
+                      width: _circle,
+                      height: _circle,
+                      decoration: const BoxDecoration(
+                          color: Colors.white, shape: BoxShape.circle),
+                      child: const Icon(Icons.qr_code_scanner_rounded,
+                          color: AppTheme.primary, size: 28),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -489,51 +601,55 @@ class _DueRow extends StatelessWidget {
       onTap: () => Navigator.of(context).push(
         MaterialPageRoute(builder: (_) => ItemDetailScreen(item: item)),
       ),
-      child: SizedBox(
-        height: 64,
-        child: Row(
-          children: [
-            PorcelainAvatar(
-                name: holder.isEmpty ? item.name : holder, solid: overdue),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    item.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                        fontSize: 15, fontWeight: FontWeight.w700),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    holder.isEmpty
-                        ? item.assetId
-                        : '$holder · ${item.assetId}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w500,
-                      color: AppTheme.lightTextSecondary,
+      // A minimum, not a fixed height, so the row grows with larger text.
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 64),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: Row(
+            children: [
+              PorcelainAvatar(
+                  name: holder.isEmpty ? item.name : holder, solid: overdue),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      item.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                          fontSize: 15, fontWeight: FontWeight.w700),
                     ),
-                  ),
-                ],
+                    const SizedBox(height: 2),
+                    Text(
+                      holder.isEmpty
+                          ? item.assetId
+                          : '$holder · ${item.assetId}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w500,
+                        color: AppTheme.lightTextSecondary,
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            ),
-            const SizedBox(width: 8),
-            if (overdue)
-              PorcelainPill(DueDate.label(due, now),
-                  tone: PorcelainPillTone.solid)
-            else
-              const Text(
-                'Today',
-                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
-              ),
-          ],
+              const SizedBox(width: 8),
+              if (overdue)
+                PorcelainPill(DueDate.label(due, now),
+                    tone: PorcelainPillTone.solid)
+              else
+                const Text(
+                  'Today',
+                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+                ),
+            ],
+          ),
         ),
       ),
     );

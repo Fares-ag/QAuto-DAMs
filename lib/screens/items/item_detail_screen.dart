@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:cloud_firestore/cloud_firestore.dart' show Timestamp;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:provider/provider.dart';
@@ -10,6 +11,7 @@ import '../../models/firestore_models.dart';
 import '../../models/item_status.dart';
 import '../../providers/permission_providers.dart';
 import '../../services/firebase_services.dart';
+import '../../services/name_directory.dart';
 import '../../services/qr_download_service.dart';
 import '../../services/qr_generation_service.dart';
 import '../../theme/app_theme.dart';
@@ -51,6 +53,9 @@ class _ItemDetailScreenState extends ConsumerState<ItemDetailScreen> {
   /// 0 = Overview, 1 = Details, 2 = Activity.
   int _tab = 0;
 
+  /// Names for the ids the item stores; until loaded, the stored values show.
+  NameDirectory _names = NameDirectory.empty;
+
   final GlobalKey<IssuesSectionState> _issuesKey =
       GlobalKey<IssuesSectionState>();
 
@@ -58,6 +63,7 @@ class _ItemDetailScreenState extends ConsumerState<ItemDetailScreen> {
   void initState() {
     super.initState();
     _item = widget.item;
+    unawaited(_loadNames());
     // Keep the page live: a check-out, an edit or a status change made here
     // or on another device shows up without reopening the item.
     _itemSubscription =
@@ -79,6 +85,15 @@ class _ItemDetailScreenState extends ConsumerState<ItemDetailScreen> {
         debugPrint('Live item updates stopped: $e');
       },
     );
+  }
+
+  Future<void> _loadNames() async {
+    final names = await NameDirectory.load(
+      catalog: context.read<CatalogService>(),
+      departments: context.read<DepartmentService>(),
+      staff: context.read<StaffService>(),
+    );
+    if (mounted) setState(() => _names = names);
   }
 
   @override
@@ -119,24 +134,17 @@ class _ItemDetailScreenState extends ConsumerState<ItemDetailScreen> {
     final isAdmin = await permissionService.isAdmin(user.uid);
 
     if (!context.mounted) return;
-    if (isFinance && !isAdmin) {
-      final result = await Navigator.of(context).push(
-        MaterialPageRoute(
-          builder: (_) => FinanceEditItemScreen(item: _item),
-        ),
-      );
-      if (result == true && context.mounted) {
-        Navigator.of(context).pop(true);
-      }
-    } else {
-      final result = await Navigator.of(context).push(
-        MaterialPageRoute(
-          builder: (_) => EditItemScreen(item: _item),
-        ),
-      );
-      if (result == true && context.mounted) {
-        Navigator.of(context).pop(true);
-      }
+    // The page is live, so a saved edit shows here straight away: stay on
+    // the item instead of dropping the user back on the list.
+    final result = await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => isFinance && !isAdmin
+            ? FinanceEditItemScreen(item: _item)
+            : EditItemScreen(item: _item),
+      ),
+    );
+    if (result == true && mounted) {
+      await _reloadItemFromServer();
     }
   }
 
@@ -203,11 +211,13 @@ class _ItemDetailScreenState extends ConsumerState<ItemDetailScreen> {
     final List<Widget> sections;
     switch (_tab) {
       case 1:
-        sections = _detailSections(context, theme, canEditFinancial);
+        sections =
+            _detailSections(context, theme, canEditFinancial, canEdit);
       case 2:
         sections = _activitySections(context, theme, canEditFinancial);
       default:
-        sections = _overviewSections(context, theme, canEditFinancial);
+        sections =
+            _overviewSections(context, theme, canEditFinancial, canEdit);
     }
 
     return Scaffold(
@@ -222,11 +232,11 @@ class _ItemDetailScreenState extends ConsumerState<ItemDetailScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    _ItemHeading(item: _item),
+                    _ItemHeading(item: _item, names: _names),
                     const SizedBox(height: 18),
                     CustodyCard(item: _item),
                     const SizedBox(height: 12),
-                    _KeyFacts(item: _item),
+                    _KeyFacts(item: _item, names: _names),
                     const SizedBox(height: 20),
                     _SegmentedTabs(
                       labels: const ['Overview', 'Details', 'Activity'],
@@ -292,10 +302,14 @@ class _ItemDetailScreenState extends ConsumerState<ItemDetailScreen> {
   }
 
   /// Photo, label, condition and upkeep: what an operator needs day to day.
+  ///
+  /// The buttons that change the item are shown only with [canEdit]: the
+  /// rules refuse those writes for anyone else.
   List<Widget> _overviewSections(
     BuildContext context,
     ThemeData theme,
     bool canEditFinancial,
+    bool canEdit,
   ) {
     return [
       _SectionCard(
@@ -303,15 +317,14 @@ class _ItemDetailScreenState extends ConsumerState<ItemDetailScreen> {
         child: ImageUploadWidget(
           itemId: _item.id,
           currentImageUrl: _item.thumbnailUrl,
-          onImageUploaded: (url) {
-            // Refresh the screen to show new image
-            Navigator.of(context).pop(true);
-          },
+          readOnly: !canEdit,
+          // The page listens for changes, so the new photo appears by itself.
+          onImageUploaded: (_) => _reloadItemFromServer(),
         ),
       ),
       _SectionCard(
         title: 'QR Code',
-        child: _QrCodeSection(qrItem: _item),
+        child: _QrCodeSection(qrItem: _item, canGenerate: canEdit),
       ),
       _SectionCard(
         title: 'Condition & Status',
@@ -324,16 +337,19 @@ class _ItemDetailScreenState extends ConsumerState<ItemDetailScreen> {
               _RowValue('Tagged', _item.isTagged != null ? (_item.isTagged! ? 'Yes' : 'No') : (_item.qrCodeUrl != null ? 'Yes' : 'No')),
               _RowValue('Written Off', _item.isWrittenOff != null ? (_item.isWrittenOff! ? 'Yes' : 'No') : _valueFrom([_item.customFields?['isWrittenOff'], _item.customFields?['writtenOff']])),
             ]),
-            const SizedBox(height: 12),
-            OutlinedButton.icon(
-              onPressed: () async {
-                await ItemActionDialogs.showEditConditionDialog(context, _item);
-                if (!mounted) return;
-                await _reloadItemFromServer();
-              },
-              icon: const Icon(Icons.edit),
-              label: const Text('Edit Condition'),
-            ),
+            if (canEdit) ...[
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
+                onPressed: () async {
+                  await ItemActionDialogs.showEditConditionDialog(
+                      context, _item);
+                  if (!mounted) return;
+                  await _reloadItemFromServer();
+                },
+                icon: const Icon(Icons.edit),
+                label: const Text('Edit Condition'),
+              ),
+            ],
           ],
         ),
       ),
@@ -347,32 +363,34 @@ class _ItemDetailScreenState extends ConsumerState<ItemDetailScreen> {
               _RowValue(
                   'Last Maintenance',
                   _valueFrom([
-                    _item.lastMaintenanceDate != null ? DateFormatter.formatDate(_item.lastMaintenanceDate) : null,
-                    _item.lastServicedAt != null ? DateFormatter.formatDate(_item.lastServicedAt) : null,
-                    _item.customFields?['lastMaintenanceDate'],
-                    _item.customFields?['lastMaintenance'],
+                    _dateText(_item.lastMaintenanceDate),
+                    _dateText(_item.lastServicedAt),
+                    _dateText(_item.customFields?['lastMaintenanceDate']),
+                    _dateText(_item.customFields?['lastMaintenance']),
                   ])),
               _RowValue(
                   'Next Maintenance',
                   _valueFrom([
-                    _item.nextMaintenanceDate != null ? DateFormatter.formatDate(_item.nextMaintenanceDate) : null,
-                    _item.customFields?['nextMaintenanceDate'],
-                    _item.customFields?['nextMaintenance'],
+                    _dateText(_item.nextMaintenanceDate),
+                    _dateText(_item.customFields?['nextMaintenanceDate']),
+                    _dateText(_item.customFields?['nextMaintenance']),
                   ])),
               _RowValue(
                   'Maintenance Schedule',
                   _valueFrom([_item.maintenanceSchedule, _item.customFields?['maintenanceSchedule']])),
             ]),
-            const SizedBox(height: 12),
-            OutlinedButton.icon(
-              onPressed: () async {
-                await ItemActionDialogs.showMaintenanceDialog(context, _item);
-                if (!mounted) return;
-                await _reloadItemFromServer();
-              },
-              icon: const Icon(Icons.build),
-              label: const Text('Schedule Maintenance'),
-            ),
+            if (canEdit) ...[
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
+                onPressed: () async {
+                  await ItemActionDialogs.showMaintenanceDialog(context, _item);
+                  if (!mounted) return;
+                  await _reloadItemFromServer();
+                },
+                icon: const Icon(Icons.build),
+                label: const Text('Schedule Maintenance'),
+              ),
+            ],
           ],
         ),
       ),
@@ -393,20 +411,22 @@ class _ItemDetailScreenState extends ConsumerState<ItemDetailScreen> {
               _RowValue(
                   'Expires On',
                   _valueFrom([
-                    _item.warrantyExpiry != null ? DateFormatter.formatDate(_item.warrantyExpiry) : null,
-                    _item.customFields?['warrantyExpiry'],
+                    _dateText(_item.warrantyExpiry),
+                    _dateText(_item.customFields?['warrantyExpiry']),
                   ])),
             ]),
-            const SizedBox(height: 12),
-            OutlinedButton.icon(
-              onPressed: () async {
-                await ItemActionDialogs.showWarrantyDialog(context, _item);
-                if (!mounted) return;
-                await _reloadItemFromServer();
-              },
-              icon: const Icon(Icons.edit_calendar),
-              label: const Text('Set/Update Warranty'),
-            ),
+            if (canEdit) ...[
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
+                onPressed: () async {
+                  await ItemActionDialogs.showWarrantyDialog(context, _item);
+                  if (!mounted) return;
+                  await _reloadItemFromServer();
+                },
+                icon: const Icon(Icons.edit_calendar),
+                label: const Text('Set/Update Warranty'),
+              ),
+            ],
           ],
         ),
       ),
@@ -415,6 +435,7 @@ class _ItemDetailScreenState extends ConsumerState<ItemDetailScreen> {
         subtitle: 'Scheduled reminders for this item',
         child: _RemindersSection(
           invItem: _item,
+          canAdd: canEdit,
           onChanged: _reloadItemFromServer,
         ),
       ),
@@ -426,6 +447,7 @@ class _ItemDetailScreenState extends ConsumerState<ItemDetailScreen> {
     BuildContext context,
     ThemeData theme,
     bool canEditFinancial,
+    bool canEdit,
   ) {
     return [
       _SectionCard(
@@ -434,10 +456,12 @@ class _ItemDetailScreenState extends ConsumerState<ItemDetailScreen> {
         child: _TwoColumnRows(rows: [
           _RowValue('Asset ID', _item.assetId),
           _RowValue('Asset Number', _valueFrom([_item.assetNumber])),
-          _RowValue('Category', _item.categoryId),
+          _RowValue('Category',
+              _valueFrom([_names.category(_item.categoryId)])),
           _RowValue('Item Type', _valueFrom([_item.itemType, _item.customFields?['itemType']])),
           _RowValue('Asset Type', _valueFrom([_item.assetType, _item.customFields?['assetType']])),
-          _RowValue('Status', _item.status ?? 'N/A'),
+          _RowValue('Status',
+              _item.status == null ? 'N/A' : ItemStatus.label(_item.status)),
           _RowValue('Available', _item.isAvailable != null ? (_item.isAvailable! ? 'Yes' : 'No') : 'N/A'),
           _RowValue('Company', _valueFrom([_item.company, _item.customFields?['company']])),
         ]),
@@ -446,10 +470,21 @@ class _ItemDetailScreenState extends ConsumerState<ItemDetailScreen> {
         title: 'Department & Location',
         subtitle: 'Organizational assignment',
         child: _TwoColumnRows(rows: [
-          _RowValue('Department', _item.departmentId),
+          _RowValue('Department',
+              _valueFrom([_names.department(_item.departmentId)])),
           _RowValue('Sub Department', _valueFrom([_item.subDepartment, _item.customFields?['subDepartment']])),
-          _RowValue('Location', _valueFrom([_item.locationId, _item.customFields?['location']])),
-          _RowValue('Assigned To', _valueFrom([_item.assignedTo, _item.customFields?['assignedStaff']])),
+          _RowValue(
+              'Location',
+              _valueFrom([
+                _names.location(_item.locationId),
+                _item.customFields?['location'],
+              ])),
+          _RowValue(
+              'Assigned To',
+              _valueFrom([
+                _names.assignee(_item.assignedTo),
+                _item.customFields?['assignedStaff'],
+              ])),
           _RowValue('Owner', _valueFrom([_item.owner, _item.customFields?['owner']])),
         ]),
       ),
@@ -582,18 +617,20 @@ class _ItemDetailScreenState extends ConsumerState<ItemDetailScreen> {
               _valueFrom([_item.customFields?['sapFinanceCode']]),
               style: theme.textTheme.titleMedium,
             ),
-            const SizedBox(height: 12),
-            OutlinedButton.icon(
-              onPressed: () async {
-                final saved =
-                    await ItemActionDialogs.showEditSapFinanceCodeDialog(
-                        context, _item);
-                if (!mounted) return;
-                if (saved) await _reloadItemFromServer();
-              },
-              icon: const Icon(Icons.edit_rounded),
-              label: const Text('Edit SAP Finance Code'),
-            ),
+            if (canEdit || canEditFinancial) ...[
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
+                onPressed: () async {
+                  final saved =
+                      await ItemActionDialogs.showEditSapFinanceCodeDialog(
+                          context, _item);
+                  if (!mounted) return;
+                  if (saved) await _reloadItemFromServer();
+                },
+                icon: const Icon(Icons.edit_rounded),
+                label: const Text('Edit SAP Finance Code'),
+              ),
+            ],
           ],
         ),
       ),
@@ -604,22 +641,28 @@ class _ItemDetailScreenState extends ConsumerState<ItemDetailScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
+                // The text set from "Edit Shelf Life" wins: it is the newer,
+                // more specific value ("2 years, 6 months").
                 _valueFrom([
-                  _item.shelfLifeYears,
+                  _item.customFields?['shelfLife'],
+                  if (_item.shelfLifeYears != null)
+                    '${_item.shelfLifeYears} years',
                   _item.customFields?['shelfLifeYears'],
-                  _item.customFields?['shelfLife']
                 ]),
                 style: theme.textTheme.titleMedium),
-            const SizedBox(height: 12),
-            OutlinedButton.icon(
-              onPressed: () async {
-                await ItemActionDialogs.showEditShelfLifeDialog(context, _item);
-                if (!mounted) return;
-                await _reloadItemFromServer();
-              },
-              icon: const Icon(Icons.edit),
-              label: const Text('Edit Shelf Life'),
-            ),
+            if (canEdit || canEditFinancial) ...[
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
+                onPressed: () async {
+                  await ItemActionDialogs.showEditShelfLifeDialog(
+                      context, _item);
+                  if (!mounted) return;
+                  await _reloadItemFromServer();
+                },
+                icon: const Icon(Icons.edit),
+                label: const Text('Edit Shelf Life'),
+              ),
+            ],
           ],
         ),
       ),
@@ -708,18 +751,20 @@ class _ItemHero extends StatelessWidget {
 
 /// Category pill, asset ID, name and where the item belongs.
 class _ItemHeading extends StatelessWidget {
-  const _ItemHeading({required this.item});
+  const _ItemHeading({required this.item, required this.names});
 
   final InventoryItem item;
+  final NameDirectory names;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final category = _valueFrom([item.categoryId, item.itemType]);
-    final place = [item.locationId, item.departmentId]
-        .where((v) => v != null && v.trim().isNotEmpty)
-        .map((v) => v!.trim())
-        .join(' \u00b7 ');
+    final category =
+        _valueFrom([names.category(item.categoryId), item.itemType]);
+    final place = [
+      names.location(item.locationId),
+      names.department(item.departmentId),
+    ].where((v) => v.trim().isNotEmpty).map((v) => v.trim()).join(' \u00b7 ');
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -762,18 +807,19 @@ class _ItemHeading extends StatelessWidget {
 
 /// Up to three small stat cards with facts the item really has.
 class _KeyFacts extends StatelessWidget {
-  const _KeyFacts({required this.item});
+  const _KeyFacts({required this.item, required this.names});
 
   final InventoryItem item;
+  final NameDirectory names;
 
   @override
   Widget build(BuildContext context) {
     final facts = <_RowValue>[
       _RowValue('Status', ItemStatus.label(item.status)),
       if (item.locationId?.trim().isNotEmpty ?? false)
-        _RowValue('Location', item.locationId!.trim())
+        _RowValue('Location', names.location(item.locationId))
       else if (item.departmentId.trim().isNotEmpty)
-        _RowValue('Department', item.departmentId.trim()),
+        _RowValue('Department', names.department(item.departmentId)),
       if (item.nextMaintenanceDate != null)
         _RowValue('Next service',
             DateFormatter.formatDate(item.nextMaintenanceDate)),
@@ -1059,6 +1105,22 @@ class _TwoColumnRows extends StatelessWidget {
   }
 }
 
+/// A stored date in any of the shapes the apps have written (a date, a
+/// Firestore timestamp, ISO text such as "2026-12-02T00:00:00.000") as a
+/// plain date. Text that is not a date is shown as it is.
+String? _dateText(dynamic value) {
+  if (value == null) return null;
+  if (value is DateTime) return DateFormatter.formatDate(value);
+  if (value is Timestamp) return DateFormatter.formatDate(value.toDate());
+  if (value is String) {
+    final text = value.trim();
+    if (text.isEmpty) return null;
+    final parsed = DateTime.tryParse(text);
+    return parsed == null ? text : DateFormatter.formatDate(parsed);
+  }
+  return value.toString();
+}
+
 String _valueFrom(List<dynamic> values) {
   for (final value in values) {
     if (value == null) continue;
@@ -1083,9 +1145,12 @@ class _RowValue {
 }
 
 class _QrCodeSection extends StatefulWidget {
-  const _QrCodeSection({required this.qrItem});
+  const _QrCodeSection({required this.qrItem, required this.canGenerate});
 
   final InventoryItem qrItem;
+
+  /// Whether this account may create the label (it writes to the item).
+  final bool canGenerate;
 
   @override
   State<_QrCodeSection> createState() => _QrCodeSectionState();
@@ -1112,12 +1177,19 @@ class _QrCodeSectionState extends State<_QrCodeSection> {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('QR Code generated successfully')),
         );
-        Navigator.of(context).pop(true); // Refresh item detail
+        // No need to leave the page: it listens for the change and shows
+        // the new code by itself.
       }
     } catch (e) {
+      debugPrint('Generating the QR code failed: $e');
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error generating QR code: $e')),
+          SnackBar(
+            content: Text(NetworkUtils.isNetworkError(e)
+                ? 'Could not create the QR code: check your connection '
+                    'and try again.'
+                : 'Could not create the QR code. Please try again.'),
+          ),
         );
       }
     } finally {
@@ -1178,7 +1250,7 @@ class _QrCodeSectionState extends State<_QrCodeSection> {
                 runSpacing: 12,
                 alignment: WrapAlignment.center,
                 children: [
-                  if (!hasQrCode)
+                  if (!hasQrCode && widget.canGenerate)
                     OutlinedButton.icon(
                       onPressed: _isGenerating ? null : _generateQrCode,
                       icon: _isGenerating
@@ -1207,9 +1279,16 @@ class _QrCodeSectionState extends State<_QrCodeSection> {
 }
 
 class _RemindersSection extends StatelessWidget {
-  const _RemindersSection({required this.invItem, required this.onChanged});
+  const _RemindersSection({
+    required this.invItem,
+    required this.canAdd,
+    required this.onChanged,
+  });
 
   final InventoryItem invItem;
+
+  /// Whether this account may add reminders (they are saved on the item).
+  final bool canAdd;
 
   /// Called after a reminder is added so the parent can reload the item.
   final Future<void> Function() onChanged;
@@ -1226,7 +1305,8 @@ class _RemindersSection extends StatelessWidget {
               style: Theme.of(context).textTheme.bodyMedium)
         else
           ...reminders.map((reminder) {
-            final reminderData = reminder as Map<String, dynamic>;
+            final Map<dynamic, dynamic> reminderData =
+                reminder is Map ? reminder : const <String, dynamic>{};
             return Container(
               margin: const EdgeInsets.only(bottom: 8),
               decoration: BoxDecoration(
@@ -1238,26 +1318,23 @@ class _RemindersSection extends StatelessWidget {
                 title: Text(reminderData['title']?.toString() ?? 'Reminder'),
                 subtitle: Text(reminderData['notes']?.toString() ?? ''),
                 trailing: Text(
-                  reminderData['date'] != null
-                      ? DateTime.tryParse(reminderData['date'])
-                              ?.toString()
-                              .substring(0, 10) ??
-                          ''
-                      : '',
+                  _dateText(reminderData['date']) ?? '',
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
               ),
             );
           }),
-        const SizedBox(height: 12),
-        OutlinedButton.icon(
-          onPressed: () async {
-            await ItemActionDialogs.showAddReminderDialog(context, invItem);
-            await onChanged();
-          },
-          icon: const Icon(Icons.add_alert_outlined),
-          label: const Text('Add Reminder'),
-        ),
+        if (canAdd) ...[
+          const SizedBox(height: 12),
+          OutlinedButton.icon(
+            onPressed: () async {
+              await ItemActionDialogs.showAddReminderDialog(context, invItem);
+              await onChanged();
+            },
+            icon: const Icon(Icons.add_alert_outlined),
+            label: const Text('Add Reminder'),
+          ),
+        ],
       ],
     );
   }

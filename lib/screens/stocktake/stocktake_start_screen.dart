@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -8,6 +10,7 @@ import '../../services/firebase_services.dart';
 import '../../services/stocktake_service.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/date_formatter.dart';
+import '../../utils/friendly_errors.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/error_retry_widget.dart';
 import '../../widgets/porcelain.dart';
@@ -45,6 +48,27 @@ class _StocktakeData {
       items.where((i) => (i.locationId ?? '').trim().isEmpty).length;
 }
 
+/// Cancels the count [stocktakeId] because its place is being counted again
+/// from scratch. Without this, "Start again" would leave the old count "In
+/// progress" for good, next to the new one.
+///
+/// Waits up to [wait] for the server. No answer in that time means the
+/// device is offline: Firestore keeps the write and sends it later (the same
+/// as cancelling from the count's own screen), so this returns normally.
+/// Throws when the server refuses the change.
+@visibleForTesting
+Future<void> cancelSupersededStocktake(
+  StocktakeService service,
+  String stocktakeId, {
+  Duration wait = const Duration(seconds: 6),
+}) async {
+  try {
+    await service.cancel(stocktakeId).timeout(wait);
+  } on TimeoutException {
+    // Queued on this device; it will sync when the connection returns.
+  }
+}
+
 /// Entry point for stocktakes: resume a count in progress, start a new one
 /// for a location or department, or reopen a past report.
 class StocktakeStartScreen extends StatefulWidget {
@@ -62,6 +86,10 @@ class _StocktakeStartScreenState extends State<StocktakeStartScreen> {
   StocktakeScopeType? _chosenType;
   final TextEditingController _searchController = TextEditingController();
   String _query = '';
+
+  /// True from the moment a place is tapped until its count is open, so a
+  /// second tap cannot start a second count.
+  bool _starting = false;
 
   @override
   void initState() {
@@ -157,6 +185,20 @@ class _StocktakeStartScreenState extends State<StocktakeStartScreen> {
     _StocktakeData data,
     List<Stocktake> inProgress,
   ) async {
+    if (_starting) return;
+    _starting = true;
+    try {
+      await _startCount(option, data, inProgress);
+    } finally {
+      _starting = false;
+    }
+  }
+
+  Future<void> _startCount(
+    StocktakeScopeOption option,
+    _StocktakeData data,
+    List<Stocktake> inProgress,
+  ) async {
     Stocktake? existing;
     for (final s in inProgress) {
       if (s.scope.type == option.scope.type && s.scope.id == option.scope.id) {
@@ -208,10 +250,17 @@ class _StocktakeStartScreenState extends State<StocktakeStartScreen> {
       );
       return;
     }
+    final service = context.read<StocktakeService>();
+    if (existing != null) {
+      // "Start again": the count being replaced is cancelled first, so the
+      // place never has two counts in progress.
+      final cancelled = await _cancelSuperseded(service, existing);
+      if (!cancelled || !mounted) return;
+    }
     final displayName = (user.displayName ?? '').trim();
     final StartedStocktake started;
     try {
-      started = context.read<StocktakeService>().start(
+      started = service.start(
             scope: option.scope,
             expectedItemIds: [for (final item in option.items) item.id],
             startedBy: user.uid,
@@ -227,6 +276,41 @@ class _StocktakeStartScreenState extends State<StocktakeStartScreen> {
       data,
       pendingSave: started.saved,
     );
+  }
+
+  /// Cancels [existing] behind a small "please wait" barrier. Returns false
+  /// (after saying why) when the server refused, in which case no new count
+  /// should be started.
+  Future<bool> _cancelSuperseded(
+    StocktakeService service,
+    Stocktake existing,
+  ) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final rootNavigator = Navigator.of(context, rootNavigator: true);
+    unawaited(showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => const PopScope(
+        canPop: false,
+        child: Center(child: CircularProgressIndicator()),
+      ),
+    ));
+    try {
+      await cancelSupersededStocktake(service, existing.id);
+      return true;
+    } catch (e) {
+      debugPrint('Stocktake: could not cancel ${existing.id}: $e');
+      messenger.showSnackBar(SnackBar(
+        content: Text(
+          'Could not cancel the count in progress, so a new one was not '
+          'started. ${friendlyLoadError(e)}',
+        ),
+      ));
+      return false;
+    } finally {
+      // The barrier cannot be dismissed, so it is still the top route.
+      rootNavigator.pop();
+    }
   }
 
   static String _itemCount(int count) =>

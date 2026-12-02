@@ -86,11 +86,16 @@ void main() {
         ['777', '', 'Patrol', '', ''],
       ]));
 
-      expect(result.items.map((i) => i.assetId), ['123456', '777']);
-      expect(result.items.first.name, 'Land Cruiser');
-      expect(result.items.first.assignedTo, 'Ahmed');
-      expect(result.items.first.customFields?['currentValue'], 250000);
-      expect(result.items.last.name, 'Patrol');
+      // Rows no longer carry a hard-coded department, category and status:
+      // they become items only once the importer has chosen where they go.
+      expect(result.rows.map((r) => r.assetId), ['123456', '777']);
+      expect(result.rows.first.name, 'Land Cruiser');
+      expect(result.rows.first.assignedTo, 'Ahmed');
+      expect(result.rows.first.currentValue, 250000);
+      final item = result.rows.first
+          .toItem(categoryId: 'cat-vehicles', departmentId: 'dept-fleet');
+      expect(item.customFields?['currentValue'], 250000);
+      expect(result.rows.last.name, 'Patrol');
       expect(result.blankRowsSkipped, 1);
       expect(result.duplicateRows, hasLength(1));
       expect(result.duplicateRows.single, contains('Row 4'));

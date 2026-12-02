@@ -56,6 +56,15 @@ class _CheckInScreenState extends State<CheckInScreen> {
     return _holderName;
   }
 
+  /// "Someone other than <holder>" was switched on but nobody is named yet.
+  /// Saving like that would record the return under the holder's name.
+  bool get _returnerNameMissing =>
+      _holderName != null &&
+      _someoneElse &&
+      _otherNameController.text.trim().isEmpty;
+
+  bool get _canSubmit => !_saving && !_returnerNameMissing;
+
   @override
   void initState() {
     super.initState();
@@ -71,8 +80,8 @@ class _CheckInScreenState extends State<CheckInScreen> {
   }
 
   Future<void> _submit() async {
+    if (!_canSubmit) return;
     final messenger = ScaffoldMessenger.of(context);
-    final navigator = Navigator.of(context);
     final history = context.read<HistoryService>();
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) {
@@ -110,15 +119,19 @@ class _CheckInScreenState extends State<CheckInScreen> {
         returnedByName: _returnerName,
       );
       messenger.showSnackBar(const SnackBar(content: Text('Item checked in')));
-      navigator.pop(true);
+      // Only this form is closed, and only if it is still the one on
+      // screen; popping a captured navigator after the form had gone would
+      // close the item page underneath instead.
+      if (mounted) Navigator.of(context).pop(true);
     } on ItemStateException catch (e) {
       messenger.showSnackBar(SnackBar(content: Text(e.message)));
     } catch (e) {
       messenger.showSnackBar(SnackBar(
         content: Text(NetworkUtils.isNetworkError(e)
             ? 'Connection lost. Nothing was saved; please try again.'
-            : 'Could not check in: $e'),
+            : 'Could not check in. Nothing was saved; please try again.'),
       ));
+      debugPrint('Check-in failed: $e');
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -126,6 +139,12 @@ class _CheckInScreenState extends State<CheckInScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // Leaving is blocked while the save is in flight: the system or browser
+    // back button would otherwise close the form mid-save.
+    return PopScope(canPop: !_saving, child: _buildForm(context));
+  }
+
+  Widget _buildForm(BuildContext context) {
     final theme = Theme.of(context);
     final holder = _holderName;
 
@@ -197,6 +216,14 @@ class _CheckInScreenState extends State<CheckInScreen> {
                         textCapitalization: TextCapitalization.words,
                         onChanged: (_) => setState(() => _signature = null),
                       ),
+                      if (_returnerNameMissing)
+                        const Padding(
+                          padding: EdgeInsets.only(top: 8, left: 2, right: 2),
+                          child: HandoverHint(
+                            'Enter the name of the person returning the '
+                            'item, or switch this off.',
+                          ),
+                        ),
                     ],
                     const SizedBox(height: 22),
                     SignatureCaptureField(
@@ -229,9 +256,9 @@ class _CheckInScreenState extends State<CheckInScreen> {
         ),
       ),
       bottomNavigationBar: HandoverSubmitBar(
-        active: !_saving,
+        active: _canSubmit,
         child: FilledButton.icon(
-          onPressed: _saving ? null : _submit,
+          onPressed: _canSubmit ? _submit : null,
           style: handoverSubmitStyle(),
           icon: _saving
               ? const HandoverButtonSpinner()

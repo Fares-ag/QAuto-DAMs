@@ -3,10 +3,13 @@ import 'package:provider/provider.dart';
 import '../../widgets/permission_guard.dart';
 
 import '../../models/firestore_models.dart';
+import '../../models/item_status.dart';
 import '../../services/asset_report_service.dart';
 import '../../services/csv_export_service.dart';
 import '../../services/firebase_services.dart';
+import '../../services/name_directory.dart';
 import '../../services/quarterly_report_service.dart';
+import '../../services/report_filters.dart';
 import '../../services/simple_pdf_download.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/handover_widgets.dart';
@@ -65,9 +68,11 @@ class _ReportsHubScreenState extends State<ReportsHubScreen> {
     try {
       final catalog = context.read<CatalogService>();
       final items = await catalog.listAllItems(pageSize: 500);
+      final names = await _loadNames();
       if (!mounted) return;
       setState(() => _status = 'Building PDF…');
-      final pdf = await AssetReportService().buildSummaryReport(items);
+      final pdf =
+          await AssetReportService().buildSummaryReport(items, names: names);
       final filename =
           'asset_summary_${DateTime.now().millisecondsSinceEpoch}.pdf';
       await SimplePdfDownload.downloadPdf(pdf, filename);
@@ -90,19 +95,42 @@ class _ReportsHubScreenState extends State<ReportsHubScreen> {
     }
   }
 
-  Map<String, String> get _departmentNames =>
-      {for (final d in _departments) d.id: d.name};
+  /// Names for the ids an item stores (category, department, location,
+  /// assignee), including inactive departments, categories and staff: an
+  /// item can still point at one. A list that fails to load leaves its
+  /// values as stored, so a lookup problem never blocks the report itself.
+  Future<NameDirectory> _loadNames() {
+    // Called part-way through a report; the screen may have been closed.
+    if (!mounted) return Future.value(NameDirectory.empty);
+    return NameDirectory.load(
+      catalog: context.read<CatalogService>(),
+      departments: context.read<DepartmentService>(),
+      staff: context.read<StaffService>(),
+    );
+  }
 
-  /// Category id to name for CSV export. Falls back to raw ids on failure so
-  /// a lookup problem never blocks the export itself.
-  Future<Map<String, String>> _categoryNames(CatalogService catalog) async {
-    try {
-      final categories = await catalog.listCategories();
-      return {for (final c in categories) c.id: c.name};
-    } catch (e) {
-      debugPrint('Failed to load categories for CSV export: $e');
-      return const {};
+  /// The department chosen in a dropdown, or null when none is.
+  Department? _departmentWithId(String? id) {
+    if (id == null || id.isEmpty) return null;
+    for (final department in _departments) {
+      if (department.id == id) return department;
     }
+    return null;
+  }
+
+  Future<void> _saveCsv(
+    List<InventoryItem> items,
+    String filename,
+    NameDirectory names,
+  ) {
+    return CsvExportService.exportItemsToCsv(
+      items,
+      filename,
+      categoryNames: names.categories,
+      departmentNames: names.departments,
+      locationNames: names.locations,
+      assigneeNames: names.staff,
+    );
   }
 
   Future<void> _exportToCsv(BuildContext context) async {
@@ -125,15 +153,10 @@ class _ReportsHubScreenState extends State<ReportsHubScreen> {
 
       if (!mounted) return;
       setState(() => _status = 'Generating CSV…');
-      final categoryNames = await _categoryNames(catalog);
+      final names = await _loadNames();
       final filename =
           'inventory_export_${DateTime.now().millisecondsSinceEpoch}.csv';
-      await CsvExportService.exportItemsToCsv(
-        items,
-        filename,
-        categoryNames: categoryNames,
-        departmentNames: _departmentNames,
-      );
+      await _saveCsv(items, filename, names);
 
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -157,7 +180,8 @@ class _ReportsHubScreenState extends State<ReportsHubScreen> {
   }
 
   Future<void> _generateDepartmentReport(BuildContext context) async {
-    if (_selectedDepartmentId == null || _selectedDepartmentId!.isEmpty) {
+    final department = _departmentWithId(_selectedDepartmentId);
+    if (department == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Select a department first')),
       );
@@ -170,9 +194,9 @@ class _ReportsHubScreenState extends State<ReportsHubScreen> {
     try {
       final catalog = context.read<CatalogService>();
       final items = await catalog.listAllItems(pageSize: 500);
-      final filtered = items
-          .where((item) => item.departmentId == _selectedDepartmentId)
-          .toList();
+      // By id or by name, as the Items screen does: older records store the
+      // department's name where its id belongs.
+      final filtered = ReportFilters.apply(items, department: department);
       if (!context.mounted) return;
       if (filtered.isEmpty) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -180,9 +204,11 @@ class _ReportsHubScreenState extends State<ReportsHubScreen> {
         );
       } else {
         setState(() => _status = 'Building department PDF…');
-        final pdf = await AssetReportService().buildSummaryReport(filtered);
+        final names = await _loadNames();
+        final pdf = await AssetReportService()
+            .buildSummaryReport(filtered, names: names);
         final filename =
-            'dept_${_selectedDepartmentId}_${DateTime.now().millisecondsSinceEpoch}.pdf';
+            'dept_${department.id}_${DateTime.now().millisecondsSinceEpoch}.pdf';
         await SimplePdfDownload.downloadPdf(pdf, filename);
         if (context.mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
@@ -232,6 +258,7 @@ class _ReportsHubScreenState extends State<ReportsHubScreen> {
       setState(() => _status = 'Loading departments & categories…');
       final departments = await deptService.listDepartments();
       final categories = await catalog.listCategories();
+      final names = await _loadNames();
 
       if (!mounted) return;
       setState(() => _status = 'Building $label Report…');
@@ -241,6 +268,7 @@ class _ReportsHubScreenState extends State<ReportsHubScreen> {
         categories: categories,
         quarter: quarter,
         year: year,
+        names: names,
       );
       final filename =
           'Q${quarter}_${year}_Asset_Report_${DateTime.now().millisecondsSinceEpoch}.pdf';
@@ -272,16 +300,11 @@ class _ReportsHubScreenState extends State<ReportsHubScreen> {
     try {
       final catalog = context.read<CatalogService>();
       final items = await catalog.listAllItems(pageSize: 1000);
-      Iterable<InventoryItem> filtered = items;
-      if (_customDepartmentId != null && _customDepartmentId!.isNotEmpty) {
-        filtered =
-            filtered.where((item) => item.departmentId == _customDepartmentId);
-      }
-      if (_customStatus != null && _customStatus!.isNotEmpty) {
-        filtered = filtered.where(
-            (item) => (item.status ?? '').toLowerCase() == _customStatus);
-      }
-      final list = filtered.toList();
+      final list = ReportFilters.apply(
+        items,
+        department: _departmentWithId(_customDepartmentId),
+        status: _customStatus,
+      );
       if (!context.mounted) return;
       if (list.isEmpty) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -289,15 +312,10 @@ class _ReportsHubScreenState extends State<ReportsHubScreen> {
         );
       } else {
         setState(() => _status = 'Generating custom CSV…');
-        final categoryNames = await _categoryNames(catalog);
+        final names = await _loadNames();
         final filename =
             'custom_report_${DateTime.now().millisecondsSinceEpoch}.csv';
-        await CsvExportService.exportItemsToCsv(
-          list,
-          filename,
-          categoryNames: categoryNames,
-          departmentNames: _departmentNames,
-        );
+        await _saveCsv(list, filename, names);
         if (context.mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(content: Text('Custom report exported: $filename')),
@@ -542,15 +560,16 @@ class _ReportsHubScreenState extends State<ReportsHubScreen> {
                       const SizedBox(height: 10),
                       PorcelainPillDropdown<String?>(
                         value: _customStatus,
-                        items: const [
-                          DropdownMenuItem<String?>(
+                        items: [
+                          const DropdownMenuItem<String?>(
                               value: null, child: Text('Any status')),
-                          DropdownMenuItem<String?>(
-                              value: 'active', child: Text('Active')),
-                          DropdownMenuItem<String?>(
-                              value: 'pending', child: Text('Pending')),
-                          DropdownMenuItem<String?>(
-                              value: 'inactive', child: Text('Inactive')),
+                          // Every real status; legacy "available" items are
+                          // found under Active.
+                          for (final status in ItemStatus.all)
+                            DropdownMenuItem<String?>(
+                              value: status,
+                              child: Text(ItemStatus.label(status)),
+                            ),
                         ],
                         onChanged: (value) =>
                             setState(() => _customStatus = value),

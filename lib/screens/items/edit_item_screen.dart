@@ -43,6 +43,10 @@ class _EditItemScreenState extends State<EditItemScreen> {
   List<Location> _locations = [];
   bool _isLoading = false;
 
+  /// Flips once the lists are in, so the dropdowns rebuild around the
+  /// resolved values (a dropdown reads its value only when first built).
+  bool _listsLoaded = false;
+
   @override
   void initState() {
     super.initState();
@@ -82,17 +86,76 @@ class _EditItemScreenState extends State<EditItemScreen> {
     final catalog = context.read<CatalogService>();
     final deptService = context.read<DepartmentService>();
 
-    final categories = await catalog.listCategories();
-    final departments =
-        await deptService.listDepartments(includeInactive: false);
-    final locations = await catalog.listLocations();
+    // Inactive ones are loaded too: this item may still belong to one.
+    var categories = const <Category>[];
+    var departments = const <Department>[];
+    var locations = const <Location>[];
+    try {
+      categories = await catalog.listCategories();
+      departments = await deptService.listDepartments(includeInactive: true);
+      locations = await catalog.listLocations();
+    } catch (e) {
+      debugPrint('Edit item: could not load the lists: $e');
+    }
 
     if (!mounted) return;
     setState(() {
       _categories = categories;
       _departments = departments;
       _locations = locations;
+      // Older records store a name where an id belongs ("fleet" for the
+      // Fleet department). Point the form at the matching entry, so it opens
+      // showing the right choice and saves the id.
+      _selectedCategoryId = _matchingId(
+        _selectedCategoryId,
+        {for (final c in categories) c.id: c.name},
+      );
+      _selectedDepartmentId = _matchingId(
+        _selectedDepartmentId,
+        {for (final d in departments) d.id: d.name},
+      );
+      _selectedLocationId = _matchingId(
+        _selectedLocationId,
+        {for (final l in locations) l.id: l.name},
+      );
+      _listsLoaded = true;
     });
+  }
+
+  /// [stored] when it is one of the ids, the id whose name it matches
+  /// (ignoring case), or [stored] unchanged when nothing matches.
+  static String? _matchingId(String? stored, Map<String, String> namesById) {
+    final value = stored?.trim() ?? '';
+    if (value.isEmpty) return null;
+    if (namesById.containsKey(value)) return value;
+    final lower = value.toLowerCase();
+    for (final entry in namesById.entries) {
+      if (entry.value.trim().toLowerCase() == lower) return entry.key;
+    }
+    return value;
+  }
+
+  /// Menu entries for [options] (id → name), plus one for [selected] when it
+  /// is not among them: an inactive or deleted entry, or a value from older
+  /// data. Without it the dropdown would open blank (and assert in debug).
+  static List<DropdownMenuItem<String>> _menu(
+    Map<String, String> options,
+    String? selected,
+  ) {
+    return [
+      for (final entry in options.entries)
+        DropdownMenuItem(
+          value: entry.key,
+          child: Text(entry.value, overflow: TextOverflow.ellipsis),
+        ),
+      if (selected != null &&
+          selected.isNotEmpty &&
+          !options.containsKey(selected))
+        DropdownMenuItem(
+          value: selected,
+          child: Text(selected, overflow: TextOverflow.ellipsis),
+        ),
+    ];
   }
 
   Future<void> _selectDate(BuildContext context, bool isPurchase) async {
@@ -144,13 +207,13 @@ class _EditItemScreenState extends State<EditItemScreen> {
         'description': _descriptionController.text.trim().isNotEmpty
             ? _descriptionController.text.trim()
             : FieldValue.delete(),
-        'quantity': _quantityController.text.trim().isNotEmpty
-            ? int.tryParse(_quantityController.text.trim())
-            : FieldValue.delete(),
+        'quantity': int.tryParse(_quantityController.text.trim()) ??
+            FieldValue.delete(),
         if (_selectedStatus != null) 'status': _selectedStatus,
-        if (_selectedLocationId != null) 'locationId': _selectedLocationId,
-        if (_purchaseDate != null) 'purchaseDate': _purchaseDate,
-        if (_warrantyExpiry != null) 'warrantyExpiry': _warrantyExpiry,
+        // A cleared location or date is removed, not silently kept.
+        'locationId': _selectedLocationId ?? FieldValue.delete(),
+        'purchaseDate': _purchaseDate ?? FieldValue.delete(),
+        'warrantyExpiry': _warrantyExpiry ?? FieldValue.delete(),
         'assetNumber': _assetNumberController.text.trim().isNotEmpty
             ? _assetNumberController.text.trim()
             : FieldValue.delete(),
@@ -164,10 +227,19 @@ class _EditItemScreenState extends State<EditItemScreen> {
         );
         Navigator.of(context).pop(true);
       }
+    } on ItemStateException catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(e.message)));
+      }
     } catch (e) {
+      debugPrint('Updating the item failed: $e');
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error updating item: $e')),
+          const SnackBar(
+            content: Text('Could not save the changes. Check your '
+                'connection and try again.'),
+          ),
         );
       }
     } finally {
@@ -260,19 +332,20 @@ class _EditItemScreenState extends State<EditItemScreen> {
             children: [
               // Category
               DropdownButtonFormField<String>(
+                key: ValueKey('category-$_listsLoaded'),
                 initialValue: _selectedCategoryId,
                 isExpanded: true,
                 decoration: const InputDecoration(
                   labelText: 'Category *',
                 ),
-                items: _categories
-                    .where((c) => c.isActive)
-                    .map((category) => DropdownMenuItem(
-                          value: category.id,
-                          child: Text(category.name,
-                              overflow: TextOverflow.ellipsis),
-                        ))
-                    .toList(),
+                items: _menu(
+                  {
+                    for (final c in _categories)
+                      if (c.isActive || c.id == _selectedCategoryId)
+                        c.id: c.name,
+                  },
+                  _selectedCategoryId,
+                ),
                 onChanged: (value) =>
                     setState(() => _selectedCategoryId = value),
                 validator: (value) {
@@ -286,19 +359,20 @@ class _EditItemScreenState extends State<EditItemScreen> {
 
               // Department
               DropdownButtonFormField<String>(
+                key: ValueKey('department-$_listsLoaded'),
                 initialValue: _selectedDepartmentId,
                 isExpanded: true,
                 decoration: const InputDecoration(
                   labelText: 'Department *',
                 ),
-                items: _departments
-                    .where((d) => d.isActive)
-                    .map((dept) => DropdownMenuItem(
-                          value: dept.id,
-                          child:
-                              Text(dept.name, overflow: TextOverflow.ellipsis),
-                        ))
-                    .toList(),
+                items: _menu(
+                  {
+                    for (final d in _departments)
+                      if (d.isActive || d.id == _selectedDepartmentId)
+                        d.id: d.name,
+                  },
+                  _selectedDepartmentId,
+                ),
                 onChanged: (value) =>
                     setState(() => _selectedDepartmentId = value),
                 validator: (value) {
@@ -312,6 +386,7 @@ class _EditItemScreenState extends State<EditItemScreen> {
 
               // Location
               DropdownButtonFormField<String>(
+                key: ValueKey('location-$_listsLoaded'),
                 initialValue: _selectedLocationId,
                 isExpanded: true,
                 decoration: const InputDecoration(
@@ -319,10 +394,10 @@ class _EditItemScreenState extends State<EditItemScreen> {
                 ),
                 items: [
                   const DropdownMenuItem(value: null, child: Text('None')),
-                  ..._locations.map((loc) => DropdownMenuItem(
-                        value: loc.id,
-                        child: Text(loc.name, overflow: TextOverflow.ellipsis),
-                      )),
+                  ..._menu(
+                    {for (final loc in _locations) loc.id: loc.name},
+                    _selectedLocationId,
+                  ),
                 ],
                 onChanged: (value) =>
                     setState(() => _selectedLocationId = value),
@@ -336,6 +411,15 @@ class _EditItemScreenState extends State<EditItemScreen> {
                   labelText: 'Quantity',
                 ),
                 keyboardType: TextInputType.number,
+                validator: (value) {
+                  final text = value?.trim() ?? '';
+                  if (text.isEmpty) return null;
+                  final quantity = int.tryParse(text);
+                  if (quantity == null || quantity < 0) {
+                    return 'Enter a whole number, 0 or more';
+                  }
+                  return null;
+                },
               ),
               const SizedBox(height: 16),
 

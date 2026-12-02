@@ -4,12 +4,23 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../models/firestore_models.dart';
 import '../../providers/data_providers.dart';
 import '../../providers/service_providers.dart';
+import '../../services/name_directory.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/permission_guard.dart';
 import '../../widgets/porcelain.dart';
 import '../../widgets/porcelain_form.dart';
 import '../../widgets/skeleton_list.dart';
+
+/// Category and department names for the ids on the cards. Loaded once per
+/// visit; includes inactive ones, since a pending item may point at one.
+final _approvalNamesProvider =
+    FutureProvider.autoDispose<NameDirectory>((ref) {
+  return NameDirectory.load(
+    catalog: ref.watch(catalogServiceProvider),
+    departments: ref.watch(departmentServiceProvider),
+  );
+});
 
 class ApprovalQueueScreen extends ConsumerWidget {
   const ApprovalQueueScreen({super.key});
@@ -49,6 +60,9 @@ class ApprovalQueueScreen extends ConsumerWidget {
     // so only approval-queue changes cause rebuilds, not the whole CatalogService.
     final approvalsAsync = ref.watch(pendingApprovalsProvider);
     final pending = approvalsAsync.valueOrNull?.length;
+    // Null until the names have loaded: the cards then show the asset id
+    // alone rather than flashing raw document ids.
+    final names = ref.watch(_approvalNamesProvider).valueOrNull;
 
     return Scaffold(
       body: SafeArea(
@@ -106,6 +120,7 @@ class ApprovalQueueScreen extends ConsumerWidget {
                           final item = items[index];
                           return _ApprovalCard(
                             item: item,
+                            names: names,
                             onApprove: () =>
                                 _handleDecision(context, ref, item, true),
                             onReject: () =>
@@ -125,25 +140,40 @@ class ApprovalQueueScreen extends ConsumerWidget {
   }
 }
 
+/// The grey line under an approval card's title: asset id, category name,
+/// department name. With [names] null (still loading) only the asset id is
+/// shown; a value that is not a known id is shown as stored, since older
+/// records hold a name there.
+@visibleForTesting
+String approvalCardDetails(InventoryItem item, NameDirectory? names) {
+  final category = names?.category(item.categoryId) ?? '';
+  final department = names?.department(item.departmentId) ?? '';
+  return [
+    item.assetId,
+    if (category.isNotEmpty) category,
+    if (department.isNotEmpty) department,
+  ].join(' · ');
+}
+
 class _ApprovalCard extends StatelessWidget {
   const _ApprovalCard({
     required this.item,
+    required this.names,
     required this.onApprove,
     required this.onReject,
   });
 
   final InventoryItem item;
+
+  /// Null while the category and department names are still loading.
+  final NameDirectory? names;
   final VoidCallback onApprove;
   final VoidCallback onReject;
 
   @override
   Widget build(BuildContext context) {
     final added = item.createdAt;
-    final details = [
-      item.assetId,
-      if (item.categoryId.trim().isNotEmpty) item.categoryId,
-      if (item.departmentId.trim().isNotEmpty) item.departmentId,
-    ].join(' \u00b7 ');
+    final details = approvalCardDetails(item, names);
 
     return PorcelainCard(
       child: Column(

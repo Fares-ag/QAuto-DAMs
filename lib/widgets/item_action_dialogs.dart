@@ -4,16 +4,34 @@ import 'package:provider/provider.dart';
 
 import '../models/firestore_models.dart';
 import '../services/firebase_services.dart';
+import '../utils/dispose_later.dart';
 import 'porcelain_form.dart';
 import 'styled_action_dialog.dart';
 
 class ItemActionDialogs {
+  /// What to tell the user when a save fails: the reason when it is one they
+  /// can act on, never a raw exception.
+  static String _saveFailed(Object error) {
+    if (error is ItemStateException) return error.message;
+    debugPrint('Item action failed: $error');
+    if (error is FirebaseException && error.code == 'permission-denied') {
+      return 'Your account is not allowed to change this item.';
+    }
+    return 'Could not save. Check your connection and try again.';
+  }
+
   static Future<void> showEditShelfLifeDialog(
     BuildContext context,
     InventoryItem item,
   ) async {
+    final storedShelfLife =
+        item.customFields?['shelfLife']?.toString().trim() ?? '';
     final shelfLifeController = TextEditingController(
-      text: item.customFields?['shelfLife']?.toString() ?? '',
+      text: storedShelfLife.isNotEmpty
+          ? storedShelfLife
+          : (item.shelfLifeYears != null
+              ? '${item.shelfLifeYears} years'
+              : ''),
     );
     final expiryDateController = TextEditingController(
       text: item.customFields?['expiryDate']?.toString() ?? '',
@@ -87,16 +105,16 @@ class ItemActionDialogs {
       } catch (e) {
         if (context.mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Error: $e')),
+            SnackBar(content: Text(_saveFailed(e))),
           );
         }
       } finally {
-        shelfLifeController.dispose();
-        expiryDateController.dispose();
+        disposeAfterClosing([shelfLifeController]);
+        disposeAfterClosing([expiryDateController]);
       }
     } else {
-      shelfLifeController.dispose();
-      expiryDateController.dispose();
+      disposeAfterClosing([shelfLifeController]);
+      disposeAfterClosing([expiryDateController]);
     }
   }
 
@@ -145,7 +163,7 @@ class ItemActionDialogs {
 
     if (result == true) {
       if (!context.mounted) {
-        controller.dispose();
+        disposeAfterClosing([controller]);
         return false;
       }
       try {
@@ -165,15 +183,15 @@ class ItemActionDialogs {
       } catch (e) {
         if (context.mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Error: $e')),
+            SnackBar(content: Text(_saveFailed(e))),
           );
         }
         return false;
       } finally {
-        controller.dispose();
+        disposeAfterClosing([controller]);
       }
     } else {
-      controller.dispose();
+      disposeAfterClosing([controller]);
       return false;
     }
   }
@@ -182,10 +200,25 @@ class ItemActionDialogs {
     BuildContext context,
     InventoryItem item,
   ) async {
+    const conditions = {
+      'excellent': 'Excellent',
+      'good': 'Good',
+      'fair': 'Fair',
+      'poor': 'Poor',
+      'damaged': 'Damaged',
+    };
     final conditionController = TextEditingController(
-      text: item.customFields?['condition']?.toString() ?? '',
+      text: item.customFields?['conditionNotes']?.toString() ?? '',
     );
-    String? selectedCondition = item.customFields?['condition']?.toString();
+    final storedCondition =
+        item.customFields?['condition']?.toString().trim() ?? '';
+    // Stored values are matched ignoring case ("Good" set in the admin
+    // portal is "good" here).
+    String? selectedCondition = storedCondition.isEmpty
+        ? null
+        : (conditions.containsKey(storedCondition.toLowerCase())
+            ? storedCondition.toLowerCase()
+            : storedCondition);
 
     final result = await StyledActionDialog.show<bool>(
       context: context,
@@ -198,12 +231,17 @@ class ItemActionDialogs {
             decoration: StyledActionDialog.fieldDecoration(
               labelText: 'Condition',
             ),
-            items: const [
-              DropdownMenuItem(value: 'excellent', child: Text('Excellent')),
-              DropdownMenuItem(value: 'good', child: Text('Good')),
-              DropdownMenuItem(value: 'fair', child: Text('Fair')),
-              DropdownMenuItem(value: 'poor', child: Text('Poor')),
-              DropdownMenuItem(value: 'damaged', child: Text('Damaged')),
+            items: [
+              for (final entry in conditions.entries)
+                DropdownMenuItem(value: entry.key, child: Text(entry.value)),
+              // A condition typed elsewhere that is not in the list stays
+              // selectable instead of leaving the field blank.
+              if (selectedCondition != null &&
+                  !conditions.containsKey(selectedCondition))
+                DropdownMenuItem(
+                  value: selectedCondition,
+                  child: Text(selectedCondition),
+                ),
             ],
             onChanged: (value) => selectedCondition = value,
           ),
@@ -233,10 +271,12 @@ class ItemActionDialogs {
       if (!context.mounted) return;
       try {
         final catalog = context.read<CatalogService>();
+        final notes = conditionController.text.trim();
         await catalog.updateItem(item.id, {
-          'customFields.condition':
-              selectedCondition ?? conditionController.text.trim(),
-          'customFields.conditionNotes': conditionController.text.trim(),
+          if (selectedCondition != null)
+            'customFields.condition': selectedCondition,
+          'customFields.conditionNotes':
+              notes.isEmpty ? FieldValue.delete() : notes,
         });
         if (context.mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
@@ -246,14 +286,14 @@ class ItemActionDialogs {
       } catch (e) {
         if (context.mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Error: $e')),
+            SnackBar(content: Text(_saveFailed(e))),
           );
         }
       } finally {
-        conditionController.dispose();
+        disposeAfterClosing([conditionController]);
       }
     } else {
-      conditionController.dispose();
+      disposeAfterClosing([conditionController]);
     }
   }
 
@@ -288,7 +328,7 @@ class ItemActionDialogs {
                 final picked = await showDatePicker(
                   context: context,
                   initialDate: warrantyExpiry ?? DateTime.now(),
-                  firstDate: DateTime.now(),
+                  firstDate: DateTime(2000),
                   lastDate: DateTime.now().add(const Duration(days: 365 * 10)),
                 );
                 if (picked != null) {
@@ -320,9 +360,7 @@ class ItemActionDialogs {
         final updates = <String, dynamic>{
           'customFields.warrantyProvider': providerController.text.trim(),
         };
-        if (warrantyExpiry != null) {
-          updates['warrantyExpiry'] = warrantyExpiry;
-        }
+        updates['warrantyExpiry'] = warrantyExpiry ?? FieldValue.delete();
         await catalog.updateItem(item.id, updates);
         if (context.mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
@@ -332,14 +370,14 @@ class ItemActionDialogs {
       } catch (e) {
         if (context.mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Error: $e')),
+            SnackBar(content: Text(_saveFailed(e))),
           );
         }
       } finally {
-        providerController.dispose();
+        disposeAfterClosing([providerController]);
       }
     } else {
-      providerController.dispose();
+      disposeAfterClosing([providerController]);
     }
   }
 
@@ -388,7 +426,9 @@ class ItemActionDialogs {
                 child: const Text('Cancel'),
               ),
               FilledButton(
-                onPressed: () => Navigator.pop(context, true),
+                onPressed: nextMaintenance == null
+                    ? null
+                    : () => Navigator.pop(context, true),
                 child: const Text('Schedule'),
               ),
             ]),
@@ -402,15 +442,13 @@ class ItemActionDialogs {
       if (!context.mounted) return;
       try {
         final catalog = context.read<CatalogService>();
+        final notes = notesController.text.trim();
         final updates = <String, dynamic>{
-          'customFields.lastMaintenance': DateTime.now().toIso8601String(),
-          'customFields.maintenanceNotes': notesController.text.trim(),
-          if (nextMaintenance != null)
-            'customFields.nextMaintenance': nextMaintenance!.toIso8601String(),
+          'nextMaintenanceDate': nextMaintenance,
+          // Replaced by the field above; an old text copy would only confuse.
+          'customFields.nextMaintenance': FieldValue.delete(),
+          if (notes.isNotEmpty) 'customFields.maintenanceNotes': notes,
         };
-        if (nextMaintenance != null) {
-          updates['lastServicedAt'] = DateTime.now();
-        }
         await catalog.updateItem(item.id, updates);
         if (context.mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
@@ -420,14 +458,14 @@ class ItemActionDialogs {
       } catch (e) {
         if (context.mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Error: $e')),
+            SnackBar(content: Text(_saveFailed(e))),
           );
         }
       } finally {
-        notesController.dispose();
+        disposeAfterClosing([notesController]);
       }
     } else {
-      notesController.dispose();
+      disposeAfterClosing([notesController]);
     }
   }
 
@@ -520,16 +558,16 @@ class ItemActionDialogs {
       } catch (e) {
         if (context.mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Error: $e')),
+            SnackBar(content: Text(_saveFailed(e))),
           );
         }
       } finally {
-        titleController.dispose();
-        notesController.dispose();
+        disposeAfterClosing([titleController]);
+        disposeAfterClosing([notesController]);
       }
     } else {
-      titleController.dispose();
-      notesController.dispose();
+      disposeAfterClosing([titleController]);
+      disposeAfterClosing([notesController]);
     }
   }
 }

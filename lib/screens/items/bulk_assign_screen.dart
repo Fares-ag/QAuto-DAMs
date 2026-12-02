@@ -37,6 +37,9 @@ class _BulkAssignScreenState extends State<BulkAssignScreen> {
     }).toList();
   }
 
+  /// Department id → name (inactive ones included), for the rows.
+  Map<String, String> _departmentNames = const {};
+
   @override
   void initState() {
     super.initState();
@@ -59,21 +62,29 @@ class _BulkAssignScreenState extends State<BulkAssignScreen> {
       final deptService = context.read<DepartmentService>();
       final staffService = context.read<StaffService>();
 
-      final items = await catalog.listItems(limit: 1000);
-      final departments =
-          await deptService.listDepartments(includeInactive: false);
+      // Every item, not just the first 1000 by name.
+      final items = await catalog.listAllItems();
+      final allDepartments =
+          await deptService.listDepartments(includeInactive: true);
       final staff = await staffService.listStaff(activeOnly: true);
 
       if (!mounted) return;
       setState(() {
         _items = items;
-        _departments = departments;
+        // Only active departments can be assigned to; the names of all of
+        // them are kept so each row can say where the item is now.
+        _departments = allDepartments.where((d) => d.isActive).toList();
+        _departmentNames = {for (final d in allDepartments) d.id: d.name};
         _staff = staff;
       });
     } catch (e) {
+      debugPrint('Bulk assign: loading failed: $e');
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error loading data: $e')),
+          const SnackBar(
+            content: Text('Could not load the items. Check your connection '
+                'and try again.'),
+          ),
         );
       }
     } finally {
@@ -186,6 +197,9 @@ class _BulkAssignScreenState extends State<BulkAssignScreen> {
                             padding: const EdgeInsets.only(bottom: 10),
                             child: _SelectableItemRow(
                               item: item,
+                              departmentName:
+                                  _departmentNames[item.departmentId.trim()] ??
+                                      item.departmentId.trim(),
                               selected: _selectedItemIds.contains(item.id),
                               onTap: () => _toggleItem(item.id),
                             ),
@@ -295,11 +309,15 @@ class _BulkAssignScreenState extends State<BulkAssignScreen> {
 class _SelectableItemRow extends StatelessWidget {
   const _SelectableItemRow({
     required this.item,
+    required this.departmentName,
     required this.selected,
     required this.onTap,
   });
 
   final InventoryItem item;
+
+  /// The item's current department by name (empty when it has none).
+  final String departmentName;
   final bool selected;
   final VoidCallback onTap;
 
@@ -307,7 +325,7 @@ class _SelectableItemRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final details = [
       item.assetId,
-      if (item.departmentId.trim().isNotEmpty) item.departmentId,
+      if (departmentName.isNotEmpty) departmentName,
     ].join(' \u2022 ');
     return Semantics(
       button: true,

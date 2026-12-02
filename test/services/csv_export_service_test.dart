@@ -73,5 +73,93 @@ void main() {
       final csv = CsvExportService.buildCsv(const [item]);
       expect(csv, contains(',cat1,dep1,'));
     });
+
+    test('prints location and assignee names, and dates without a time', () {
+      final dated = InventoryItem(
+        id: 'doc2',
+        assetId: 'QA-0002',
+        name: 'Laptop',
+        categoryId: 'cat1',
+        departmentId: 'dep1',
+        status: 'active',
+        quantity: 1,
+        locationId: 'loc-b',
+        assignedTo: 'staff-ahmed',
+        purchaseDate: DateTime(2023, 2, 2, 3),
+        warrantyExpiry: DateTime(2026, 12, 31, 23, 59, 59),
+      );
+      final csv = CsvExportService.buildCsv(
+        [dated],
+        locationNames: const {'loc-b': 'Building B'},
+        assigneeNames: const {'staff-ahmed': 'Ahmed Ali'},
+      );
+      final row = csv.substring(1).split('\r\n')[1];
+      expect(
+        row,
+        'QA-0002,Laptop,cat1,dep1,active,1,,Building B,Ahmed Ali,'
+        '2023-02-02,2026-12-31,,',
+      );
+      expect(row, isNot(contains('loc-b')));
+      expect(row, isNot(contains('staff-ahmed')));
+      expect(row, isNot(contains('T03:00')));
+    });
+
+    test('keeps a typed name where an id belongs', () {
+      const typed = InventoryItem(
+        id: 'doc3',
+        assetId: 'QA-0003',
+        name: 'Van',
+        categoryId: 'cat1',
+        departmentId: 'dep1',
+        locationId: 'Yard',
+        assignedTo: 'Khalid',
+      );
+      final csv = CsvExportService.buildCsv(
+        const [typed],
+        locationNames: const {'loc-b': 'Building B'},
+        assigneeNames: const {'staff-ahmed': 'Ahmed Ali'},
+      );
+      expect(csv, contains(',Yard,Khalid,'));
+    });
+
+    test('a name still gets the formula guard and quoting', () {
+      const risky = InventoryItem(
+        id: 'doc4',
+        assetId: 'QA-0004',
+        name: 'Van',
+        categoryId: 'cat1',
+        departmentId: 'dep1',
+        locationId: 'loc-b',
+        assignedTo: 'staff-x',
+      );
+      final csv = CsvExportService.buildCsv(
+        const [risky],
+        locationNames: const {'loc-b': 'Yard, north'},
+        assigneeNames: const {'staff-x': '=cmd'},
+      );
+      expect(csv, contains(',"Yard, north",\'=cmd,'));
+    });
+  });
+
+  group('CsvExportService.formatDate', () {
+    test('is empty for no date', () {
+      expect(CsvExportService.formatDate(null), '');
+    });
+
+    test('is the local calendar day, zero-padded', () {
+      expect(CsvExportService.formatDate(DateTime(2023, 2, 2, 3)),
+          '2023-02-02');
+      expect(CsvExportService.formatDate(DateTime(2024, 11, 9)), '2024-11-09');
+    });
+
+    test('a UTC instant is written as its local day', () {
+      final utc = DateTime.utc(2023, 2, 1, 21, 30);
+      final local = utc.toLocal();
+      expect(
+        CsvExportService.formatDate(utc),
+        '${local.year}-${local.month.toString().padLeft(2, '0')}-'
+        '${local.day.toString().padLeft(2, '0')}',
+      );
+    });
   });
 }

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../navigation/app_router.dart';
+import '../../navigation/available_routes.dart';
 import '../../providers/permission_providers.dart';
 import '../../providers/service_providers.dart';
 import '../../services/auth_session_service.dart';
@@ -70,14 +71,17 @@ class ProfileScreen extends ConsumerWidget {
                     MaterialPageRoute(builder: (_) => const SettingsScreen()),
                   ),
                 ),
-                AdminOnly(
-                  child: PorcelainMenuRow(
-                    icon: Icons.dashboard_customize_outlined,
-                    title: 'Super Admin Dashboard',
-                    onTap: () => Navigator.of(context)
-                        .pushNamed(AppRouter.superAdminRoute),
+                // Only where the running app has that page (the Operator
+                // app does not).
+                if (AvailableRoutes.of(context).has(AppRouter.superAdminRoute))
+                  AdminOnly(
+                    child: PorcelainMenuRow(
+                      icon: Icons.dashboard_customize_outlined,
+                      title: 'Super Admin Dashboard',
+                      onTap: () => Navigator.of(context)
+                          .pushNamed(AppRouter.superAdminRoute),
+                    ),
                   ),
-                ),
               ],
             ),
             const SizedBox(height: 26),

@@ -262,7 +262,7 @@ class _FinanceEditItemScreenState extends State<FinanceEditItemScreen> {
                 decoration: const InputDecoration(
                   labelText: 'Purchase Price',
                   hintText: '0.00',
-                  prefixText: '\$ ',
+                  prefixText: 'QAR ',
                   helperText: 'Original purchase price',
                 ),
                 keyboardType:
@@ -288,7 +288,7 @@ class _FinanceEditItemScreenState extends State<FinanceEditItemScreen> {
                 decoration: const InputDecoration(
                   labelText: 'Current Value',
                   hintText: '0.00',
-                  prefixText: '\$ ',
+                  prefixText: 'QAR ',
                   helperText: 'Current market/depreciated value',
                 ),
                 keyboardType:

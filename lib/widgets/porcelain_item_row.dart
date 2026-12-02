@@ -20,10 +20,13 @@ class ItemRowSummary {
 
   /// Builds the summary for [item] at [now]. [place] is the resolved
   /// department or location name shown for items that are not checked out.
+  /// [assignee] is the name to show for `assignedTo`, which usually holds a
+  /// staff id; without it the stored value is shown.
   factory ItemRowSummary.of(
     InventoryItem item, {
     required DateTime now,
     String place = '',
+    String? assignee,
   }) {
     if (item.isCheckedOut) {
       final overdue = item.isOverdueAt(now);
@@ -41,12 +44,16 @@ class ItemRowSummary {
       );
     }
 
-    final assignee = item.assignedTo?.trim() ?? '';
+    final storedAssignee = item.assignedTo?.trim() ?? '';
+    final assigneeName = assignee?.trim() ?? '';
+    final shownAssignee = storedAssignee.isEmpty
+        ? ''
+        : (assigneeName.isNotEmpty ? assigneeName : storedAssignee);
     final trimmedPlace = place.trim();
     final parts = <String>[
       if (item.assetId.trim().isNotEmpty) item.assetId.trim(),
-      if (assignee.isNotEmpty)
-        'Assigned to $assignee'
+      if (shownAssignee.isNotEmpty)
+        'Assigned to $shownAssignee'
       else if (trimmedPlace.isNotEmpty)
         trimmedPlace,
     ];
@@ -54,7 +61,7 @@ class ItemRowSummary {
     final status = ItemStatus.normalize(item.status);
     final String label;
     final PorcelainPillTone tone;
-    if (status == ItemStatus.active && assignee.isEmpty) {
+    if (status == ItemStatus.active && storedAssignee.isEmpty) {
       // In service, nobody has it: this is the one outlined state.
       label = 'Available';
       tone = PorcelainPillTone.outline;
@@ -128,6 +135,7 @@ class PorcelainItemRow extends StatelessWidget {
     required this.item,
     required this.onTap,
     this.place = '',
+    this.assignee,
     this.image,
     this.now,
   });
@@ -138,6 +146,9 @@ class PorcelainItemRow extends StatelessWidget {
   /// Department or location name for the second line.
   final String place;
 
+  /// Name of the person the item is assigned to (see [ItemRowSummary.of]).
+  final String? assignee;
+
   /// Item photo for the tile; null shows the neutral icon.
   final Widget? image;
 
@@ -146,8 +157,12 @@ class PorcelainItemRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final summary =
-        ItemRowSummary.of(item, now: now ?? DateTime.now(), place: place);
+    final summary = ItemRowSummary.of(
+      item,
+      now: now ?? DateTime.now(),
+      place: place,
+      assignee: assignee,
+    );
     final ink = summary.overdue;
     final name = item.name.trim().isEmpty ? 'Unnamed item' : item.name;
 
@@ -215,6 +230,7 @@ class PorcelainItemGridCard extends StatelessWidget {
     required this.item,
     required this.onTap,
     this.place = '',
+    this.assignee,
     this.image,
     this.now,
   });
@@ -222,6 +238,7 @@ class PorcelainItemGridCard extends StatelessWidget {
   final InventoryItem item;
   final VoidCallback onTap;
   final String place;
+  final String? assignee;
 
   /// Item photo, sized to cover the top of the card; null shows an icon.
   final Widget? image;
@@ -229,8 +246,12 @@ class PorcelainItemGridCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final summary =
-        ItemRowSummary.of(item, now: now ?? DateTime.now(), place: place);
+    final summary = ItemRowSummary.of(
+      item,
+      now: now ?? DateTime.now(),
+      place: place,
+      assignee: assignee,
+    );
     final ink = summary.overdue;
     final name = item.name.trim().isEmpty ? 'Unnamed item' : item.name;
 

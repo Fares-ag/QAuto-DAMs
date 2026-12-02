@@ -57,6 +57,9 @@ class _AllItemsScreenState extends State<AllItemsScreen> {
   List<Department> _departments = [];
   List<Category> _categories = [];
   Map<String, Department> _deptMap = {};
+
+  /// Staff id → name, for "Assigned to …" (the item stores the id).
+  Map<String, String> _staffNames = const {};
   Map<String, Department> _deptNameMapLower = {};
   Map<String, Category> _catMap = {};
   Map<String, Category> _catNameMapLower = {};
@@ -106,14 +109,25 @@ class _AllItemsScreenState extends State<AllItemsScreen> {
     final catalog = context.read<CatalogService>();
 
     try {
+      final staffService = context.read<StaffService>();
+      // Inactive departments included, so their items show a name.
       final departments =
-          await deptService.listDepartments(includeInactive: false);
+          await deptService.listDepartments(includeInactive: true);
       final categories = await catalog.listCategories();
+      var staffNames = const <String, String>{};
+      try {
+        final staff = await staffService.listStaff(activeOnly: false);
+        staffNames = {for (final s in staff) s.id: s.displayName};
+      } catch (e) {
+        debugPrint('All assets: staff names not loaded: $e');
+      }
       if (!mounted) return;
 
       setState(() {
-        _departments = departments;
+        // Only active departments are offered as a filter.
+        _departments = departments.where((d) => d.isActive).toList();
         _categories = categories;
+        _staffNames = staffNames;
         _deptMap = {for (final d in departments) d.id: d};
         _deptNameMapLower = {
           for (final d in departments) d.name.trim().toLowerCase(): d
@@ -399,6 +413,10 @@ class _AllItemsScreenState extends State<AllItemsScreen> {
   }
 
   Future<void> _showSortDialog() async {
+    // The dialog edits its own copies; they reach the screen on Apply only,
+    // so Cancel really cancels.
+    var sortBy = _sortBy;
+    var sortAscending = _sortAscending;
     await showDialog(
       context: context,
       builder: (context) => StatefulBuilder(
@@ -410,32 +428,32 @@ class _AllItemsScreenState extends State<AllItemsScreen> {
               RadioListTile<String>(
                 title: const Text('Name'),
                 value: 'name',
-                groupValue: _sortBy,
-                onChanged: (value) => setState(() => _sortBy = value!),
+                groupValue: sortBy,
+                onChanged: (value) => setState(() => sortBy = value!),
               ),
               RadioListTile<String>(
                 title: const Text('Asset ID'),
                 value: 'assetId',
-                groupValue: _sortBy,
-                onChanged: (value) => setState(() => _sortBy = value!),
+                groupValue: sortBy,
+                onChanged: (value) => setState(() => sortBy = value!),
               ),
               RadioListTile<String>(
                 title: const Text('Status'),
                 value: 'status',
-                groupValue: _sortBy,
-                onChanged: (value) => setState(() => _sortBy = value!),
+                groupValue: sortBy,
+                onChanged: (value) => setState(() => sortBy = value!),
               ),
               RadioListTile<String>(
                 title: const Text('Purchase Date'),
                 value: 'purchaseDate',
-                groupValue: _sortBy,
-                onChanged: (value) => setState(() => _sortBy = value!),
+                groupValue: sortBy,
+                onChanged: (value) => setState(() => sortBy = value!),
               ),
               const Divider(),
               SwitchListTile(
                 title: const Text('Ascending'),
-                value: _sortAscending,
-                onChanged: (value) => setState(() => _sortAscending = value),
+                value: sortAscending,
+                onChanged: (value) => setState(() => sortAscending = value),
               ),
             ],
           ),
@@ -447,6 +465,8 @@ class _AllItemsScreenState extends State<AllItemsScreen> {
             FilledButton(
               onPressed: () {
                 Navigator.pop(context);
+                _sortBy = sortBy;
+                _sortAscending = sortAscending;
                 _sortItems();
               },
               child: const Text('Apply'),
@@ -639,6 +659,7 @@ class _AllItemsScreenState extends State<AllItemsScreen> {
           child: PorcelainItemRow(
             item: item,
             place: _placeLabelFor(item),
+            assignee: _staffNames[item.assignedTo?.trim() ?? ''],
             onTap: () async {
               await Navigator.of(context).pushNamed(
                 AppRouter.itemDetailsRoute,

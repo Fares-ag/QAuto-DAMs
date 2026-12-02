@@ -6,6 +6,8 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
 import '../models/firestore_models.dart';
+import '../models/item_status.dart';
+import 'name_directory.dart';
 
 class QuarterlyReportService {
   // Cover page: black/white
@@ -48,6 +50,9 @@ class QuarterlyReportService {
     PdfColor.fromInt(0xFFEC4899),
   ];
 
+  /// [names] supplies the staff names for the register's "Assigned To"
+  /// column (`assignedTo` stores a staff id); without it the stored value is
+  /// printed.
   Future<Uint8List> buildQuarterlyReport({
     required List<InventoryItem> items,
     required List<Department> departments,
@@ -55,6 +60,7 @@ class QuarterlyReportService {
     required int quarter,
     required int year,
     String companyName = 'Q Auto Inventory',
+    NameDirectory names = NameDirectory.empty,
   }) async {
     final doc = pw.Document(
       title: 'Q$quarter $year Asset Report',
@@ -109,6 +115,7 @@ class QuarterlyReportService {
       doc: doc,
       items: reportItems,
       deptMap: deptMap,
+      names: names,
       companyName: companyName,
       quarter: quarter,
       year: year,
@@ -141,6 +148,12 @@ class QuarterlyReportService {
       return acquired == null || acquired.toLocal().isBefore(nextQuarterStart);
     }).toList();
   }
+
+  /// The register's "Assigned To" text for [item]: the staff member's name,
+  /// the stored value when it is not a known staff id (imported rows hold a
+  /// typed name), or "-" when the item is not assigned.
+  static String assigneeLabel(InventoryItem item, NameDirectory names) =>
+      names.assignee(item.assignedTo, fallback: '-');
 
   // ──────────────────────────────────────────────
   // COVER PAGE
@@ -581,6 +594,7 @@ class QuarterlyReportService {
     required pw.Document doc,
     required List<InventoryItem> items,
     required Map<String, String> deptMap,
+    required NameDirectory names,
     required String companyName,
     required int quarter,
     required int year,
@@ -618,7 +632,7 @@ class QuarterlyReportService {
         _sanitize(_truncate(item.name, 24)),
         _sanitize(_truncate(deptDisplay, 20)),
         _sanitize((item.status ?? '-').toUpperCase()),
-        _sanitize(_truncate(item.assignedTo ?? '-', 16)),
+        _sanitize(_truncate(assigneeLabel(item, names), 16)),
         item.purchasePrice != null
             ? _sanitize(_formatCurrency(item.purchasePrice!))
             : '-',
@@ -1516,8 +1530,8 @@ class QuarterlyReportService {
           : _sanitize(rawType);
       typeBreakdown[type] = (typeBreakdown[type] ?? 0) + 1;
 
-      if (item.status?.toLowerCase() == 'active' ||
-          item.status?.toLowerCase() == 'available') {
+      // The same rule as the Complete assets PDF (AssetReportService).
+      if (ItemStatus.isActive(item.status)) {
         active++;
       }
       if (item.assignedTo != null && item.assignedTo!.isNotEmpty) {

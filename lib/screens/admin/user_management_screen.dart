@@ -409,6 +409,99 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
     }
   }
 
+  Future<void> _showSetPasswordDialog(AppUser user) async {
+    final passwordCtrl = TextEditingController();
+    final formKey = GlobalKey<FormState>();
+    final name = user.displayName.isNotEmpty ? user.displayName : user.email;
+
+    final confirmed = await showAdminDialog<bool>(
+      context: context,
+      title: 'Set password',
+      message:
+          'Sets a new sign-in password for $name. They are signed out '
+          'everywhere. Leave blank to generate a temporary password.',
+      builder: (dialogContext) => Form(
+        key: formKey,
+        child: AdminField(
+          label: 'New password (optional)',
+          child: TextFormField(
+            controller: passwordCtrl,
+            decoration: adminFieldDecoration(
+              helperText: 'At least 8 characters, or leave blank to generate',
+            ),
+            obscureText: true,
+            autofocus: true,
+            textInputAction: TextInputAction.done,
+            validator: (value) {
+              if (value != null && value.isNotEmpty && value.length < 8) {
+                return 'Password must be at least 8 characters';
+              }
+              return null;
+            },
+          ),
+        ),
+      ),
+      actions: (dialogContext) => [
+        TextButton(
+          onPressed: () => Navigator.pop(dialogContext, false),
+          child: const Text('Cancel'),
+        ),
+        AdminPrimaryButton(
+          label: 'Set password',
+          onPressed: () {
+            if (formKey.currentState?.validate() ?? false) {
+              Navigator.pop(dialogContext, true);
+            }
+          },
+        ),
+      ],
+    );
+
+    if (confirmed != true) {
+      passwordCtrl.dispose();
+      return;
+    }
+    if (!mounted) {
+      passwordCtrl.dispose();
+      return;
+    }
+
+    final supplied = passwordCtrl.text.trim();
+    passwordCtrl.dispose();
+    final userService = context.read<UserService>();
+    try {
+      final result = await userService.setPassword(
+        user.id,
+        password: supplied.isEmpty ? null : supplied,
+      );
+      if (!mounted) return;
+      if (result.temporaryPassword != null) {
+        await showProvisionedUserResultDialog(
+          context,
+          result,
+          email: user.email,
+          title: 'Password updated',
+        );
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Password updated for $name')),
+        );
+      }
+    } on UserProvisioningException catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(e.message)),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Failed to update password: $e')),
+        );
+      }
+    }
+  }
+
   Future<void> _setUserEnabled(AppUser user, {required bool enabled}) async {
     final userService = context.read<UserService>();
     if (!enabled) {
@@ -500,6 +593,9 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
                                     user.departmentId!
                                 : null,
                             onEdit: () => _showEditUserDialog(user),
+                            onSetPassword: user.id == currentUid
+                                ? null
+                                : () => _showSetPasswordDialog(user),
                             onToggle: (value) =>
                                 _setUserEnabled(user, enabled: value),
                           ),
@@ -540,6 +636,7 @@ class _UserRow extends StatelessWidget {
     required this.isSelf,
     required this.department,
     required this.onEdit,
+    required this.onSetPassword,
     required this.onToggle,
   });
 
@@ -547,6 +644,7 @@ class _UserRow extends StatelessWidget {
   final bool isSelf;
   final String? department;
   final VoidCallback onEdit;
+  final VoidCallback? onSetPassword;
   final ValueChanged<bool> onToggle;
 
   @override
@@ -576,6 +674,13 @@ class _UserRow extends StatelessWidget {
             // Never let an admin lock themselves out.
             onChanged: isSelf ? null : onToggle,
           ),
+        ),
+        AdminRowButton(
+          icon: Icons.password_rounded,
+          tooltip: isSelf
+              ? 'You cannot change your own password here'
+              : 'Set password',
+          onPressed: onSetPassword,
         ),
         AdminRowButton(
           icon: Icons.edit_outlined,

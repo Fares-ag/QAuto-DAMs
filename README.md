@@ -120,17 +120,17 @@ signature. Both need a connection, because the signature is uploaded first.
   `isAvailable`. These are written only by the check-in/out transaction.
 - Each hand-over and return adds a `history` row with the staff name, due
   date and `signatureUrl` (stored under `signatures/{itemId}/`).
-- **Checked-out items** (scan button menu) lists who has what; overdue and
-  due-soon returns also show on the Alerts tab. There are no push or email
-  notifications yet.
+- **Checked-out items** (Today → **See all** beside "Due back today") lists
+  who has what; overdue and due-soon returns also show on the Alerts tab.
+  There are no push or email notifications yet.
 
 ## Stocktake
 
-**Stocktake** (scan button menu, needs `manage_items`) counts a location or
-department by scanning: each code is marked found, already counted, or
-unexpected (belongs elsewhere), and the report lists what is missing, with a
-CSV export. Progress is saved to `stocktakes/{id}` as you scan, so a count
-can be resumed after closing the app.
+**Stocktake** (Today → Shortcuts → **Stocktake**, needs `manage_items`) counts
+a location or department by scanning: each code is marked found, already
+counted, or unexpected (belongs elsewhere), and the report lists what is
+missing, with a CSV export. Progress is saved to `stocktakes/{id}` as you
+scan, so a count can be resumed after closing the app.
 
 ## How access works
 

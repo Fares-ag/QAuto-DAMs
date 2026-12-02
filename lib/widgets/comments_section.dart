@@ -22,6 +22,29 @@ class _CommentsSectionState extends State<CommentsSection> {
   final _commentController = TextEditingController();
   bool _isAdding = false;
 
+  // Opened once: a new stream on every build would flash the spinner each
+  // time the page rebuilds (for example right after sending).
+  late final Stream<List<Comment>> _comments =
+      context.read<CommentService>().watchComments(widget.itemId);
+
+  /// The name to show for a comment's author. Older comments carry only the
+  /// author's account id, which means nothing to a reader.
+  static String authorLabel(Comment comment, User? me) {
+    final stored = comment.authorName?.trim() ?? '';
+    if (stored.isNotEmpty) return stored;
+    if (me != null && comment.authorId == me.uid) {
+      return _nameOf(me) ?? 'You';
+    }
+    return 'Team member';
+  }
+
+  static String? _nameOf(User user) {
+    final display = user.displayName?.trim() ?? '';
+    if (display.isNotEmpty) return display;
+    final email = user.email?.trim() ?? '';
+    return email.isEmpty ? null : email.split('@').first;
+  }
+
   Future<void> _addComment() async {
     if (_commentController.text.trim().isEmpty) return;
     
@@ -34,6 +57,7 @@ class _CommentsSectionState extends State<CommentsSection> {
         entityId: widget.itemId,
         entityType: 'item',
         authorId: user?.uid ?? user?.email ?? 'anonymous',
+        authorName: user == null ? null : _nameOf(user),
         content: _commentController.text.trim(),
         createdAt: DateTime.now(),
       );
@@ -45,9 +69,12 @@ class _CommentsSectionState extends State<CommentsSection> {
         );
       }
     } catch (e) {
+      debugPrint('Adding a comment failed: $e');
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error adding comment: $e')),
+          const SnackBar(
+            content: Text('Could not add the comment. Please try again.'),
+          ),
         );
       }
     } finally {
@@ -65,13 +92,13 @@ class _CommentsSectionState extends State<CommentsSection> {
 
   @override
   Widget build(BuildContext context) {
-    final commentService = context.read<CommentService>();
-    
+    final me = FirebaseAuth.instance.currentUser;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         StreamBuilder<List<Comment>>(
-          stream: commentService.watchComments(widget.itemId),
+          stream: _comments,
           builder: (context, snapshot) {
             if (snapshot.connectionState == ConnectionState.waiting) {
               return const Center(child: CircularProgressIndicator());
@@ -94,8 +121,9 @@ class _CommentsSectionState extends State<CommentsSection> {
                         borderRadius: BorderRadius.circular(16),
                       ),
                       child: ListTile(
-                        leading: PorcelainAvatar(name: comment.authorId, size: 38),
-                        title: Text(comment.authorId),
+                        leading: PorcelainAvatar(
+                            name: authorLabel(comment, me), size: 38),
+                        title: Text(authorLabel(comment, me)),
                         subtitle: Text(comment.content),
                         trailing: Column(
                           mainAxisAlignment: MainAxisAlignment.center,

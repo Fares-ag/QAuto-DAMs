@@ -10,6 +10,7 @@ import 'package:q_auto_inventory/services/stocktake_service.dart';
 import 'package:q_auto_inventory/theme/app_theme.dart';
 import 'package:q_auto_inventory/navigation/app_router.dart'
     show ItemDetailArgs;
+import 'package:q_auto_inventory/navigation/available_routes.dart';
 import 'package:q_auto_inventory/navigation/permission_guard_wrapper.dart';
 import 'package:q_auto_inventory/screens/admin/category_management_screen.dart';
 import 'package:q_auto_inventory/screens/admin/excel_import_screen.dart';
@@ -36,6 +37,18 @@ class OperatorApp extends StatelessWidget {
   @visibleForTesting
   static Route<dynamic> generateRoute(RouteSettings settings) =>
       _OperatorRouter.onGenerateRoute(settings);
+
+  /// The named routes this app can open. Provided to the widget tree so the
+  /// shared Settings and Profile screens only link to pages that exist here
+  /// (departments, staff, system settings and the like live in the Admin
+  /// portal).
+  static const AvailableRoutes availableRoutes =
+      AvailableRoutes(_OperatorRouter.routeNames);
+
+  /// The names behind [availableRoutes], exposed so a test can check them
+  /// against the route table.
+  @visibleForTesting
+  static const Set<String> routeNames = _OperatorRouter.routeNames;
 
   @override
   Widget build(BuildContext context) {
@@ -65,6 +78,7 @@ class OperatorApp extends StatelessWidget {
           ),
         ),
         Provider.value(value: bootstrapper),
+        Provider<AvailableRoutes>.value(value: availableRoutes),
       ],
       child: MaterialApp(
         title: 'Inventory — Operator',
@@ -120,6 +134,24 @@ class _OperatorAuthWrapper extends StatelessWidget {
 // ── Operator router — operator-accessible routes only ────────────────────────
 
 class _OperatorRouter {
+  /// Every route name [onGenerateRoute] handles. Keep the two in step: a
+  /// test checks that each name here opens a page and that no other
+  /// Settings link does.
+  static const Set<String> routeNames = {
+    '/',
+    '/items',
+    '/items/add',
+    '/items/details',
+    '/approvals',
+    BulkQrPrintScreen.routeName,
+    StocktakeStartScreen.routeName,
+    '/reports',
+    '/settings',
+    '/admin/categories',
+    '/admin/import',
+    '/login',
+  };
+
   static Route<dynamic> onGenerateRoute(RouteSettings settings) {
     switch (settings.name) {
       case '/':

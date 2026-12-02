@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../models/firestore_models.dart';
 import '../theme/app_theme.dart';
 import '../services/firebase_services.dart';
+import '../utils/dispose_later.dart';
 import '../services/permission_service.dart';
 import '../utils/date_formatter.dart';
 import 'empty_state.dart';
@@ -65,6 +66,9 @@ class IssuesSectionState extends State<IssuesSection> {
   Future<void> _showAddIssueDialog() async {
     final titleController = TextEditingController();
     final descriptionController = TextEditingController();
+    // Set when Report is pressed with no title, so the form says why
+    // nothing happened.
+    final titleError = ValueNotifier<String?>(null);
 
     final result = await StyledActionDialog.show<bool>(
       context: context,
@@ -72,10 +76,14 @@ class IssuesSectionState extends State<IssuesSection> {
       content: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          TextField(
-            controller: titleController,
-            decoration: StyledActionDialog.fieldDecoration(
-              labelText: 'Title *',
+          ValueListenableBuilder<String?>(
+            valueListenable: titleError,
+            builder: (context, error, _) => TextField(
+              controller: titleController,
+              onChanged: (_) => titleError.value = null,
+              decoration: StyledActionDialog.fieldDecoration(
+                labelText: 'Title *',
+              ).copyWith(errorText: error),
             ),
           ),
           const SizedBox(height: 16),
@@ -97,6 +105,8 @@ class IssuesSectionState extends State<IssuesSection> {
           onPressed: () {
             if (titleController.text.trim().isNotEmpty) {
               Navigator.pop(context, true);
+            } else {
+              titleError.value = 'Give the issue a short title';
             }
           },
           child: const Text('Report'),
@@ -128,15 +138,19 @@ class IssuesSectionState extends State<IssuesSection> {
           );
         }
       } catch (e) {
+        debugPrint('Reporting the issue failed: $e');
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Error reporting issue: $e')),
+            const SnackBar(
+              content: Text('Could not report the issue. Check your '
+                  'connection and try again.'),
+            ),
           );
         }
       }
     }
-    titleController.dispose();
-    descriptionController.dispose();
+    disposeAfterClosing([titleController]);
+    disposeAfterClosing([descriptionController]);
   }
 
   Future<void> _resolveIssue(String issueId) async {

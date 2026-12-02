@@ -23,11 +23,16 @@ class ImageUploadWidget extends StatefulWidget {
     required this.itemId,
     this.currentImageUrl,
     this.onImageUploaded,
+    this.readOnly = false,
   });
 
   final String itemId;
   final String? currentImageUrl;
   final ValueChanged<String>? onImageUploaded;
+
+  /// Shows the photo without the upload buttons, for accounts that may not
+  /// change the item.
+  final bool readOnly;
 
   @override
   State<ImageUploadWidget> createState() => _ImageUploadWidgetState();
@@ -139,8 +144,9 @@ class _ImageUploadWidgetState extends State<ImageUploadWidget> {
             ),
           ),
         ),
-        const SizedBox(height: 16),
-        Wrap(
+        if (!widget.readOnly) const SizedBox(height: 16),
+        if (!widget.readOnly)
+          Wrap(
           alignment: WrapAlignment.center,
           spacing: 10,
           runSpacing: 10,

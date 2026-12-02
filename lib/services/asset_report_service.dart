@@ -6,9 +6,18 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
 import '../models/firestore_models.dart';
+import '../models/item_status.dart';
+import 'name_directory.dart';
 
 class AssetReportService {
-  Future<Uint8List> buildSummaryReport(List<InventoryItem> items) async {
+  /// Builds the Complete (or one department's) assets PDF.
+  ///
+  /// [names] turns the department and assignee ids an item stores into the
+  /// names people know; without it the stored values are printed.
+  Future<Uint8List> buildSummaryReport(
+    List<InventoryItem> items, {
+    NameDirectory names = NameDirectory.empty,
+  }) async {
     final doc = pw.Document();
 
     doc.addPage(
@@ -35,7 +44,7 @@ class AssetReportService {
           // Tables go straight into the MultiPage list so they can span pages.
           // Wrapping them in a Column makes layout loop forever once a table
           // is taller than one page.
-          ..._buildItemsTables(items),
+          ..._buildItemsTables(items, names),
         ],
       ),
     );
@@ -43,32 +52,53 @@ class AssetReportService {
     return doc.save();
   }
 
+  /// The three totals at the top of the report.
+  ///
+  /// "Active" uses [ItemStatus.isActive], the same rule as the quarterly
+  /// report, so legacy "available" and "Active" count too.
+  static ({int total, int active, int assigned}) summaryCounts(
+    List<InventoryItem> items,
+  ) {
+    return (
+      total: items.length,
+      active: items.where((item) => ItemStatus.isActive(item.status)).length,
+      assigned: items
+          .where((item) => (item.assignedTo ?? '').trim().isNotEmpty)
+          .length,
+    );
+  }
+
+  /// One table row: asset id, name, department, assigned to, status.
+  static List<String> itemRow(InventoryItem item, NameDirectory names) {
+    return [
+      item.assetId,
+      item.name,
+      names.department(item.departmentId, fallback: '-'),
+      names.assignee(item.assignedTo, fallback: '-'),
+      item.status ?? '-',
+    ];
+  }
+
   pw.Widget _buildSummary(List<InventoryItem> items) {
-    final total = items.length;
-    final active = items.where((item) => item.status == 'active').length;
-    final assigned = items.where((item) => item.assignedTo != null).length;
+    final counts = summaryCounts(items);
 
     return pw.Column(
       crossAxisAlignment: pw.CrossAxisAlignment.start,
       children: [
-        pw.Bullet(text: 'Total items: $total'),
-        pw.Bullet(text: 'Active: $active'),
-        pw.Bullet(text: 'Assigned: $assigned'),
+        pw.Bullet(text: 'Total items: ${counts.total}'),
+        pw.Bullet(text: 'Active: ${counts.active}'),
+        pw.Bullet(text: 'Assigned: ${counts.assigned}'),
       ],
     );
   }
 
-  List<pw.Widget> _buildItemsTables(List<InventoryItem> items) {
+  List<pw.Widget> _buildItemsTables(
+    List<InventoryItem> items,
+    NameDirectory names,
+  ) {
     const int chunkSize = 250;
-    final List<List<String>> data = items
-        .map((item) => [
-              item.assetId,
-              item.name,
-              item.departmentId,
-              item.assignedTo ?? '-',
-              item.status ?? '-',
-            ])
-        .toList();
+    final List<List<String>> data =
+        items.map((item) => itemRow(item, names)).toList();
 
     return [
       for (int i = 0; i < data.length; i += chunkSize)

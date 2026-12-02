@@ -63,6 +63,12 @@ class _ItemsScreenState extends ConsumerState<ItemsScreen> {
   List<Category> _categories = const [];
   // Cache department/category lookups for O(1) access instead of O(n) firstWhere
   Map<String, Department> _deptMap = {};
+
+  /// Staff id → name, for "Assigned to …" (the item stores the id).
+  Map<String, String> _staffNames = const {};
+
+  /// Lets a page change start the new page at its top.
+  final ScrollController _listController = ScrollController();
   Map<String, Category> _catMap = {};
   Map<String, Department> _deptNameMapLower = {};
   Map<String, Category> _catNameMapLower = {};
@@ -286,8 +292,10 @@ class _ItemsScreenState extends ConsumerState<ItemsScreen> {
       }
       if (dept != null && !_matchesDepartment(item, dept)) continue;
       if (cat != null && !_matchesCategory(item, cat)) continue;
+      // Through normalize, so older "available" rows count as active, the
+      // way their row label and the Available tile already treat them.
       if (statusLower != null &&
-          (item.status ?? '').toLowerCase() != statusLower) {
+          ItemStatus.normalize(item.status) != statusLower) {
         continue;
       }
       if (hasSearch) {
@@ -343,12 +351,22 @@ class _ItemsScreenState extends ConsumerState<ItemsScreen> {
       // Load in parallel for better performance
       final deptSvc = context.read<DepartmentService>();
       final catSvc = context.read<CatalogService>();
+      final staffSvc = context.read<StaffService>();
       final results = await Future.wait([
-        deptSvc.listDepartments(includeInactive: false),
+        // Inactive departments included: items may still belong to one, and
+        // their rows should show its name, not its id.
+        deptSvc.listDepartments(includeInactive: true),
         catSvc.listCategories(includeInactive: true),
       ]);
       final ds = results[0] as List<Department>;
       final cs = results[1] as List<Category>;
+      var staffNames = const <String, String>{};
+      try {
+        final staff = await staffSvc.listStaff(activeOnly: false);
+        staffNames = {for (final s in staff) s.id: s.displayName};
+      } catch (e) {
+        debugPrint('Items: staff names not loaded: $e');
+      }
       if (!context.mounted) return;
       // Build lookup maps for O(1) access
       final deptMap = <String, Department>{};
@@ -365,8 +383,10 @@ class _ItemsScreenState extends ConsumerState<ItemsScreen> {
       }
 
       setState(() {
-        _departments = ds;
+        // Only active departments are offered as a filter.
+        _departments = ds.where((d) => d.isActive).toList();
         _categories = cs;
+        _staffNames = staffNames;
         _deptMap = deptMap;
         _catMap = catMap;
         _deptNameMapLower = deptNameMapLower;
@@ -404,6 +424,12 @@ class _ItemsScreenState extends ConsumerState<ItemsScreen> {
     final byName = _deptNameMapLower[deptId.toLowerCase()];
     if (byName != null) return byName.name;
     return deptId;
+  }
+
+  /// The name for an item's assignee, or null to show what is stored.
+  String? _assigneeLabelFor(InventoryItem item) {
+    final stored = item.assignedTo?.trim() ?? '';
+    return stored.isEmpty ? null : _staffNames[stored];
   }
 
   String _categoryLabelFor(InventoryItem item) {
@@ -680,6 +706,7 @@ class _ItemsScreenState extends ConsumerState<ItemsScreen> {
     _searchDebounce?.cancel();
     _searchCtrl.removeListener(_onSearchChanged);
     _searchCtrl.dispose();
+    _listController.dispose();
     super.dispose();
   }
 
@@ -766,12 +793,15 @@ class _ItemsScreenState extends ConsumerState<ItemsScreen> {
                   );
                 }),
               ),
-              ListTile(
-                leading: const Icon(Icons.print_outlined),
-                title: const Text('Print QR codes'),
-                onTap: () => run(() {
-                  Navigator.of(context).pushNamed(BulkQrPrintScreen.routeName);
-                }),
+              ItemManagementOnly(
+                child: ListTile(
+                  leading: const Icon(Icons.print_outlined),
+                  title: const Text('Print QR codes'),
+                  onTap: () => run(() {
+                    Navigator.of(context)
+                        .pushNamed(BulkQrPrintScreen.routeName);
+                  }),
+                ),
               ),
               ItemManagementOnly(
                 child: ListTile(
@@ -818,10 +848,12 @@ class _ItemsScreenState extends ConsumerState<ItemsScreen> {
           tooltip: 'More actions',
           onPressed: _showActionsSheet,
         ),
-        PorcelainInkButton(
-          icon: Icons.add_rounded,
-          tooltip: 'Add item',
-          onPressed: () => Navigator.of(context).pushNamed('/items/add'),
+        ItemManagementOnly(
+          child: PorcelainInkButton(
+            icon: Icons.add_rounded,
+            tooltip: 'Add item',
+            onPressed: () => Navigator.of(context).pushNamed('/items/add'),
+          ),
         ),
       ],
     );
@@ -895,6 +927,7 @@ class _ItemsScreenState extends ConsumerState<ItemsScreen> {
     return RefreshIndicator(
       onRefresh: _refreshItems,
       child: CustomScrollView(
+        controller: _listController,
         // Keep ~1.5 viewports of items rendered above and below the visible
         // area so quick scrolls don't tear down image widgets and force a
         // re-decode when scrolling back. Pairs with memCacheWidth limits and
@@ -1028,12 +1061,16 @@ class _ItemsScreenState extends ConsumerState<ItemsScreen> {
                 message: _allLoaded
                     ? 'Try adjusting your filters or add a new item.'
                     : 'Still loading items, try again in a moment.',
-                action: _allLoaded
-                    ? FilledButton.icon(
-                        onPressed: () =>
-                            Navigator.of(context).pushNamed('/items/add'),
-                        icon: const Icon(Icons.add_rounded),
-                        label: const Text('Add First Item'),
+                // Offered only when the inventory itself is empty; with a
+                // search or filter on, "add" is not the way out.
+                action: _allLoaded && _rawItems.isEmpty
+                    ? ItemManagementOnly(
+                        child: FilledButton.icon(
+                          onPressed: () =>
+                              Navigator.of(context).pushNamed('/items/add'),
+                          icon: const Icon(Icons.add_rounded),
+                          label: const Text('Add First Item'),
+                        ),
                       )
                     : null,
               ),
@@ -1043,7 +1080,8 @@ class _ItemsScreenState extends ConsumerState<ItemsScreen> {
               padding: EdgeInsets.fromLTRB(hPad, 16, hPad, 0),
               sliver: SliverGrid(
                 gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: ResponsiveHelper.gridColumns(context),
+                  crossAxisCount:
+                      math.max(2, ResponsiveHelper.gridColumns(context)),
                   crossAxisSpacing: 12,
                   mainAxisSpacing: 12,
                   childAspectRatio:
@@ -1058,6 +1096,7 @@ class _ItemsScreenState extends ConsumerState<ItemsScreen> {
                       child: _ItemCard(
                         item: item,
                         departmentLabel: _placeLabelFor(item),
+                        assigneeLabel: _assigneeLabelFor(item),
                         onDetailClosed: () => _onItemDetailClosed(item.id),
                       ),
                     );
@@ -1091,6 +1130,7 @@ class _ItemsScreenState extends ConsumerState<ItemsScreen> {
                         child: _EnhancedItemCard(
                           item: item,
                           departmentLabel: _placeLabelFor(item),
+                          assigneeLabel: _assigneeLabelFor(item),
                           onDetailClosed: () => _onItemDetailClosed(item.id),
                         ),
                       ),
@@ -1126,7 +1166,11 @@ class _ItemsScreenState extends ConsumerState<ItemsScreen> {
               child: _PaginationBar(
                 currentPage: currentPage,
                 totalPages: totalPages,
-                onPageChanged: (page) => setState(() => _currentPage = page),
+                onPageChanged: (page) {
+                  setState(() => _currentPage = page);
+                  // Start the new page at its top, not at the pager.
+                  if (_listController.hasClients) _listController.jumpTo(0);
+                },
               ),
             ),
           SliverToBoxAdapter(child: SizedBox(height: bottomInset)),
@@ -1776,11 +1820,13 @@ class _ItemCard extends StatelessWidget {
   const _ItemCard({
     required this.item,
     required this.departmentLabel,
+    this.assigneeLabel,
     this.onDetailClosed,
   });
 
   final InventoryItem item;
   final String departmentLabel;
+  final String? assigneeLabel;
 
   /// Called after the item's detail page has been closed.
   final VoidCallback? onDetailClosed;
@@ -1790,6 +1836,7 @@ class _ItemCard extends StatelessWidget {
     return PorcelainItemGridCard(
       item: item,
       place: departmentLabel,
+      assignee: assigneeLabel,
       image: _itemPhoto(item, cacheWidth: 400),
       onTap: () async {
         await Navigator.of(context).push(
@@ -1808,11 +1855,13 @@ class _EnhancedItemCard extends StatelessWidget {
   const _EnhancedItemCard({
     required this.item,
     required this.departmentLabel,
+    this.assigneeLabel,
     this.onDetailClosed,
   });
 
   final InventoryItem item;
   final String departmentLabel;
+  final String? assigneeLabel;
 
   /// Called after the item's detail page has been closed.
   final VoidCallback? onDetailClosed;
@@ -1822,6 +1871,7 @@ class _EnhancedItemCard extends StatelessWidget {
     return PorcelainItemRow(
       item: item,
       place: departmentLabel,
+      assignee: assigneeLabel,
       image: _itemPhoto(item, cacheWidth: 160, size: 48),
       onTap: () async {
         await Navigator.of(context).push(

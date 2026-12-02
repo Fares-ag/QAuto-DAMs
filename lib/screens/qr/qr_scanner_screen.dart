@@ -1,11 +1,12 @@
-import 'dart:convert';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../navigation/app_router.dart';
 import '../../services/firebase_services.dart';
+import '../../utils/friendly_errors.dart';
+import '../../utils/item_code_lookup.dart';
+import '../../utils/qr_payload.dart';
 import '../../widgets/porcelain.dart';
 import '../../widgets/scanner_chrome.dart';
 import 'qr_scanner_impl_mobile.dart'
@@ -23,62 +24,52 @@ class _QrScannerScreenState extends State<QrScannerScreen> {
 
   Future<void> _handleScannedCode(String code) async {
     if (_isHandling) return;
+    // Item QR codes encode a JSON envelope
+    // ({"itemId":...,"assetId":...,"name":...}); anything else (an older
+    // label, a typed code) is a raw document id or asset id. Parsing also
+    // trims what was typed.
+    final payload = QrPayload.parse(code);
+    if (payload.raw.isEmpty) return;
     _isHandling = true;
     try {
-      final catalog = context.read<CatalogService>();
-
-      // Item QR codes encode a JSON envelope
-      // ({"itemId":...,"assetId":...,"name":...}), not a bare ID — decode
-      // it first, falling back to treating the whole scanned string as a
-      // legacy raw ID/search term if it isn't JSON.
-      String? itemId;
-      String? assetId;
-      try {
-        final decoded = jsonDecode(code);
-        if (decoded is Map<String, dynamic>) {
-          itemId = decoded['itemId'] as String?;
-          assetId = decoded['assetId'] as String?;
-        }
-      } catch (_) {
-        // Not JSON — fall through to legacy raw-code handling below.
-      }
-
-      final item = await catalog.getItem(itemId ?? code);
-
-      if (item != null && mounted) {
+      // Tries the code as a document id only when it can be one (a URL or
+      // "IT/0042" cannot), then always as an asset id.
+      final item = await findItemForPayload(
+        context.read<CatalogService>(),
+        payload,
+      );
+      if (!mounted) return;
+      if (item != null) {
         Navigator.of(context).pushReplacementNamed(
           AppRouter.itemDetailsRoute,
           arguments: ItemDetailArgs(item: item),
         );
         return;
       }
-
-      // Exact match on the asset ID. (The old fallback searched only the
-      // first 10 items by name and could open the wrong item on a partial
-      // match.)
-      final byAssetId = await catalog.findItemByAssetId(assetId ?? code);
-      if (byAssetId != null && mounted) {
-        Navigator.of(context).pushReplacementNamed(
-          AppRouter.itemDetailsRoute,
-          arguments: ItemDetailArgs(item: byAssetId),
-        );
-      } else if (mounted) {
-        await _showErrorDialog(
-          'Item not found',
-          itemId != null
-              ? 'This label belongs to an item that no longer exists '
-                  '(${assetId ?? itemId}). It may have been deleted.'
-              : 'No item found with code: $code',
-        );
-      }
+      await _showErrorDialog(
+        'Item not found',
+        payload.itemId != null
+            ? 'This label belongs to an item that no longer exists '
+                '(${payload.displayCode}). It may have been deleted.'
+            : 'No item found with code: ${_shorten(payload.displayCode)}',
+      );
     } catch (e) {
+      debugPrint('Scanner: could not look up "${payload.raw}": $e');
       if (mounted) {
-        await _showErrorDialog('Error', 'Failed to load item: $e');
+        await _showErrorDialog(
+          'Could not look up this code',
+          isConnectionError(e)
+              ? 'Check your connection and try again.'
+              : 'Something went wrong. Please try again.',
+        );
       }
     } finally {
       _isHandling = false;
     }
   }
+
+  static String _shorten(String code) =>
+      code.length <= 60 ? code : '${code.substring(0, 60)}…';
 
   Future<void> _showErrorDialog(String title, String message) {
     return showDialog<void>(

@@ -260,9 +260,12 @@ class CatalogService {
   }
 
   Future<void> updateCategory(Category category) async {
-    await _categories
-        .doc(category.id)
-        .set(category.toJson(), SetOptions(merge: true));
+    final data = <String, dynamic>{...category.toJson()};
+    // toJson leaves out an empty description, and a merge would then keep the
+    // old one: clear it explicitly.
+    final description = category.description?.trim() ?? '';
+    if (description.isEmpty) data['description'] = FieldValue.delete();
+    await _categories.doc(category.id).set(data, SetOptions(merge: true));
     _invalidateCategoryCache();
   }
 
@@ -288,16 +291,17 @@ class CatalogService {
       String? departmentId,
       String? categoryId,
       String? searchQuery}) async {
-    Query<Map<String, dynamic>> query = _items.orderBy('name'); // Add index for better performance
-    
+    // Not ordered by name on the server: that would leave out every item
+    // saved without a name. Sorted here instead.
     // Note: Items may be stored with 'department'/'departmentId' or 'category'/'categoryId' fields
     // Since we can't query multiple field names, we'll do client-side filtering
     // Cap limit to prevent excessive data loading
     final effectiveLimit = limit > 1000 ? 1000 : limit;
-    final snapshot = await query.limit(effectiveLimit).get();
+    final snapshot = await _items.limit(effectiveLimit).get();
     var items = snapshot.docs
         .map((doc) => InventoryItem.fromJson(doc.id, doc.data()))
-        .toList();
+        .toList()
+      ..sort(_byName);
 
     // Apply department filter client-side (items store department as name in departmentId field)
     if (departmentId != null && departmentId.isNotEmpty) {
@@ -331,7 +335,9 @@ class CatalogService {
 
   Stream<List<InventoryItem>> watchItems(
       {String? status, String? departmentId, String? categoryId}) {
-    Query<Map<String, dynamic>> query = _items.orderBy('name');
+    // Sorted by name here, not on the server, so an item saved without a
+    // name still appears (ordering by a field drops documents lacking it).
+    Query<Map<String, dynamic>> query = _items;
     if (status != null) {
       query = query.where('status', isEqualTo: status);
     }
@@ -344,13 +350,20 @@ class CatalogService {
     return query.snapshots().map(
           (snapshot) => snapshot.docs
               .map((doc) => InventoryItem.fromJson(doc.id, doc.data()))
-              .toList(),
+              .toList()
+            ..sort(_byName),
         );
   }
 
-  /// Server-side paginated listing ordered by name + document ID for stable pagination.
-  /// Optional filters on department/category.
-  /// Use [startAfterName] and [startAfterId] for cursor-based pagination.
+  static int _byName(InventoryItem a, InventoryItem b) {
+    final byName = a.name.toLowerCase().compareTo(b.name.toLowerCase());
+    return byName != 0 ? byName : a.id.compareTo(b.id);
+  }
+
+  /// One page of items, in document-id order (stable, and complete: it does
+  /// not skip items that lack a name). Optional filters on department and
+  /// category. Pass the last item's id as [startAfterId] for the next page;
+  /// [startAfterName] is no longer used.
   Future<List<InventoryItem>> listItemsPage({
     required int limit,
     String? departmentId,
@@ -358,19 +371,18 @@ class CatalogService {
     String? startAfterName,
     String? startAfterId,
   }) async {
-    Query<Map<String, dynamic>> query =
-        _items.orderBy('name').orderBy(FieldPath.documentId);
+    // Paged by document id, not by name: ordering by a field leaves out every
+    // document that lacks it, so an item saved without a name would never be
+    // listed anywhere. Callers sort what they show themselves.
+    Query<Map<String, dynamic>> query = _items.orderBy(FieldPath.documentId);
     if (departmentId != null && departmentId.isNotEmpty) {
       query = query.where('departmentId', isEqualTo: departmentId);
     }
     if (categoryId != null && categoryId.isNotEmpty) {
       query = query.where('categoryId', isEqualTo: categoryId);
     }
-    if (startAfterName != null &&
-        startAfterName.isNotEmpty &&
-        startAfterId != null &&
-        startAfterId.isNotEmpty) {
-      query = query.startAfter([startAfterName, startAfterId]);
+    if (startAfterId != null && startAfterId.isNotEmpty) {
+      query = query.startAfter([startAfterId]);
     }
     final snapshot = await query.limit(limit).get();
     return snapshot.docs
@@ -387,7 +399,7 @@ class CatalogService {
     String? categoryId,
   }) async {
     try {
-      Query<Map<String, dynamic>> query = _items.orderBy('name');
+      Query<Map<String, dynamic>> query = _items;
       if (departmentId != null && departmentId.isNotEmpty) {
         query = query.where('departmentId', isEqualTo: departmentId);
       }
@@ -397,7 +409,8 @@ class CatalogService {
       final snap = await query.get(const GetOptions(source: Source.cache));
       return snap.docs
           .map((d) => InventoryItem.fromJson(d.id, d.data()))
-          .toList();
+          .toList()
+        ..sort(_byName);
     } catch (_) {
       // Cache miss or unavailable - return empty so caller falls through to network.
       return const [];
@@ -508,7 +521,9 @@ class CatalogService {
       cursorName = lastItem.name;
       cursorId = lastItem.id;
     }
-    
+
+    // Pages arrive in document-id order; callers expect name order.
+    all.sort(_byName);
     return all;
   }
 
@@ -552,14 +567,27 @@ class CatalogService {
 
   /// Looks an item up by its exact asset id (as printed on labels / typed in
   /// manually). Returns null when no item has that id.
+  ///
+  /// Typed codes are matched as typed first, then in upper and lower case, so
+  /// "qa-2025-0007" finds "QA-2025-0007" (Firestore has no case-insensitive
+  /// match).
   Future<InventoryItem?> findItemByAssetId(String assetId) async {
     final trimmed = assetId.trim();
     if (trimmed.isEmpty) return null;
-    final snapshot =
-        await _items.where('assetId', isEqualTo: trimmed).limit(1).get();
-    if (snapshot.docs.isEmpty) return null;
-    final doc = snapshot.docs.first;
-    return InventoryItem.fromJson(doc.id, doc.data());
+    final candidates = <String>{
+      trimmed,
+      trimmed.toUpperCase(),
+      trimmed.toLowerCase(),
+    };
+    for (final candidate in candidates) {
+      final snapshot =
+          await _items.where('assetId', isEqualTo: candidate).limit(1).get();
+      if (snapshot.docs.isNotEmpty) {
+        final doc = snapshot.docs.first;
+        return InventoryItem.fromJson(doc.id, doc.data());
+      }
+    }
+    return null;
   }
 
   /// Creates an item. Throws [ItemStateException] when the asset id is
@@ -622,6 +650,17 @@ class CatalogService {
   /// append to a list. Fails with [ItemStateException] when the item has been
   /// deleted, instead of recreating it as an empty document.
   Future<void> updateItem(String id, Map<String, dynamic> updates) async {
+    final newAssetId = updates['assetId'];
+    if (newAssetId is String && newAssetId.trim().isNotEmpty) {
+      final clash = await _items
+          .where('assetId', isEqualTo: newAssetId.trim())
+          .limit(2)
+          .get();
+      if (clash.docs.any((doc) => doc.id != id)) {
+        throw ItemStateException(
+            'Asset ID "${newAssetId.trim()}" is already in use.');
+      }
+    }
     final writes = _toFieldPaths(updates);
     final fieldKeys =
         writes.keys.map((k) => k.toString()).where((k) => k != 'updatedAt').toList();
@@ -1161,6 +1200,13 @@ class HistoryService {
             : 'This item is already checked out to $holderName. '
                 'Check it in first.');
       }
+      if (!checkOut && !isCheckedOut) {
+        // Someone else returned it while this form was open: do not log a
+        // second return.
+        throw const ItemStateException(
+            'This item is not checked out. It may already have been '
+            'checked in.');
+      }
 
       final metadata = <String, dynamic>{};
       if (checkOut) {
@@ -1440,6 +1486,15 @@ class UserService {
   /// account is disabled and its sessions revoked, not just the profile flag.
   Future<void> disableUser(String uid, {required bool disabled}) {
     return _provisioning.setUserDisabled(uid: uid, disabled: disabled);
+  }
+
+  /// Sets another account's sign-in password. Runs server-side so Firebase
+  /// Auth is updated and existing sessions are revoked.
+  Future<UserProvisioningResult> setPassword(
+    String uid, {
+    String? password,
+  }) {
+    return _provisioning.setUserPassword(uid: uid, password: password);
   }
 
   /// Creates Auth account + `users/{authUid}` via Cloud Function (admin only).

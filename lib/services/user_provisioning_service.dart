@@ -90,6 +90,34 @@ class UserProvisioningService {
     );
   }
 
+  /// Sets another account's password. Leave [password] empty to generate a
+  /// temporary one, returned in [UserProvisioningResult.temporaryPassword].
+  /// Refused for the caller's own account.
+  Future<UserProvisioningResult> setUserPassword({
+    required String uid,
+    String? password,
+  }) async {
+    try {
+      final callable = _functions.httpsCallable(
+        'setUserPassword',
+        options: HttpsCallableOptions(timeout: const Duration(seconds: 60)),
+      );
+      final response = await callable.call<Map<String, dynamic>>({
+        'uid': uid,
+        if (password != null && password.isNotEmpty) 'password': password,
+      });
+      return UserProvisioningResult.fromMap(
+        Map<String, dynamic>.from(response.data),
+      );
+    } on FirebaseFunctionsException catch (e) {
+      debugPrint('setUserPassword failed: ${e.code} ${e.message}');
+      throw UserProvisioningException(
+        e.message ?? 'Failed to update the password',
+        code: e.code,
+      );
+    }
+  }
+
   Future<void> _callAdminFunction(
     String name,
     Map<String, dynamic> payload, {

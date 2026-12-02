@@ -1,8 +1,12 @@
+import 'package:firebase_core/firebase_core.dart' show FirebaseException;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../models/firestore_models.dart';
+import '../../services/category_rules.dart';
 import '../../services/firebase_services.dart';
+import '../../utils/network_utils.dart';
+import '../../utils/dispose_later.dart';
 import '../../widgets/admin_porcelain.dart';
 import '../../widgets/permission_guard.dart';
 import '../../widgets/porcelain_item_row.dart';
@@ -17,6 +21,13 @@ class CategoryManagementScreen extends StatefulWidget {
 
 class _CategoryManagementScreenState extends State<CategoryManagementScreen> {
   late Future<List<Category>> _categoriesFuture;
+
+  /// The categories as last loaded, kept in step with this screen's own
+  /// writes; a new name is checked against it for duplicates.
+  List<Category> _loaded = const [];
+
+  /// The category whose item count is being read before a delete.
+  String? _checkingId;
   final TextEditingController _searchController = TextEditingController();
   String _searchTerm = '';
   _SortField _sortField = _SortField.name;
@@ -38,13 +49,45 @@ class _CategoryManagementScreenState extends State<CategoryManagementScreen> {
   }
 
   void _reloadCategories() {
-    _categoriesFuture = context.read<CatalogService>().listCategories(includeInactive: true);
+    final future =
+        context.read<CatalogService>().listCategories(includeInactive: true);
+    _categoriesFuture = future;
+    future.then((list) {
+      // Ignore a load that a newer reload has replaced.
+      if (identical(future, _categoriesFuture)) _loaded = list;
+    }, onError: (_) {});
+  }
+
+  void _showMessage(String text) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(text)));
+  }
+
+  /// Why a write failed, in plain words. The exception itself goes to the
+  /// log, never to the screen.
+  static String _failureReason(Object error) {
+    if (error is FirebaseException) {
+      if (error.code == 'permission-denied') {
+        return 'You do not have permission to do this.';
+      }
+      if (error.code == 'unavailable' ||
+          error.code == 'deadline-exceeded' ||
+          error.code == 'network-request-failed') {
+        return 'Check your internet connection and try again.';
+      }
+    } else if (NetworkUtils.isNetworkError(error)) {
+      return 'Check your internet connection and try again.';
+    }
+    return 'Please try again.';
   }
 
   Future<void> _showCategoryDialog({Category? category}) async {
     final nameController = TextEditingController(text: category?.name ?? '');
     final descController = TextEditingController(text: category?.description ?? '');
     final isActive = ValueNotifier<bool>(category?.isActive ?? true);
+    final nameError = ValueNotifier<String?>(null);
     final service = context.read<CatalogService>();
 
     final result = await showAdminDialog<bool>(
@@ -55,10 +98,19 @@ class _CategoryManagementScreenState extends State<CategoryManagementScreen> {
         children: [
           AdminField(
             label: 'Category name',
-            child: TextField(
-              controller: nameController,
-              textCapitalization: TextCapitalization.words,
-              decoration: adminFieldDecoration(hintText: 'For example, Vehicles'),
+            child: ValueListenableBuilder<String?>(
+              valueListenable: nameError,
+              builder: (context, error, _) {
+                return TextField(
+                  controller: nameController,
+                  textCapitalization: TextCapitalization.words,
+                  // The error goes away as soon as the name is edited.
+                  onChanged: (_) => nameError.value = null,
+                  decoration:
+                      adminFieldDecoration(hintText: 'For example, Vehicles')
+                          .copyWith(errorText: error, errorMaxLines: 3),
+                );
+              },
             ),
           ),
           const SizedBox(height: 14),
@@ -92,19 +144,32 @@ class _CategoryManagementScreenState extends State<CategoryManagementScreen> {
         AdminPrimaryButton(
           label: 'Save',
           onPressed: () {
-            if (nameController.text.trim().isEmpty) return;
-            Navigator.pop(dialogContext, true);
+            // An empty name, or one another category already has, is
+            // refused here with the reason shown on the field.
+            final error = CategoryRules.nameError(
+              nameController.text,
+              _loaded,
+              editingId: category?.id,
+            );
+            nameError.value = error;
+            if (error == null) Navigator.pop(dialogContext, true);
           },
         ),
       ],
     );
 
-    if (result == true) {
-      final name = nameController.text.trim();
-      final description = descController.text.trim().isEmpty ? null : descController.text.trim();
-      final active = isActive.value;
+    final name = nameController.text.trim();
+    final description = descController.text.trim().isEmpty ? null : descController.text.trim();
+    final active = isActive.value;
+    // Not disposed on the spot: the dialog is still animating closed.
+    disposeAfterClosing([nameController, descController, isActive, nameError]);
+    if (result != true) return;
+
+    try {
       if (category == null) {
-        await service.createCategory(name: name, description: description, isActive: active);
+        final created = await service.createCategory(
+            name: name, description: description, isActive: active);
+        _loaded = [..._loaded, created];
       } else {
         final updated = Category(
           id: category.id,
@@ -115,34 +180,82 @@ class _CategoryManagementScreenState extends State<CategoryManagementScreen> {
           isActive: active,
         );
         await service.updateCategory(updated);
+        _loaded = [
+          for (final c in _loaded) c.id == updated.id ? updated : c,
+        ];
       }
-      if (mounted) setState(_reloadCategories);
-      // Dispose controllers after use
-      nameController.dispose();
-      descController.dispose();
-      isActive.dispose();
-    } else {
-      // Dispose controllers if dialog was cancelled
-      nameController.dispose();
-      descController.dispose();
-      isActive.dispose();
+    } catch (e) {
+      debugPrint('Saving category "$name" failed: $e');
+      _showMessage('Could not save "$name". ${_failureReason(e)}');
+      return;
     }
+    if (!mounted) return;
+    setState(_reloadCategories);
+    _showMessage(category == null ? 'Category added' : 'Category saved');
   }
 
   Future<void> _deleteCategory(Category category) async {
+    // One check at a time: counting reads the whole inventory.
+    if (_checkingId != null) return;
     final service = context.read<CatalogService>();
-    final confirm = await showAdminConfirm(
-      context: context,
-      title: 'Delete category',
-      message: 'Are you sure you want to delete "${category.name}"?',
-      confirmLabel: 'Delete',
-      destructive: true,
-    );
 
-    if (confirm) {
-      await service.deleteCategory(category.id);
-      if (mounted) setState(_reloadCategories);
+    // Items keep pointing at a deleted category and would then show its raw
+    // id, so find out how many use it before asking.
+    setState(() => _checkingId = category.id);
+    final int inUse;
+    try {
+      final items = await service.listAllItems();
+      inUse = CategoryRules.itemsUsing(category, items);
+    } catch (e) {
+      debugPrint('Counting items in category ${category.id} failed: $e');
+      if (mounted) setState(() => _checkingId = null);
+      _showMessage('Could not check whether items use "${category.name}", '
+          'so it was not deleted. ${_failureReason(e)}');
+      return;
     }
+    if (!mounted) return;
+    setState(() => _checkingId = null);
+
+    final bool confirm;
+    if (inUse == 0) {
+      confirm = await showAdminConfirm(
+        context: context,
+        title: 'Delete category',
+        message: 'Are you sure you want to delete "${category.name}"?',
+        confirmLabel: 'Delete',
+        destructive: true,
+      );
+    } else {
+      final one = inUse == 1;
+      confirm = await showAdminConfirm(
+        context: context,
+        title: 'This category is in use',
+        message: '${adminCountLabel(inUse, 'item')} '
+            '${one ? 'uses' : 'use'} "${category.name}". If you delete it, '
+            '${one ? 'that item' : 'those items'} will be left without a '
+            'category until ${one ? 'it is' : 'they are'} moved to another '
+            'one. To stop it being chosen for new items without affecting '
+            'existing ones, make it inactive instead.',
+        confirmLabel: 'Delete anyway',
+        destructive: true,
+      );
+    }
+    if (!confirm) return;
+
+    try {
+      await service.deleteCategory(category.id);
+      _loaded = [
+        for (final c in _loaded)
+          if (c.id != category.id) c,
+      ];
+    } catch (e) {
+      debugPrint('Deleting category ${category.id} failed: $e');
+      _showMessage('Could not delete "${category.name}". ${_failureReason(e)}');
+      return;
+    }
+    if (!mounted) return;
+    setState(_reloadCategories);
+    _showMessage('Category deleted');
   }
 
   @override
@@ -212,11 +325,28 @@ class _CategoryManagementScreenState extends State<CategoryManagementScreen> {
                             tooltip: 'Edit category',
                             onPressed: () => _showCategoryDialog(category: category),
                           ),
-                          AdminRowButton(
-                            icon: Icons.delete_outline_rounded,
-                            tooltip: 'Delete category',
-                            onPressed: () => _deleteCategory(category),
-                          ),
+                          if (_checkingId == category.id)
+                            // Counting the items that use it.
+                            const SizedBox(
+                              width: 44,
+                              height: 44,
+                              child: Center(
+                                child: SizedBox(
+                                  width: 18,
+                                  height: 18,
+                                  child:
+                                      CircularProgressIndicator(strokeWidth: 2),
+                                ),
+                              ),
+                            )
+                          else
+                            AdminRowButton(
+                              icon: Icons.delete_outline_rounded,
+                              tooltip: 'Delete category',
+                              onPressed: _checkingId != null
+                                  ? null
+                                  : () => _deleteCategory(category),
+                            ),
                         ],
                         onTap: () => _showCategoryDialog(category: category),
                       ),

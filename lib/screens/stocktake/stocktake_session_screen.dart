@@ -10,6 +10,7 @@ import '../../models/stocktake.dart';
 import '../../services/firebase_services.dart';
 import '../../services/stocktake_service.dart';
 import '../../theme/app_theme.dart';
+import '../../utils/item_code_lookup.dart';
 import '../../utils/qr_payload.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/handover_widgets.dart';
@@ -66,10 +67,16 @@ class _StocktakeSessionScreenState extends State<StocktakeSessionScreen> {
   late bool _cameraOn;
 
   ScanResult? _lastResult;
+
+  /// Whether [_lastResult] is "unknown" only because the online lookup could
+  /// not be completed (offline, timed out), not because the code is foreign.
+  bool _lastLookupFailed = false;
   Timer? _resultTimer;
 
-  /// Codes already checked against the server and not found, so a label
-  /// that is not ours is only looked up once.
+  /// Codes the server was asked about and answered "no such item", so a
+  /// label that is not ours is only looked up once. A code whose lookup
+  /// failed is not remembered here: it is looked up again on the next scan,
+  /// once the connection is back.
   final Set<String> _unknownCodes = <String>{};
 
   int _pendingWrites = 0;
@@ -148,43 +155,37 @@ class _StocktakeSessionScreenState extends State<StocktakeSessionScreen> {
   Future<void> _onCode(String code) async {
     if (code.trim().isEmpty || _finishing) return;
     var result = _tally.scan(code);
+    var lookupFailed = false;
     if (result.outcome == ScanOutcome.unknown &&
         !_unknownCodes.contains(result.payload.raw)) {
       // Possibly an item added after this count was loaded.
-      final item = await _lookupOnline(result.payload);
+      InventoryItem? item;
+      try {
+        item = await findItemForPayload(
+          _catalogService,
+          result.payload,
+          timeout: _serverWait,
+        );
+      } catch (e) {
+        // Offline or timed out: nothing is known about this code yet, so it
+        // must not be remembered as unknown. Nothing is recorded for it, so
+        // no data is lost; scanning it again retries the lookup.
+        debugPrint('Stocktake: lookup for scanned code failed: $e');
+        lookupFailed = true;
+      }
       if (!mounted) return;
       if (item != null) {
         _tally.register(item);
         result = _tally.scan(code);
-      } else {
+      } else if (!lookupFailed) {
         _unknownCodes.add(result.payload.raw);
       }
     }
-    _apply(result);
-  }
-
-  Future<InventoryItem?> _lookupOnline(QrPayload payload) async {
-    try {
-      final id = payload.idCandidate;
-      // A document id cannot contain a slash (a scanned URL would).
-      if (id.isNotEmpty && !id.contains('/') && id.length <= 200) {
-        final byId =
-            await _catalogService.getItem(id).timeout(_serverWait);
-        if (byId != null) return byId;
-      }
-      return await _catalogService
-          .findItemByAssetId(payload.assetIdCandidate)
-          .timeout(_serverWait);
-    } catch (e) {
-      // Offline or timed out: treat the code as unknown for now. Nothing is
-      // recorded for unknown codes, so no data is lost.
-      debugPrint('Stocktake: lookup for scanned code failed: $e');
-      return null;
-    }
+    _apply(result, lookupFailed: lookupFailed);
   }
 
   /// Saves what a scan changed and shows its result.
-  void _apply(ScanResult result) {
+  void _apply(ScanResult result, {bool lookupFailed = false}) {
     final item = result.item;
     switch (result.outcome) {
       case ScanOutcome.found:
@@ -203,7 +204,10 @@ class _StocktakeSessionScreenState extends State<StocktakeSessionScreen> {
     _resultTimer = Timer(_resultVisibleFor, () {
       if (mounted) setState(() => _lastResult = null);
     });
-    setState(() => _lastResult = result);
+    setState(() {
+      _lastResult = result;
+      _lastLookupFailed = lookupFailed;
+    });
   }
 
   Future<void> _submitTypedCode() async {
@@ -384,6 +388,7 @@ class _StocktakeSessionScreenState extends State<StocktakeSessionScreen> {
     Widget banner(ScanResult result) => _ResultBanner(
           key: ValueKey(result),
           result: result,
+          lookupFailed: _lastLookupFailed,
           places: widget.places,
           scope: widget.stocktake.scope,
         );
@@ -857,11 +862,16 @@ class _ResultBanner extends StatelessWidget {
     required this.result,
     required this.places,
     required this.scope,
+    this.lookupFailed = false,
   });
 
   final ScanResult result;
   final StocktakePlaceNames places;
   final StocktakeScope scope;
+
+  /// The code is not on this count's list and asking the server about it
+  /// failed, so it cannot be called unknown.
+  final bool lookupFailed;
 
   @override
   Widget build(BuildContext context) {
@@ -893,6 +903,14 @@ class _ResultBanner extends StatelessWidget {
           Icons.swap_horiz_rounded,
           'Already listed as unexpected',
           itemLabel,
+        ),
+      ScanOutcome.unknown when lookupFailed => (
+          PorcelainTone.outline,
+          Icons.wifi_off_rounded,
+          'Could not check this code',
+          '${_shorten(result.payload.displayCode)} is not on this list and '
+              'could not be looked up. Check your connection and scan it '
+              'again. Nothing was recorded.',
         ),
       ScanOutcome.unknown => (
           PorcelainTone.outline,

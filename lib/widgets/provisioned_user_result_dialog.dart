@@ -8,6 +8,7 @@ Future<void> showProvisionedUserResultDialog(
   BuildContext context,
   UserProvisioningResult result, {
   required String email,
+  String title = 'Account Created',
 }) {
   return showDialog<void>(
     context: context,
@@ -22,7 +23,7 @@ Future<void> showProvisionedUserResultDialog(
         contentPadding: const EdgeInsets.fromLTRB(24, 12, 24, 0),
         actionsPadding: const EdgeInsets.fromLTRB(20, 22, 20, 20),
         title: Text(
-          'Account Created',
+          title,
           style: theme.textTheme.titleLarge?.copyWith(
             fontSize: 20,
             fontWeight: FontWeight.w800,

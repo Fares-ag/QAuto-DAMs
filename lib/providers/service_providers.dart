@@ -26,7 +26,9 @@ final authStateProvider = StreamProvider<User?>((ref) {
 // ── Services ──────────────────────────────────────────────────────────────────
 
 final offlineQueueProvider = ChangeNotifierProvider<OfflineQueueService>((ref) {
-  return OfflineQueueService();
+  // The app root already owns a queue: the one the offline banner watches.
+  // Reuse it, so writes made from Riverpod screens are counted there too.
+  return OfflineQueueService.existing ?? OfflineQueueService();
 });
 
 final catalogServiceProvider = Provider<CatalogService>((ref) {

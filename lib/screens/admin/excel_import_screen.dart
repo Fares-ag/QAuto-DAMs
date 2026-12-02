@@ -7,9 +7,11 @@ import '../../models/firestore_models.dart';
 import '../../services/excel_vehicle_import_service.dart';
 import '../../services/firebase_services.dart';
 import '../../theme/app_theme.dart';
+import '../../utils/network_utils.dart';
 import '../../widgets/admin_porcelain.dart';
 import '../../widgets/permission_guard.dart';
 import '../../widgets/porcelain.dart';
+import '../../widgets/porcelain_sections.dart';
 
 class ExcelImportScreen extends StatefulWidget {
   const ExcelImportScreen({super.key});
@@ -33,30 +35,94 @@ class _ExcelImportScreenState extends State<ExcelImportScreen> {
 
   // What the selected file contains, read when it is picked so problems show
   // before anything is written. The import itself reads the file again.
-  List<InventoryItem> _previewItems = const [];
+  List<ParsedVehicle> _previewItems = const [];
   int _previewDuplicates = 0;
   int _previewBlankRows = 0;
+  List<String> _previewUnreadValues = const [];
   String? _previewError;
 
+  // Where the vehicles go. Chosen from the real lists, so every imported row
+  // carries document ids the rest of the app can match.
+  List<Department> _departments = const [];
+  List<Category> _categories = const [];
+  bool _loadingLists = true;
+  bool _listsFailed = false;
+  String? _departmentId;
+  String? _categoryId;
+
   bool get _hasFile => _selectedBytes != null;
+
+  bool get _mappingChosen => _departmentId != null && _categoryId != null;
 
   /// A file is chosen and it can be imported (it has readable rows).
   bool get _canImport =>
       _hasFile && !_isImporting && _previewError == null;
 
+  @override
+  void initState() {
+    super.initState();
+    _loadLists();
+  }
+
+  /// Loads the active departments and categories and preselects "Fleet" and
+  /// "Vehicles" when they exist.
+  Future<void> _loadLists() async {
+    final departmentService = context.read<DepartmentService>();
+    final catalog = context.read<CatalogService>();
+    try {
+      final departments =
+          await departmentService.listDepartments(includeInactive: false);
+      final categories = await catalog.listCategories(includeInactive: false);
+      if (!mounted) return;
+      int byName(String a, String b) =>
+          a.toLowerCase().compareTo(b.toLowerCase());
+      setState(() {
+        _departments = List.of(departments)
+          ..sort((a, b) => byName(a.name, b.name));
+        _categories = List.of(categories)
+          ..sort((a, b) => byName(a.name, b.name));
+        _loadingLists = false;
+        _listsFailed = false;
+        _departmentId ??= ExcelVehicleImportService.idForName(
+            {for (final d in _departments) d.id: d.name}, 'Fleet');
+        _categoryId ??= ExcelVehicleImportService.idForName(
+            {for (final c in _categories) c.id: c.name}, 'Vehicles');
+      });
+    } catch (e) {
+      debugPrint('Excel import: could not load departments/categories: $e');
+      if (!mounted) return;
+      setState(() {
+        _loadingLists = false;
+        _listsFailed = true;
+      });
+    }
+  }
+
   void _readPreview(Uint8List bytes) {
     try {
       final parsed = ExcelVehicleImportService.parseBytes(bytes);
-      _previewItems = parsed.items;
+      _previewItems = parsed.rows;
       _previewDuplicates = parsed.duplicateRows.length;
       _previewBlankRows = parsed.blankRowsSkipped;
+      _previewUnreadValues = parsed.unreadValues;
       _previewError = null;
     } catch (e) {
       _previewItems = const [];
       _previewDuplicates = 0;
       _previewBlankRows = 0;
-      _previewError = e.toString();
+      _previewUnreadValues = const [];
+      _previewError = _fileProblem(e);
     }
+  }
+
+  /// What is wrong with the file, in words meant for the person importing.
+  /// Anything that is not one of the importer's own messages (a failure
+  /// inside the spreadsheet reader, say) becomes the plain "could not be
+  /// read" message instead of raw error text.
+  static String _fileProblem(Object error) {
+    return error is ExcelImportFormatException
+        ? error.message
+        : ExcelVehicleImportService.unreadableFileMessage;
   }
 
   void _removeFile() {
@@ -67,6 +133,7 @@ class _ExcelImportScreenState extends State<ExcelImportScreen> {
       _previewItems = const [];
       _previewDuplicates = 0;
       _previewBlankRows = 0;
+      _previewUnreadValues = const [];
       _previewError = null;
     });
   }
@@ -121,15 +188,46 @@ class _ExcelImportScreenState extends State<ExcelImportScreen> {
       return;
     }
 
+    final departmentId = _departmentId;
+    final categoryId = _categoryId;
+    if (departmentId == null || categoryId == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+            content: Text('Choose a department and a category first')),
+      );
+      return;
+    }
+
+    final catalog = context.read<CatalogService>();
+    final messenger = ScaffoldMessenger.of(context);
+
     setState(() {
       _isImporting = true;
-      _status = 'Processing Excel file...';
+      _status = 'Checking the connection...';
       _importedCount = 0;
       _skippedCount = 0;
       _errorCount = 0;
       _errors = [];
       _skipped = [];
     });
+
+    // Offline, a write is only held in memory and would be counted as
+    // imported although nothing reached the inventory. Refuse instead.
+    if (!await NetworkUtils.hasInternetConnection()) {
+      if (!mounted) return;
+      setState(() {
+        _isImporting = false;
+        _status = 'Nothing was imported: this device is offline. Connect to '
+            'the internet and try again.';
+      });
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text('You are offline. Connect to the internet and try '
+              'again. Nothing was imported.'),
+        ),
+      );
+      return;
+    }
 
     // Counted locally so the import keeps accurate totals (and keeps going)
     // even if this screen is closed part-way through.
@@ -138,74 +236,104 @@ class _ExcelImportScreenState extends State<ExcelImportScreen> {
     final List<String> skipped = [];
 
     try {
-      final catalog = context.read<CatalogService>();
-
+      if (mounted) setState(() => _status = 'Reading the file...');
       final parsed = ExcelVehicleImportService.parseBytes(bytes);
-      skipped.addAll(parsed.duplicateRows);
-      final items = parsed.items;
 
-      if (items.isEmpty) {
+      // Rows whose asset ID is already in the inventory are skipped, so
+      // importing the same sheet twice does not duplicate plated vehicles.
+      // Rows without a plate are numbered after the highest VEH number the
+      // inventory holds.
+      if (mounted) {
+        setState(() => _status = 'Checking existing inventory...');
+      }
+      final existingAssetIds = (await catalog.listAllItems(pageSize: 1000))
+          .map((item) => item.assetId)
+          .toList();
+      final plan = ExcelVehicleImportService.planImport(parsed, existingAssetIds);
+      skipped.addAll(plan.skipped.map((row) => row.message));
+      final rows = plan.toImport;
+
+      if (rows.isEmpty) {
         if (!mounted) return;
         setState(() {
           _isImporting = false;
           _skipped = skipped;
           _skippedCount = skipped.length;
-          _status = 'No items found in file';
+          _status = skipped.isEmpty
+              ? 'No vehicles found in the file'
+              : 'Nothing to import: every row was skipped';
         });
         return;
       }
 
-      // Skip rows whose asset ID is already in the inventory, so importing
-      // the same sheet twice does not duplicate every vehicle.
       if (mounted) {
-        setState(() => _status = 'Checking existing inventory...');
-      }
-      final existingAssetIds = (await catalog.listAllItems(pageSize: 1000))
-          .map((item) => item.assetId.trim().toLowerCase())
-          .toSet();
-
-      if (mounted) {
-        setState(() => _status = 'Importing ${items.length} items...');
+        setState(() {
+          _skipped = List.of(skipped);
+          _skippedCount = skipped.length;
+          _status = 'Importing ${rows.length} '
+              '${rows.length == 1 ? 'row' : 'rows'}...';
+        });
       }
 
-      for (int i = 0; i < items.length; i++) {
-        final item = items[i];
-        if (existingAssetIds.contains(item.assetId.trim().toLowerCase())) {
-          skipped.add(
-              '${item.assetId}: already in the inventory, not imported again');
-        } else {
-          try {
-            await catalog.createItem(item);
-            imported++;
-          } catch (e) {
-            debugPrint('Excel import failed for ${item.assetId}: $e');
-            errors.add('${item.assetId}: $e');
-          }
+      // Sheet row at which the connection was found to be gone, if it was.
+      int? stoppedAtRow;
+      for (int i = 0; i < rows.length; i++) {
+        final row = rows[i];
+        // Checked before every row, not only at the start: a row written
+        // after the connection drops would be queued and counted as done.
+        if (!await NetworkUtils.hasInternetConnection()) {
+          stoppedAtRow = row.sheetRow;
+          break;
+        }
+        try {
+          await catalog.createItem(row.toItem(
+            categoryId: categoryId,
+            departmentId: departmentId,
+          ));
+          imported++;
+        } catch (e) {
+          debugPrint('Excel import failed for ${row.assetId}: $e');
+          errors.add('Row ${row.sheetRow} (${row.assetId}): '
+              '${_rowFailureReason(e)}');
         }
         if (mounted) {
           setState(() {
             _importedCount = imported;
-            _skippedCount = skipped.length;
             _errorCount = errors.length;
             _errors = List.of(errors);
-            _skipped = List.of(skipped);
-            _status = 'Processed ${i + 1}/${items.length} rows...';
+            _status = 'Processed ${i + 1}/${rows.length} rows...';
           });
         }
+      }
+
+      final String status;
+      if (stoppedAtRow != null) {
+        status = 'Stopped: the connection was lost. $imported of '
+            '${rows.length} rows were imported; sheet row $stoppedAtRow and '
+            'the rows after it were not. Reconnect and import the file '
+            'again. Rows with a plate that are already in the inventory are '
+            'skipped; rows without a plate that were already imported must '
+            'be removed from the sheet first, or they will be added twice.';
+      } else if (errors.isEmpty) {
+        status = 'Import complete';
+      } else {
+        status = 'Import finished with ${errors.length} '
+            '${errors.length == 1 ? 'row' : 'rows'} that failed';
       }
 
       if (mounted) {
         setState(() {
           _isImporting = false;
-          _status = errors.isEmpty
-              ? 'Import complete!'
-              : 'Import finished with ${errors.length} errors';
+          _importedCount = imported;
+          _status = status;
         });
 
-        final summary = StringBuffer('Imported $imported items');
+        final summary = StringBuffer(stoppedAtRow != null
+            ? 'Connection lost. Imported $imported of ${rows.length} rows'
+            : 'Imported $imported ${imported == 1 ? 'row' : 'rows'}');
         if (skipped.isNotEmpty) summary.write(', ${skipped.length} skipped');
         if (errors.isNotEmpty) summary.write(', ${errors.length} failed');
-        ScaffoldMessenger.of(context).showSnackBar(
+        messenger.showSnackBar(
           SnackBar(
             content: Text(summary.toString()),
             duration: const Duration(seconds: 3),
@@ -215,17 +343,41 @@ class _ExcelImportScreenState extends State<ExcelImportScreen> {
     } catch (e) {
       debugPrint('Excel import failed: $e');
       if (mounted) {
+        final reason = e is ExcelImportFormatException
+            ? e.message
+            : NetworkUtils.isNetworkError(e)
+                ? 'The inventory could not be reached. Check your internet '
+                    'connection and try again.'
+                : 'Something went wrong. Please try again.';
         setState(() {
           _isImporting = false;
           _importedCount = imported;
-          _status = 'Import failed: $e';
+          _status = imported == 0
+              ? 'Nothing was imported. $reason'
+              : 'Import stopped after $imported '
+                  '${imported == 1 ? 'row' : 'rows'}. $reason';
         });
 
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error importing file: $e')),
+        messenger.showSnackBar(
+          SnackBar(content: Text('The import did not finish. $reason')),
         );
       }
     }
+  }
+
+  /// Why one row was not saved, in plain words.
+  static String _rowFailureReason(Object error) {
+    // The service's own message, for example "Asset ID "X" is already in
+    // use."
+    if (error is ItemStateException) return error.toString();
+    final text = error.toString().toLowerCase();
+    if (text.contains('permission')) {
+      return 'you do not have permission to add items';
+    }
+    if (NetworkUtils.isNetworkError(error)) {
+      return 'the inventory could not be reached';
+    }
+    return 'could not be saved';
   }
 
   @override
@@ -250,10 +402,13 @@ class _ExcelImportScreenState extends State<ExcelImportScreen> {
             _stepTitle('1', 'Choose a file'),
             _buildChooseCard(),
             const SizedBox(height: 26),
-            _stepTitle('2', 'Check what will be imported'),
+            _stepTitle('2', 'Choose where the vehicles go'),
+            _buildMappingCard(),
+            const SizedBox(height: 26),
+            _stepTitle('3', 'Check what will be imported'),
             _buildCheckCard(),
             const SizedBox(height: 26),
-            _stepTitle('3', 'Results'),
+            _stepTitle('4', 'Results'),
             _buildResultsCard(),
           ],
         ),
@@ -381,6 +536,108 @@ class _ExcelImportScreenState extends State<ExcelImportScreen> {
     );
   }
 
+  /// The department and category every imported row is given.
+  Widget _buildMappingCard() {
+    if (_loadingLists) {
+      return const PorcelainCard(
+        padding: EdgeInsets.all(20),
+        child: Text('Loading departments and categories...', style: _muted),
+      );
+    }
+    if (_listsFailed) {
+      return PorcelainCard(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'The departments and categories could not be loaded, so the '
+              'import cannot start. Check your internet connection and try '
+              'again.',
+              style: _muted,
+            ),
+            const SizedBox(height: 14),
+            OutlinedButton.icon(
+              onPressed: () {
+                setState(() {
+                  _loadingLists = true;
+                  _listsFailed = false;
+                });
+                _loadLists();
+              },
+              icon: const Icon(Icons.refresh_rounded, size: 18),
+              label: const Text('Try again'),
+            ),
+          ],
+        ),
+      );
+    }
+
+    final missing = [
+      if (_departments.isEmpty) 'department',
+      if (_categories.isEmpty) 'category',
+    ];
+
+    return PorcelainCard(
+      padding: const EdgeInsets.all(20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Text(
+            'Every imported row is given this department and this category.',
+            style: _muted,
+          ),
+          const SizedBox(height: 14),
+          AdminField(
+            label: 'Department',
+            child: PorcelainPillDropdown<String>(
+              value: _departmentId,
+              hint: 'Choose a department',
+              items: [
+                for (final d in _departments)
+                  DropdownMenuItem<String>(
+                    value: d.id,
+                    child: Text(d.name,
+                        maxLines: 1, overflow: TextOverflow.ellipsis),
+                  ),
+              ],
+              onChanged: _isImporting
+                  ? null
+                  : (value) => setState(() => _departmentId = value),
+            ),
+          ),
+          const SizedBox(height: 14),
+          AdminField(
+            label: 'Category',
+            child: PorcelainPillDropdown<String>(
+              value: _categoryId,
+              hint: 'Choose a category',
+              items: [
+                for (final c in _categories)
+                  DropdownMenuItem<String>(
+                    value: c.id,
+                    child: Text(c.name,
+                        maxLines: 1, overflow: TextOverflow.ellipsis),
+                  ),
+              ],
+              onChanged: _isImporting
+                  ? null
+                  : (value) => setState(() => _categoryId = value),
+            ),
+          ),
+          if (missing.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Text(
+              'There is no active ${missing.join(' or ')} yet. Add one '
+              'before importing.',
+              style: _muted.copyWith(fontSize: 13),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
   Widget _buildCheckCard() {
     final theme = Theme.of(context);
     const columns = [
@@ -429,10 +686,13 @@ class _ExcelImportScreenState extends State<ExcelImportScreen> {
             ),
           const SizedBox(height: 6),
           Text(
-            'Every row is imported as a vehicle: category "vehicles", '
-            'department "fleet", status "In Use". Other columns are ignored. '
-            'Blank rows, rows that repeat an asset ID, and asset IDs '
-            'already in the inventory are skipped.',
+            'Every row is imported as an active item in the department and '
+            'category chosen in step 2. The Value is saved as the item\'s '
+            'current value; amounts such as "85,000" or "QAR 85,000" are '
+            'read as numbers. Other columns are ignored. A row without a '
+            'plate is given the next free VEH number. Blank rows, rows that '
+            'repeat a plate, and plates already in the inventory are '
+            'skipped.',
             style: _muted.copyWith(fontSize: 13),
           ),
         ],
@@ -511,7 +771,9 @@ class _ExcelImportScreenState extends State<ExcelImportScreen> {
                     ),
                     const SizedBox(width: 12),
                     Text(
-                      item.assetId,
+                      // A row without a plate gets its VEH number when the
+                      // import runs, once the inventory has been read.
+                      item.plate == null ? 'New VEH number' : item.assetId,
                       style: const TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
@@ -530,10 +792,18 @@ class _ExcelImportScreenState extends State<ExcelImportScreen> {
                 ),
               ),
           ],
+          if (_previewUnreadValues.isNotEmpty)
+            _MessageList(
+              title: 'Values that are not numbers '
+                  '(${_previewUnreadValues.length})',
+              messages: _previewUnreadValues,
+            ),
           const SizedBox(height: 14),
           Text(
-            'Asset IDs already in the inventory are skipped during the '
-            'import, so importing the same sheet twice is safe.',
+            'Plates already in the inventory are skipped during the import, '
+            'so importing the same sheet twice does not duplicate them. '
+            'Rows without a plate cannot be recognised again: they are '
+            'added as new items every time the sheet is imported.',
             style: _muted.copyWith(fontSize: 13),
           ),
           if (_canImport && _previewItems.isNotEmpty) ...[
@@ -544,9 +814,17 @@ class _ExcelImportScreenState extends State<ExcelImportScreen> {
                 label: 'Import ${_previewItems.length} '
                     '${_previewItems.length == 1 ? 'row' : 'rows'}',
                 icon: Icons.upload_rounded,
-                onPressed: _importFile,
+                // Blocked until both a department and a category are chosen.
+                onPressed: _mappingChosen ? _importFile : null,
               ),
             ),
+            if (!_mappingChosen) ...[
+              const SizedBox(height: 8),
+              Text(
+                'Choose a department and a category in step 2 first.',
+                style: _muted.copyWith(fontSize: 13),
+              ),
+            ],
           ],
         ],
       ),

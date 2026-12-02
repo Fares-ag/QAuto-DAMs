@@ -126,7 +126,7 @@ class _AddItemScreenState extends State<AddItemScreen> {
     super.initState();
     _assetIdController.addListener(_onAssetIdEdited);
     _loadDropdownData();
-    _loadSuggestedAssetId();
+    _loadSuggestedAssetId(replaceTyped: false);
   }
 
   void _onAssetIdEdited() {
@@ -151,7 +151,9 @@ class _AddItemScreenState extends State<AddItemScreen> {
     });
   }
 
-  Future<void> _loadSuggestedAssetId() async {
+  /// Fills in the next asset ID. With [replaceTyped] false (the automatic
+  /// call when the form opens) an ID the user has already typed is kept.
+  Future<void> _loadSuggestedAssetId({bool replaceTyped = true}) async {
     if (!mounted) return;
     setState(() {
       _assetIdLoading = true;
@@ -161,6 +163,12 @@ class _AddItemScreenState extends State<AddItemScreen> {
       final catalog = context.read<CatalogService>();
       final suggestion = await catalog.suggestNextAssetIdForForm();
       if (!mounted) return;
+      if (!replaceTyped &&
+          !_useAutoAssetId &&
+          _assetIdController.text.trim().isNotEmpty) {
+        setState(() => _assetIdLoading = false);
+        return;
+      }
       _programmaticAssetIdUpdate = true;
       setState(() {
         _assetIdController.text = suggestion.id;
@@ -213,8 +221,46 @@ class _AddItemScreenState extends State<AddItemScreen> {
     }
   }
 
+  /// A typed number, allowing thousands separators and spaces ("1,500").
+  static num? _parseNumber(String text) {
+    final cleaned = text.replaceAll(RegExp(r'[,\s]'), '');
+    return cleaned.isEmpty ? null : num.tryParse(cleaned);
+  }
+
+  /// Validator for an optional whole number of 0 or more.
+  static String? _wholeNumber(String? value) {
+    final text = value?.trim() ?? '';
+    if (text.isEmpty) return null;
+    final number = _parseNumber(text);
+    if (number == null || number < 0 || number != number.roundToDouble()) {
+      return 'Enter a whole number, 0 or more';
+    }
+    return null;
+  }
+
+  /// Validator for an optional amount of 0 or more.
+  static String? _amount(String? value) {
+    final text = value?.trim() ?? '';
+    if (text.isEmpty) return null;
+    final number = _parseNumber(text);
+    if (number == null || number < 0) {
+      return 'Enter a number, for example 1500 or 1,500.50';
+    }
+    return null;
+  }
+
   Future<void> _saveItem() async {
-    if (!_formKey.currentState!.validate()) return;
+    if (!_formKey.currentState!.validate()) {
+      // The field at fault may be scrolled out of view: say so, or the
+      // button appears to do nothing.
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Some fields need attention. '
+              'Check the ones marked in red.'),
+        ),
+      );
+      return;
+    }
     if (_selectedCategoryId == null || _selectedCategoryId!.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Please select a category')),
@@ -251,11 +297,11 @@ class _AddItemScreenState extends State<AddItemScreen> {
 
       final priceText = _purchasePriceController.text.trim();
       final shelfText = _shelfLifeController.text.trim();
-      _purchasePrice = priceText.isEmpty ? null : double.tryParse(priceText);
-      _shelfLife = shelfText.isEmpty ? null : int.tryParse(shelfText);
+      _purchasePrice = _parseNumber(priceText)?.toDouble();
+      _shelfLife = _parseNumber(shelfText)?.toInt();
 
       final mileageText = _mileageController.text.trim();
-      _mileage = mileageText.isEmpty ? null : int.tryParse(mileageText);
+      _mileage = _parseNumber(mileageText)?.toInt();
 
       final item = InventoryItem(
         id: '',
@@ -266,9 +312,7 @@ class _AddItemScreenState extends State<AddItemScreen> {
         description: _descriptionController.text.trim().isEmpty
             ? null
             : _descriptionController.text.trim(),
-        quantity: _quantityController.text.trim().isEmpty
-            ? null
-            : int.tryParse(_quantityController.text.trim()),
+        quantity: _parseNumber(_quantityController.text.trim())?.toInt(),
         status: _selectedStatus,
         locationId: _selectedLocationId,
         assignedTo: _assignedToController.text.trim().isEmpty
@@ -373,9 +417,13 @@ class _AddItemScreenState extends State<AddItemScreen> {
         await _loadSuggestedAssetId();
       }
     } catch (e) {
+      debugPrint('Creating the item failed: $e');
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Error creating item: $e')),
+        const SnackBar(
+          content: Text('Could not create the item. Check your connection '
+              'and try again.'),
+        ),
       );
     } finally {
       if (mounted) {
@@ -614,6 +662,7 @@ class _AddItemScreenState extends State<AddItemScreen> {
                 hintText: '1',
               ),
               keyboardType: TextInputType.number,
+              validator: _wholeNumber,
             ),
             const SizedBox(height: 16),
 
@@ -638,12 +687,13 @@ class _AddItemScreenState extends State<AddItemScreen> {
               controller: _purchasePriceController,
               decoration: const InputDecoration(
                 labelText: 'Purchase Price',
-                prefixText: '\$ ',
+                prefixText: 'QAR ',
               ),
               keyboardType:
                   const TextInputType.numberWithOptions(decimal: true),
-              onChanged: (value) =>
-                  setState(() => _purchasePrice = double.tryParse(value)),
+              validator: _amount,
+              onChanged: (value) => setState(
+                  () => _purchasePrice = _parseNumber(value)?.toDouble()),
             ),
             const SizedBox(height: 16),
 
@@ -781,6 +831,7 @@ class _AddItemScreenState extends State<AddItemScreen> {
                       labelText: 'Mileage (km)',
                     ),
                     keyboardType: TextInputType.number,
+                    validator: _wholeNumber,
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -855,18 +906,22 @@ class _AddItemScreenState extends State<AddItemScreen> {
                 labelText: 'Shelf Life (Years)',
               ),
               keyboardType: TextInputType.number,
+              validator: _wholeNumber,
               onChanged: (value) =>
-                  setState(() => _shelfLife = int.tryParse(value)),
+                  setState(() => _shelfLife = _parseNumber(value)?.toInt()),
             ),
             const SizedBox(height: 24),
             DropdownButtonFormField<String>(
               initialValue: _selectedAssetClass,
+              isExpanded: true,
               decoration: const InputDecoration(
                 labelText: 'Asset Class',
               ),
               items: _assetClassMeta.keys
-                  .map((label) =>
-                      DropdownMenuItem(value: label, child: Text(label)))
+                  .map((label) => DropdownMenuItem(
+                        value: label,
+                        child: Text(label, overflow: TextOverflow.ellipsis),
+                      ))
                   .toList(),
               onChanged: (value) {
                 setState(() {

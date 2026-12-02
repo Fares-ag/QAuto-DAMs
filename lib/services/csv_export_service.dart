@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import '../models/firestore_models.dart';
 import 'file_download.dart';
+import 'name_directory.dart';
 
 class CsvExportService {
   /// UTF-8 byte order mark. Without it Excel reads the file as ANSI and
@@ -28,13 +29,16 @@ class CsvExportService {
   /// Exports [items] as a CSV file: a browser download on web, the share
   /// sheet elsewhere.
   ///
-  /// [categoryNames] and [departmentNames] map document IDs to display names;
-  /// IDs with no entry are written as-is.
+  /// [categoryNames], [departmentNames], [locationNames] and [assigneeNames]
+  /// map document IDs to display names; values with no entry are written
+  /// as-is (older records store a name where an id belongs).
   static Future<void> exportItemsToCsv(
     List<InventoryItem> items,
     String filename, {
     Map<String, String> categoryNames = const {},
     Map<String, String> departmentNames = const {},
+    Map<String, String> locationNames = const {},
+    Map<String, String> assigneeNames = const {},
   }) async {
     if (items.isEmpty) {
       throw Exception('No items to export');
@@ -44,6 +48,8 @@ class CsvExportService {
       items,
       categoryNames: categoryNames,
       departmentNames: departmentNames,
+      locationNames: locationNames,
+      assigneeNames: assigneeNames,
     );
     final bytes = Uint8List.fromList(utf8.encode(csvContent));
 
@@ -60,29 +66,50 @@ class CsvExportService {
     List<InventoryItem> items, {
     Map<String, String> categoryNames = const {},
     Map<String, String> departmentNames = const {},
+    Map<String, String> locationNames = const {},
+    Map<String, String> assigneeNames = const {},
   }) {
+    final names = NameDirectory(
+      categories: categoryNames,
+      departments: departmentNames,
+      locations: locationNames,
+      staff: assigneeNames,
+    );
     final rows = <String>[_headers.map(escapeCsvField).join(',')];
 
     for (final item in items) {
       final row = [
         item.assetId,
         item.name,
-        categoryNames[item.categoryId] ?? item.categoryId,
-        departmentNames[item.departmentId] ?? item.departmentId,
+        names.category(item.categoryId),
+        names.department(item.departmentId),
         item.status ?? '',
         item.quantity?.toString() ?? '',
         item.description ?? '',
-        item.locationId ?? '',
-        item.assignedTo ?? '',
-        item.purchaseDate?.toIso8601String() ?? '',
-        item.warrantyExpiry?.toIso8601String() ?? '',
-        item.lastServicedAt?.toIso8601String() ?? '',
+        names.location(item.locationId),
+        names.assignee(item.assignedTo),
+        formatDate(item.purchaseDate),
+        formatDate(item.warrantyExpiry),
+        formatDate(item.lastServicedAt),
         item.tags.join(';'),
       ];
       rows.add(row.map(escapeCsvField).join(','));
     }
 
     return '$_utf8Bom${rows.join('\r\n')}\r\n';
+  }
+
+  /// [date] as its local calendar day, `yyyy-MM-dd`; empty when null.
+  ///
+  /// Written by hand rather than with a date formatter so the digits are
+  /// always ASCII, whatever the device language.
+  static String formatDate(DateTime? date) {
+    if (date == null) return '';
+    final local = date.toLocal();
+    final year = local.year.toString().padLeft(4, '0');
+    final month = local.month.toString().padLeft(2, '0');
+    final day = local.day.toString().padLeft(2, '0');
+    return '$year-$month-$day';
   }
 
   /// Makes [field] safe as one CSV cell.

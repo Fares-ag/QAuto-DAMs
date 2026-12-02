@@ -153,7 +153,6 @@ class _CheckOutScreenState extends State<CheckOutScreen> {
     if (party == null || signature == null) return;
 
     final messenger = ScaffoldMessenger.of(context);
-    final navigator = Navigator.of(context);
     final history = context.read<HistoryService>();
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) {
@@ -191,15 +190,19 @@ class _CheckOutScreenState extends State<CheckOutScreen> {
       messenger.showSnackBar(
         SnackBar(content: Text('Checked out to ${party.name}')),
       );
-      navigator.pop(true);
+      // Only this form is closed, and only if it is still the one on
+      // screen; popping a captured navigator after the form had gone would
+      // close the item page underneath instead.
+      if (mounted) Navigator.of(context).pop(true);
     } on ItemStateException catch (e) {
       messenger.showSnackBar(SnackBar(content: Text(e.message)));
     } catch (e) {
       messenger.showSnackBar(SnackBar(
         content: Text(NetworkUtils.isNetworkError(e)
             ? 'Connection lost. Nothing was saved; please try again.'
-            : 'Could not check out: $e'),
+            : 'Could not check out. Nothing was saved; please try again.'),
       ));
+      debugPrint('Check-out failed: $e');
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -207,6 +210,12 @@ class _CheckOutScreenState extends State<CheckOutScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // Leaving is blocked while the save is in flight: the system or browser
+    // back button would otherwise close the form mid-save.
+    return PopScope(canPop: !_saving, child: _buildForm(context));
+  }
+
+  Widget _buildForm(BuildContext context) {
     final theme = Theme.of(context);
     final party = _party;
 

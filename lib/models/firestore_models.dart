@@ -41,6 +41,34 @@ String? _stringFromUnknown(dynamic value) {
   return value.toString();
 }
 
+/// A number, however it was stored: 1500, 1500.0 or "1,500".
+num? _numFromUnknown(dynamic value) {
+  if (value is num) return value;
+  if (value is String) {
+    final cleaned = value.replaceAll(RegExp(r'[,\s]'), '');
+    return cleaned.isEmpty ? null : num.tryParse(cleaned);
+  }
+  return null;
+}
+
+bool? _boolFromUnknown(dynamic value) {
+  if (value is bool) return value;
+  if (value is String) {
+    final lower = value.trim().toLowerCase();
+    if (lower == 'true' || lower == 'yes') return true;
+    if (lower == 'false' || lower == 'no') return false;
+  }
+  return null;
+}
+
+Map<String, dynamic>? _mapFromUnknown(dynamic value) {
+  if (value is Map<String, dynamic>) return value;
+  if (value is Map) {
+    return value.map((key, entry) => MapEntry(key.toString(), entry));
+  }
+  return null;
+}
+
 List<String> _stringListFromUnknown(dynamic value) {
   if (value == null) return const <String>[];
   if (value is List) {
@@ -119,7 +147,7 @@ class Category extends FirestoreModel {
   factory Category.fromJson(String id, Map<String, dynamic> json) {
     return Category(
       id: id,
-      name: json['name'] as String? ?? id,
+      name: _stringFromUnknown(json['name']) ?? id,
       description: json['description'] as String?,
       parentId: json['parentId'] as String?,
       sortOrder: (json['sortOrder'] as num?)?.toInt(),
@@ -146,6 +174,7 @@ class Comment extends FirestoreModel {
     required this.entityType,
     required this.authorId,
     required this.content,
+    this.authorName,
     this.createdAt,
     this.updatedAt,
   });
@@ -153,6 +182,10 @@ class Comment extends FirestoreModel {
   final String entityId;
   final String entityType;
   final String authorId;
+
+  /// The author's name as it was when they wrote the comment. Stored on the
+  /// comment because other people's profiles are not readable by everyone.
+  final String? authorName;
   final String content;
   final DateTime? createdAt;
   final DateTime? updatedAt;
@@ -163,6 +196,7 @@ class Comment extends FirestoreModel {
       entityId: json['entityId'] as String? ?? '',
       entityType: json['entityType'] as String? ?? 'item',
       authorId: json['authorId'] as String? ?? '',
+      authorName: _stringFromUnknown(json['authorName']),
       content: json['content'] as String? ?? '',
       createdAt: _parseTimestamp(json['createdAt']),
       updatedAt: _parseTimestamp(json['updatedAt']),
@@ -175,6 +209,8 @@ class Comment extends FirestoreModel {
       'entityId': entityId,
       'entityType': entityType,
       'authorId': authorId,
+      if (authorName != null && authorName!.trim().isNotEmpty)
+        'authorName': authorName!.trim(),
       'content': content,
       if (createdAt != null) 'createdAt': Timestamp.fromDate(createdAt!),
       if (updatedAt != null) 'updatedAt': Timestamp.fromDate(updatedAt!),
@@ -207,7 +243,7 @@ class Department extends FirestoreModel {
   factory Department.fromJson(String id, Map<String, dynamic> json) {
     return Department(
       id: id,
-      name: json['name'] as String? ?? id,
+      name: _stringFromUnknown(json['name']) ?? id,
       code: json['code'] as String?,
       description: json['description'] as String?,
       managerId: json['managerId'] as String?,
@@ -627,25 +663,26 @@ class InventoryItem extends FirestoreModel {
       categoryId: _stringFromUnknown(json['categoryId']) ?? _stringFromUnknown(json['category']) ?? '',
       departmentId: _stringFromUnknown(json['departmentId']) ?? _stringFromUnknown(json['department']) ?? '',
       description: _stringFromUnknown(json['description']),
-      quantity: (json['quantity'] as num?)?.toInt(),
+      quantity: _numFromUnknown(json['quantity'])?.toInt(),
       status: _stringFromUnknown(json['status']),
       locationId: _stringFromUnknown(json['locationId']) ?? _stringFromUnknown(json['location']),
       assignedTo: _stringFromUnknown(json['assignedTo']) ?? _stringFromUnknown(json['assignedStaff']),
       purchaseDate: _parseTimestamp(json['purchaseDate']),
       warrantyExpiry: _parseTimestamp(json['warrantyExpiry']),
       lastServicedAt: _parseTimestamp(json['lastServicedAt']),
-      tags: (json['tags'] as List?)?.cast<String>() ?? const [],
+      tags: _stringListFromUnknown(json['tags']),
       thumbnailUrl: _stringFromUnknown(json['thumbnailUrl']) ??
           _stringFromUnknown(json['imageUrl']) ??
           ((json['imageUrls'] as List?)?.isNotEmpty == true
               ? _stringFromUnknown((json['imageUrls'] as List).first)
               : null),
       qrCodeUrl: _stringFromUnknown(json['qrCodeUrl']),
-      customFields: (json['customFields'] as Map<String, dynamic>?),
-      supplier: json['supplier'] as String? ?? json['vendor'] as String?,
-      variants: json['variants'] as String?,
-      purchasePrice: (json['purchasePrice'] as num?)?.toDouble(),
-      shelfLifeYears: (json['shelfLifeYears'] as num?)?.toInt(),
+      customFields: _mapFromUnknown(json['customFields']),
+      supplier: _stringFromUnknown(json['supplier']) ??
+          _stringFromUnknown(json['vendor']),
+      variants: _stringFromUnknown(json['variants']),
+      purchasePrice: _numFromUnknown(json['purchasePrice'])?.toDouble(),
+      shelfLifeYears: _numFromUnknown(json['shelfLifeYears'])?.toInt(),
       coCd: _stringFromUnknown(json['coCd']) ?? _stringFromUnknown(json['cocd']),
       sapClass: _stringFromUnknown(json['sapClass']),
       assetClassDesc: _stringFromUnknown(json['assetClassDesc']),
@@ -659,9 +696,9 @@ class InventoryItem extends FirestoreModel {
           _stringFromUnknown(json['vehicleId']),
       // Additional Firestore fields
       subDepartment: _stringFromUnknown(json['subDepartment']),
-      isAvailable: json['isAvailable'] as bool?,
-      isTagged: json['isTagged'] as bool?,
-      isWrittenOff: json['isWrittenOff'] as bool?,
+      isAvailable: _boolFromUnknown(json['isAvailable']),
+      isTagged: _boolFromUnknown(json['isTagged']),
+      isWrittenOff: _boolFromUnknown(json['isWrittenOff']),
       itemType: _stringFromUnknown(json['itemType']),
       modelCode: _stringFromUnknown(json['modelCode']),
       modelDesc: _stringFromUnknown(json['modelDesc']),
@@ -669,7 +706,7 @@ class InventoryItem extends FirestoreModel {
       company: _stringFromUnknown(json['company']),
       assetType: _stringFromUnknown(json['assetType']),
       warranty: _stringFromUnknown(json['warranty']),
-      mileage: (json['mileage'] as num?)?.toInt(),
+      mileage: _numFromUnknown(json['mileage'])?.toInt(),
       registrationDate: _parseTimestamp(json['registrationDate']),
       serialNumber: _stringFromUnknown(json['serialNumber']),
       lastMaintenanceDate: _parseTimestamp(json['lastMaintenanceDate']),
@@ -780,7 +817,7 @@ class Location extends FirestoreModel {
   factory Location.fromJson(String id, Map<String, dynamic> json) {
     return Location(
       id: id,
-      name: json['name'] as String? ?? id,
+      name: _stringFromUnknown(json['name']) ?? id,
       address: json['address'] as String?,
       notes: json['notes'] as String?,
       parentLocationId: json['parentLocationId'] as String?,
@@ -815,7 +852,7 @@ class PermissionSet extends FirestoreModel {
   factory PermissionSet.fromJson(String id, Map<String, dynamic> json) {
     return PermissionSet(
       id: id,
-      name: json['name'] as String? ?? id,
+      name: _stringFromUnknown(json['name']) ?? id,
       description: json['description'] as String?,
       permissions: _stringListFromUnknown(json['permissions']),
     );
@@ -912,7 +949,7 @@ class SubDepartment extends FirestoreModel {
     return SubDepartment(
       id: id,
       departmentId: json['departmentId'] as String? ?? '',
-      name: json['name'] as String? ?? id,
+      name: _stringFromUnknown(json['name']) ?? id,
       code: json['code'] as String?,
       description: json['description'] as String?,
       managerId: json['managerId'] as String?,
