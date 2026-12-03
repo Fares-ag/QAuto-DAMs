@@ -14,7 +14,15 @@ import { firebaseConfig, recaptchaSiteKey, useEmulators } from './env'
 
 // Ports match the "emulators" block in the repo's firebase.json.
 const EMULATOR_HOST = '127.0.0.1'
-const EMULATOR_PORTS = { auth: 9099, firestore: 8080, storage: 9199, functions: 5001 }
+// A second set of emulators (parallel test runs, scripts/e2e-rig.mjs) has
+// every port shifted by the same amount.
+const PORT_OFFSET = Number(import.meta.env.VITE_EMULATOR_PORT_OFFSET ?? 0) || 0
+const EMULATOR_PORTS = {
+  auth: 9099 + PORT_OFFSET,
+  firestore: 8080 + PORT_OFFSET,
+  storage: 9199 + PORT_OFFSET,
+  functions: 5001 + PORT_OFFSET,
+}
 
 export const app = initializeApp(firebaseConfig)
 

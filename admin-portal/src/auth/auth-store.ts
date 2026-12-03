@@ -146,9 +146,16 @@ function displayNameFor(user: User, userDoc: DocData | null): string {
  * refuse a disabled account its own profile. Refreshing the sign-in tells the
  * two apart, because Firebase refuses to renew a disabled account.
  */
+/** How long a sign-out made in another tab can take to reach this one. */
+const OTHER_TAB_SIGN_OUT_MS = 2000
+
 async function explainRefusal(user: User, run: number): Promise<void> {
-  // Already signed out (the listener can fail on its way out): nothing to explain.
-  if (auth.currentUser?.uid !== user.uid) return
+  // A sign-out in another tab also makes the profile unreadable here, and
+  // reaches this tab's Firebase Auth a moment later. Renewing the sign-in
+  // before then would store it again and sign the other tab back in, so
+  // wait for it first.
+  await new Promise((resolve) => setTimeout(resolve, OTHER_TAB_SIGN_OUT_MS))
+  if (run !== generation || auth.currentUser?.uid !== user.uid) return
   // Set first: when the renewal is refused, Firebase signs the account out
   // before this function hears about it, and the sign-in page needs to say why.
   pendingNotice = DISABLED_NOTICE

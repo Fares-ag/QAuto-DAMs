@@ -3,20 +3,21 @@ import { initializeApp, getApps } from 'firebase-admin/app'
 import { getAuth, type Auth } from 'firebase-admin/auth'
 import { getFirestore, type Firestore } from 'firebase-admin/firestore'
 
+import { applyRigEnv } from '../../scripts/e2e-rig.mjs'
 import { PASSWORD } from '../../scripts/seed-data.mjs'
 
 export { accounts, expected, PASSWORD } from '../../scripts/seed-data.mjs'
 
 /** Admin SDK handle on the Firestore emulator, for arranging data mid-test. */
 export function emulatorDb(): Firestore {
-  process.env.FIRESTORE_EMULATOR_HOST ??= '127.0.0.1:8080'
+  applyRigEnv()
   const app = getApps()[0] ?? initializeApp({ projectId: 'demo-qa' })
   return getFirestore(app)
 }
 
 /** Admin SDK handle on the Auth emulator. */
 export function emulatorAuth(): Auth {
-  process.env.FIREBASE_AUTH_EMULATOR_HOST ??= '127.0.0.1:9099'
+  applyRigEnv()
   const app = getApps()[0] ?? initializeApp({ projectId: 'demo-qa' })
   return getAuth(app)
 }
@@ -63,6 +64,7 @@ export async function emulatorPasswordSignIn(
   email: string,
   password: string,
 ): Promise<string | null> {
+  applyRigEnv()
   const host = process.env.FIREBASE_AUTH_EMULATOR_HOST ?? '127.0.0.1:9099'
   const response = await fetch(
     `http://${host}/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=fake`,

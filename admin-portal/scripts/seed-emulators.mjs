@@ -22,10 +22,12 @@ import {
   staff,
 } from './seed-data.mjs'
 
+import { applyRigEnv } from './e2e-rig.mjs'
+
 const PROJECT = 'demo-qa'
 
-process.env.FIRESTORE_EMULATOR_HOST ??= '127.0.0.1:8080'
-process.env.FIREBASE_AUTH_EMULATOR_HOST ??= '127.0.0.1:9099'
+// The standard emulator ports, or those of the rig named by E2E_RIG.
+applyRigEnv()
 
 for (const name of ['FIRESTORE_EMULATOR_HOST', 'FIREBASE_AUTH_EMULATOR_HOST']) {
   const host = process.env[name] ?? ''

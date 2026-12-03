@@ -30,7 +30,12 @@ function liveSiteHeaders(): Record<string, string> {
   return headers
 }
 
+// A dev server for a second set of emulators (scripts/e2e-rig.mjs) keeps its
+// own cache folder: Vite allows one dev server per cache folder.
+const rigOffset = Number(process.env.VITE_EMULATOR_PORT_OFFSET ?? 0) || 0
+
 export default defineConfig({
+  ...(rigOffset === 0 ? {} : { cacheDir: `node_modules/.vite-rig-${rigOffset}` }),
   plugins: [
     // Must run before the React plugin: it generates src/routeTree.gen.ts
     // from the files in src/routes.

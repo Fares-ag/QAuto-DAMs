@@ -157,7 +157,13 @@ export function parseAppUser(id: string, json: DocData): AppUser {
   return {
     id,
     email: plainString(json.email) ?? '',
-    displayName: plainString(json.name) ?? plainString(json.displayName) ?? id,
+    // An account code means nothing to an admin; the email at least names
+    // the person.
+    displayName:
+      plainString(json.name) ??
+      plainString(json.displayName) ??
+      plainString(json.email) ??
+      id,
     phoneNumber: plainString(json.phoneNumber),
     departmentId: plainString(json.department) ?? plainString(json.departmentId),
     subDepartmentId: plainString(json.subDepartmentId),

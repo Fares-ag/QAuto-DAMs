@@ -24,6 +24,16 @@ import { useDialogBusy } from '@/lib/use-dialog-busy'
 
 import type { CreatedAccount } from './temp-password-dialog'
 
+/** The option a stored id-or-name reference points at, or null. */
+function optionFor(options: readonly Option[], ref: string | null | undefined) {
+  const value = ref?.trim().toLowerCase() ?? ''
+  if (value === '') return null
+  const match =
+    options.find((option) => option.value.toLowerCase() === value) ??
+    options.find((option) => option.label.trim().toLowerCase() === value)
+  return match?.value ?? null
+}
+
 const isEmail = (value: string) => z.email().safeParse(value).success
 
 const schema = z
@@ -90,7 +100,8 @@ function StaffForm({
     defaultValues: {
       displayName: member?.displayName ?? '',
       email: member?.email ?? '',
-      departmentId: member?.departmentId ?? null,
+      // Older records hold the department's name; select it by name too.
+      departmentId: optionFor(departments, member?.departmentId),
       phoneNumber: member?.phoneNumber ?? '',
       createLogin: false,
       roleId: '',

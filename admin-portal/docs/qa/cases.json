@@ -77,12 +77,13 @@
       "area": "Sign-in and access",
       "title": "A view-only user is refused",
       "priority": "P1",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "Sign in as viewer@qauto.test.",
         "Try to open /users directly in the address bar."
       ],
-      "expected": "\"No access to the Admin portal\" is shown both times."
+      "expected": "\"No access to the Admin portal\" is shown both times.",
+      "coverage": "zz-access.spec.ts: a view-only user is refused, also at an address typed in directly (AUTH-07)"
     },
     {
       "id": "AUTH-08",
@@ -122,9 +123,10 @@
       "area": "Sign-in and access",
       "title": "An unknown email gives the same neutral message",
       "priority": "P1",
-      "kind": "todo",
+      "kind": "auto",
       "steps": ["Enter nobody@qauto.test with any password.", "Choose \"Sign in\"."],
-      "expected": "\"Incorrect email or password.\", word for word the same as for a wrong password."
+      "expected": "\"Incorrect email or password.\", word for word the same as for a wrong password.",
+      "coverage": "zz-access.spec.ts: an unknown email gets the same message as a wrong password (AUTH-11)"
     },
     {
       "id": "AUTH-12",
@@ -141,25 +143,27 @@
       "area": "Sign-in and access",
       "title": "An old-style administrator's changes are refused with a clear message",
       "priority": "P1",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "Sign in as legacy@qauto.test.",
         "Open asset QA-2025-0010 and use \"Change status\" to pick \"Inactive\"."
       ],
-      "expected": "A message says \"You do not have permission to do that.\" The status is unchanged after a reload."
+      "expected": "A message says \"You do not have permission to do that.\" The status is unchanged after a reload.",
+      "coverage": "zz-access.spec.ts: has changes refused with a clear message (AUTH-13)"
     },
     {
       "id": "AUTH-14",
       "area": "Sign-in and access",
       "title": "\"Check again\" clears the warning once the profile is repaired",
       "priority": "P2",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "Sign in as legacy@qauto.test in one browser.",
         "In another browser sign in as admin@qauto.test, open Roles and use \"Apply to users\" on the Admin role.",
         "Back in the first browser choose \"Check again\" on the banner."
       ],
-      "expected": "The banner disappears and changes are accepted."
+      "expected": "The banner disappears and changes are accepted.",
+      "coverage": "zz-access.spec.ts: loses the warning without a reload once the role is applied to them (AUTH-14)"
     },
     {
       "id": "AUTH-15",
@@ -189,12 +193,13 @@
       "area": "Sign-in and access",
       "title": "Trick redirect addresses are ignored",
       "priority": "P1",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "Signed out, open /login?redirect=//example.com and sign in.",
         "Repeat with redirect=/%5Cexample.com, redirect=/login and redirect=/no-access."
       ],
-      "expected": "Every time the dashboard opens; the browser never leaves the portal and never loops."
+      "expected": "Every time the dashboard opens; the browser never leaves the portal and never loops.",
+      "coverage": "zz-access.spec.ts: a trick redirect address is ignored: redirect=//example.com (AUTH-17)"
     },
     {
       "id": "AUTH-18",
@@ -214,9 +219,10 @@
       "area": "Sign-in and access",
       "title": "Forgot password answers the same for an unknown email",
       "priority": "P1",
-      "kind": "todo",
+      "kind": "auto",
       "steps": ["Enter nobody@qauto.test and choose \"Forgot password?\"."],
-      "expected": "\"If an account exists for nobody@qauto.test, a password reset link has been sent to it.\" No error reveals that the account does not exist."
+      "expected": "\"If an account exists for nobody@qauto.test, a password reset link has been sent to it.\" No error reveals that the account does not exist.",
+      "coverage": "zz-access.spec.ts: forgot password answers the same for an unknown email (AUTH-19)"
     },
     {
       "id": "AUTH-20",
@@ -236,30 +242,33 @@
       "area": "Sign-in and access",
       "title": "Show and hide the password",
       "priority": "P2",
-      "kind": "todo",
+      "kind": "auto",
       "steps": ["Type a password.", "Choose \"Show password\", then \"Hide password\"."],
-      "expected": "The password is shown as text, then hidden again. The button's label changes each time."
+      "expected": "The password is shown as text, then hidden again. The button's label changes each time.",
+      "coverage": "zz-access.spec.ts: the password can be shown and hidden again (AUTH-21)"
     },
     {
       "id": "AUTH-22",
       "area": "Sign-in and access",
       "title": "The sign-in button waits for both fields, and Enter submits",
       "priority": "P2",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "Leave the password empty and look at \"Sign in\".",
         "Fill both fields and press Enter in the password field."
       ],
-      "expected": "\"Sign in\" is disabled until both fields have text. Enter signs in; the button reads \"Signing in…\" then \"Checking access…\"."
+      "expected": "\"Sign in\" is disabled until both fields have text. Enter signs in; the button reads \"Signing in…\" then \"Checking access…\".",
+      "coverage": "zz-access.spec.ts: the sign-in button waits for both fields, and Enter submits (AUTH-22)"
     },
     {
       "id": "AUTH-23",
       "area": "Sign-in and access",
       "title": "An invalid email address is refused politely",
       "priority": "P2",
-      "kind": "todo",
+      "kind": "auto",
       "steps": ["Enter \"not-an-email\" with any password and choose \"Sign in\"."],
-      "expected": "\"Enter a valid email address.\" is shown."
+      "expected": "\"Enter a valid email address.\" is shown.",
+      "coverage": "zz-access.spec.ts: an invalid email address is refused politely (AUTH-23)"
     },
     {
       "id": "AUTH-24",
@@ -277,56 +286,61 @@
       "area": "Sign-in and access",
       "title": "Signing in while offline explains the problem",
       "priority": "P2",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "Turn the network off in the browser's developer tools.",
         "Try to sign in."
       ],
-      "expected": "\"Could not reach the server. Check your connection and try again.\""
+      "expected": "\"Could not reach the server. Check your connection and try again.\"",
+      "coverage": "zz-access.spec.ts: signing in while offline explains the problem (AUTH-25)"
     },
     {
       "id": "AUTH-26",
       "area": "Sign-in and access",
       "title": "\"Forgot password?\" cannot be used while a sign-in is in progress",
       "priority": "P2",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "Slow the network down in developer tools.",
         "Choose \"Sign in\", then quickly choose \"Forgot password?\"."
       ],
       "expected": "\"Forgot password?\" is disabled until the sign-in attempt finishes.",
-      "fixed": true
+      "fixed": true,
+      "coverage": "zz-access.spec.ts: \"Forgot password?\" cannot be used while a sign-in is in progress (AUTH-26)"
     },
     {
       "id": "AUTH-27",
       "area": "Sign-in and access",
       "title": "Someone already signed in skips the sign-in page",
       "priority": "P2",
-      "kind": "todo",
+      "kind": "auto",
       "steps": ["Signed in, open /login in the address bar.", "Then open /no-access."],
-      "expected": "Both times the dashboard opens."
+      "expected": "Both times the dashboard opens.",
+      "coverage": "zz-access.spec.ts: someone already signed in skips the sign-in and refusal pages (AUTH-27)"
     },
     {
       "id": "AUTH-28",
       "area": "Sign-in and access",
       "title": "Opening the portal signed out goes to sign-in",
       "priority": "P1",
-      "kind": "todo",
+      "kind": "auto",
       "steps": ["Signed out, open / and then /users."],
-      "expected": "Both go to the sign-in page. A full-screen spinner may show briefly; no portal page flashes first."
+      "expected": "Both go to the sign-in page. A full-screen spinner may show briefly; no portal page flashes first.",
+      "coverage": "zz-access.spec.ts: opening the portal signed out goes to sign-in, with no page shown first (AUTH-28)"
     },
     {
       "id": "AUTH-29",
       "area": "Sign-in and access",
       "title": "\"Check again\" on the refusal page lets someone in once they are made an administrator",
       "priority": "P1",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "Sign in as rana@qauto.test in one browser; the refusal page shows.",
         "In another browser, as admin@qauto.test, open Users, edit Rana RoleTarget and set the role to Admin.",
         "Back in the first browser choose \"Check again\"."
       ],
-      "expected": "The dashboard opens for Rana without signing in again."
+      "expected": "The dashboard opens for Rana without signing in again.",
+      "coverage": "zz-access.spec.ts: someone made an administrator gets in without signing in again (AUTH-29)"
     },
     {
       "id": "AUTH-30",
@@ -371,37 +385,41 @@
       "area": "Sign-in and access",
       "title": "Signing out in one tab signs out the other tabs",
       "priority": "P1",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "Open the portal in two tabs, signed in.",
         "Sign out in the first tab.",
         "Look at the second tab, then click anything in it."
       ],
-      "expected": "The second tab ends up on the sign-in page and shows no inventory data."
+      "expected": "The second tab ends up on the sign-in page and shows no inventory data.",
+      "coverage": "zz-access.spec.ts: signing out in one tab signs out the other tabs (AUTH-33)",
+      "fixed": true
     },
     {
       "id": "SHELL-01",
       "area": "App shell",
       "title": "Every sidebar link opens its page",
       "priority": "P1",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "Choose each link in turn: Dashboard, All assets, Approvals, QR labels, Import, Users, Roles, Staff, Departments, Locations, Categories, Reports, Analytics, Data audit, Settings."
       ],
-      "expected": "Each opens a page with a matching heading, the link is highlighted as the current page, and no page shows an error."
+      "expected": "Each opens a page with a matching heading, the link is highlighted as the current page, and no page shows an error.",
+      "coverage": "zz-shell.spec.ts: every sidebar link opens its page (SHELL-01)"
     },
     {
       "id": "SHELL-02",
       "area": "App shell",
       "title": "The navigation drawer works on a narrow screen",
       "priority": "P1",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "Make the window narrower than a tablet (under 1024 px).",
         "Choose \"Open navigation\".",
         "Choose \"Staff\"."
       ],
-      "expected": "The sidebar is replaced by a drawer. Choosing a link opens the page and closes the drawer. \"Close\" also closes it."
+      "expected": "The sidebar is replaced by a drawer. Choosing a link opens the page and closes the drawer. \"Close\" also closes it.",
+      "coverage": "zz-shell.spec.ts: the navigation drawer works on a narrow screen (SHELL-02)"
     },
     {
       "id": "SHELL-03",
@@ -418,49 +436,54 @@
       "area": "App shell",
       "title": "The search button in the top bar opens the same search",
       "priority": "P2",
-      "kind": "todo",
+      "kind": "auto",
       "steps": ["Choose \"Search assets…\" in the top bar."],
-      "expected": "The search opens with the placeholder \"Search assets by ID or name, or jump to a page…\"."
+      "expected": "The search opens with the placeholder \"Search assets by ID or name, or jump to a page…\".",
+      "coverage": "zz-shell.spec.ts: the search button in the top bar opens the search (SHELL-04)"
     },
     {
       "id": "SHELL-05",
       "area": "App shell",
       "title": "Search closes with Esc or the same shortcut",
       "priority": "P2",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "Press Ctrl+K to open the search.",
         "Press Ctrl+K again.",
         "Open it again and press Esc."
       ],
-      "expected": "It closes both ways and focus returns to the page."
+      "expected": "It closes both ways and focus returns to the page.",
+      "coverage": "zz-shell.spec.ts: search closes with Esc or the same shortcut, and focus is back on the page (SHELL-05)"
     },
     {
       "id": "SHELL-06",
       "area": "App shell",
       "title": "Search jumps to a page",
       "priority": "P1",
-      "kind": "todo",
+      "kind": "auto",
       "steps": ["Press Ctrl+K.", "Type \"roles\" and choose \"Roles\" under \"Go to\"."],
-      "expected": "The Roles page opens."
+      "expected": "The Roles page opens.",
+      "coverage": "zz-shell.spec.ts: search jumps to a page (SHELL-06)"
     },
     {
       "id": "SHELL-07",
       "area": "App shell",
       "title": "Search shows the exact asset ID first, and says when nothing matches",
       "priority": "P2",
-      "kind": "todo",
+      "kind": "auto",
       "steps": ["Press Ctrl+K and type QA-2025-0001.", "Clear it and type zzzz-nothing."],
-      "expected": "QA-2025-0001 is the first result (at most 8 assets are listed). The second search shows \"Nothing found.\""
+      "expected": "QA-2025-0001 is the first result (at most 8 assets are listed). The second search shows \"Nothing found.\"",
+      "coverage": "zz-shell.spec.ts: search shows the exact asset ID first, and says when nothing matches (SHELL-07)"
     },
     {
       "id": "SHELL-08",
       "area": "App shell",
       "title": "Ctrl+K works while typing in a field",
       "priority": "P2",
-      "kind": "todo",
+      "kind": "auto",
       "steps": ["Open All assets and click into the search box.", "Press Ctrl+K."],
-      "expected": "The search opens; nothing odd is typed into the field underneath."
+      "expected": "The search opens; nothing odd is typed into the field underneath.",
+      "coverage": "zz-shell.spec.ts: Ctrl+K works while typing in a field (SHELL-08)"
     },
     {
       "id": "SHELL-09",
@@ -480,13 +503,14 @@
       "area": "App shell",
       "title": "The theme switch changes and remembers the theme",
       "priority": "P1",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "Choose \"Switch to dark theme\".",
         "Reload the page.",
         "Choose \"Switch to light theme\"."
       ],
-      "expected": "The portal turns dark and stays dark after the reload, then returns to light."
+      "expected": "The portal turns dark and stays dark after the reload, then returns to light.",
+      "coverage": "zz-shell.spec.ts: the theme switch changes and remembers the theme (SHELL-10)"
     },
     {
       "id": "SHELL-11",
@@ -505,18 +529,20 @@
       "area": "App shell",
       "title": "The account menu shows who is signed in",
       "priority": "P2",
-      "kind": "todo",
+      "kind": "auto",
       "steps": ["Open \"Account menu\"."],
-      "expected": "It shows \"Aisha Admin\", admin@qauto.test and \"Sign out\"."
+      "expected": "It shows \"Aisha Admin\", admin@qauto.test and \"Sign out\".",
+      "coverage": "zz-shell.spec.ts: the account menu shows who is signed in (SHELL-12)"
     },
     {
       "id": "SHELL-13",
       "area": "App shell",
       "title": "An unknown address shows \"Page not found\"",
       "priority": "P2",
-      "kind": "todo",
+      "kind": "auto",
       "steps": ["Open /this-page-does-not-exist.", "Choose \"Go to the dashboard\"."],
-      "expected": "\"Page not found\" with \"That address does not match any page in the Admin portal.\" The button opens the dashboard."
+      "expected": "\"Page not found\" with \"That address does not match any page in the Admin portal.\" The button opens the dashboard.",
+      "coverage": "zz-shell.spec.ts: an unknown address shows \"Page not found\" (SHELL-13)"
     },
     {
       "id": "SHELL-14",
@@ -534,12 +560,13 @@
       "area": "App shell",
       "title": "The backend badge shows only in development",
       "priority": "P2",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "On the local site, look at the top bar.",
         "On the live site, look at the top bar."
       ],
-      "expected": "Locally a badge reads \"Emulators\". The live site shows no badge."
+      "expected": "Locally a badge reads \"Emulators\". The live site shows no badge.",
+      "coverage": "zz-shell.spec.ts: the backend badge reads \"Emulators\" on the local site (SHELL-15)"
     },
     {
       "id": "SHELL-16",
@@ -605,20 +632,22 @@
       "area": "Dashboard",
       "title": "The welcome line uses the first name",
       "priority": "P2",
-      "kind": "todo",
+      "kind": "auto",
       "steps": ["Sign in as admin@qauto.test and read the line under \"Dashboard\"."],
-      "expected": "\"Welcome back, Aisha. Here is the inventory right now.\""
+      "expected": "\"Welcome back, Aisha. Here is the inventory right now.\"",
+      "coverage": "zz-dashboard.spec.ts: the welcome line uses the first name (DASH-03)"
     },
     {
       "id": "DASH-04",
       "area": "Dashboard",
       "title": "Assigned, Unassigned and Tagged show their share of all assets",
       "priority": "P2",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "Read the hint under \"Assigned\", \"Unassigned\" and \"Tagged with QR\"."
       ],
-      "expected": "Each reads \"{n}% of all assets\" and the three numbers are consistent: Assigned 19 (38%), Unassigned 31 (62%), Tagged 12 (24%)."
+      "expected": "Each reads \"{n}% of all assets\" and the three numbers are consistent: Assigned 19 (38%), Unassigned 31 (62%), Tagged 12 (24%).",
+      "coverage": "zz-dashboard.spec.ts: Assigned, Unassigned and Tagged show their share of all assets (DASH-04)"
     },
     {
       "id": "DASH-05",
@@ -635,135 +664,146 @@
       "area": "Dashboard",
       "title": "The pending link disappears when nothing is pending",
       "priority": "P2",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "Approve all five pending assets on the Approvals page.",
         "Open the dashboard."
       ],
-      "expected": "\"Pending approval\" shows 0 and no \"Review pending assets\" link."
+      "expected": "\"Pending approval\" shows 0 and no \"Review pending assets\" link.",
+      "coverage": "zz-dashboard.spec.ts: the pending link disappears when nothing is pending (DASH-06)"
     },
     {
       "id": "DASH-07",
       "area": "Dashboard",
       "title": "Open issues counts issues that have been reported",
       "priority": "P1",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "Open asset QA-2025-0010, the Issues tab, and report an issue titled \"Brake light\".",
         "Open the dashboard and reload it."
       ],
-      "expected": "\"Open issues\" shows 1. After resolving the issue and reloading, it shows 0."
+      "expected": "\"Open issues\" shows 1. After resolving the issue and reloading, it shows 0.",
+      "coverage": "zz-dashboard.spec.ts: counts an issue once reported, and not once resolved (DASH-07)"
     },
     {
       "id": "DASH-08",
       "area": "Dashboard",
       "title": "Open issues counts issues written without a status",
       "priority": "P2",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "In the emulator's Firestore screen add an issue document with a title and itemId but no status.",
         "Reload the dashboard."
       ],
       "expected": "The issue is counted as open.",
-      "fixed": true
+      "fixed": true,
+      "coverage": "zz-dashboard.spec.ts: counts an issue written without a status (DASH-08)"
     },
     {
       "id": "DASH-09",
       "area": "Dashboard",
       "title": "A failed open-issues count shows one clear message",
       "priority": "P2",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "Block requests to Firestore in developer tools and reload the dashboard."
       ],
       "expected": "The \"Open issues\" tile shows \"Could not load the count\" and nothing else: no loading shimmer beside it.",
-      "fixed": true
+      "fixed": true,
+      "coverage": "zz-dashboard.spec.ts: a failed count shows one clear message (DASH-09)"
     },
     {
       "id": "DASH-10",
       "area": "Dashboard",
       "title": "\"Assets by status\" lists every status, including unrecognised ones",
       "priority": "P1",
-      "kind": "todo",
+      "kind": "auto",
       "steps": ["Read the \"Assets by status\" card."],
-      "expected": "It shows a ring chart and one row per status with a count. \"In Use\" appears with its stored spelling, and the counts add up to 50."
+      "expected": "It shows a ring chart and one row per status with a count. \"In Use\" appears with its stored spelling, and the counts add up to 50.",
+      "coverage": "zz-dashboard.spec.ts: \"Assets by status\" lists every status, including unrecognised ones (DASH-10)"
     },
     {
       "id": "DASH-11",
       "area": "Dashboard",
       "title": "\"Assets by department\" shows the eight largest",
       "priority": "P2",
-      "kind": "todo",
+      "kind": "auto",
       "steps": ["Read the \"Assets by department\" card."],
-      "expected": "Departments are listed by name, largest first. Fleet includes the assets that store \"fleet\" as a name. Assets with no department are grouped in one row."
+      "expected": "Departments are listed by name, largest first. Fleet includes the assets that store \"fleet\" as a name. Assets with no department are grouped in one row.",
+      "coverage": "zz-dashboard.spec.ts: departments and categories are ranked by name, largest first (DASH-11, DASH-12)"
     },
     {
       "id": "DASH-12",
       "area": "Dashboard",
       "title": "\"Top categories\" shows the five largest",
       "priority": "P2",
-      "kind": "todo",
+      "kind": "auto",
       "steps": ["Read the \"Top categories\" card."],
-      "expected": "Categories are listed by name, largest first; Vehicles includes the assets that store \"vehicles\" as a name."
+      "expected": "Categories are listed by name, largest first; Vehicles includes the assets that store \"vehicles\" as a name.",
+      "coverage": "zz-dashboard.spec.ts: departments and categories are ranked by name, largest first (DASH-11, DASH-12)"
     },
     {
       "id": "DASH-13",
       "area": "Dashboard",
       "title": "\"Activity, last 7 days\" charts today's changes and links to Analytics",
       "priority": "P2",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "Change the status of one asset.",
         "Reload the dashboard and read the activity card.",
         "Choose \"Open analytics\"."
       ],
-      "expected": "Today's point on the chart is above zero. The link opens Analytics."
+      "expected": "Today's point on the chart is above zero. The link opens Analytics.",
+      "coverage": "zz-dashboard.spec.ts: \"Activity, last 7 days\" charts today's changes and links to Analytics (DASH-13)"
     },
     {
       "id": "DASH-14",
       "area": "Dashboard",
       "title": "\"Recent activity\" lists the newest changes with names",
       "priority": "P1",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "Change the status of QA-2025-0010 and check out QA-2025-0011 to Sara Ali.",
         "Reload the dashboard."
       ],
-      "expected": "Both changes are listed, newest first, each with the asset name, what happened, \"Aisha Admin\" and the time. At most 10 rows."
+      "expected": "Both changes are listed, newest first, each with the asset name, what happened, \"Aisha Admin\" and the time. At most 10 rows.",
+      "coverage": "zz-dashboard.spec.ts: \"Recent activity\" lists the newest changes with names (DASH-14)"
     },
     {
       "id": "DASH-15",
       "area": "Dashboard",
       "title": "\"Recent activity\" says so when nothing has happened",
       "priority": "P2",
-      "kind": "todo",
+      "kind": "auto",
       "steps": ["On fresh demo data, read \"Recent activity\"."],
-      "expected": "\"Nothing has happened yet.\""
+      "expected": "\"Nothing has happened yet.\"",
+      "coverage": "zz-dashboard.spec.ts: \"Recent activity\" shows at most ten rows, and says so when nothing has happened (DASH-14, DASH-15)"
     },
     {
       "id": "DASH-16",
       "area": "Dashboard",
       "title": "Recent activity never shows a raw account code",
       "priority": "P2",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "In the emulator's Firestore screen add a history document whose actorId is \"ghost-user\" with a recent timestamp.",
         "Reload the dashboard."
       ],
       "expected": "The row shows \"Unknown user\", the same as the History tab on an asset.",
-      "fixed": true
+      "fixed": true,
+      "coverage": "zz-dashboard.spec.ts: recent activity never shows a raw account code (DASH-16)"
     },
     {
       "id": "DASH-17",
       "area": "Dashboard",
-      "title": "A load failure offers \"Try again\"",
+      "title": "The dashboard keeps working from saved data when the server cannot be reached",
       "priority": "P2",
-      "kind": "todo",
+      "kind": "manual",
       "steps": [
         "Block requests to Firestore in developer tools and reload the dashboard.",
         "Unblock and choose \"Try again\"."
       ],
-      "expected": "Cards show \"Could not load the assets.\" / \"Could not load the activity.\" / \"Could not load recent activity.\" with \"Try again\", which then loads the data."
+      "expected": "The cards show the figures saved in the browser, and the \"You are offline\" banner explains it when the connection is down. Turning the network back on brings the figures up to date without a reload. (Firestore serves its saved copy instead of reporting an error, so no \"Try again\" appears; this is by design.)"
     },
     {
       "id": "DASH-18",
@@ -802,12 +842,13 @@
       "area": "Asset list",
       "title": "Search also matches the description",
       "priority": "P2",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "Edit QA-2025-0010 and set its description to \"blue toolbox\".",
         "Search All assets for \"toolbox\"."
       ],
-      "expected": "QA-2025-0010 is listed."
+      "expected": "QA-2025-0010 is listed.",
+      "coverage": "zz-asset-list.spec.ts: search also matches the description (LIST-02)"
     },
     {
       "id": "LIST-03",
@@ -848,49 +889,54 @@
       "area": "Asset list",
       "title": "Filter by department",
       "priority": "P1",
-      "kind": "todo",
+      "kind": "auto",
       "steps": ["Set \"Filter by department\" to Fleet.", "Then to IT."],
-      "expected": "Only Fleet assets are listed, including the ones that store \"fleet\" as a name, and the address contains dept=. The inactive department IT is offered too."
+      "expected": "Only Fleet assets are listed, including the ones that store \"fleet\" as a name, and the address contains dept=. The inactive department IT is offered too.",
+      "coverage": "zz-asset-list.spec.ts: filter by department: ids, stored names and inactive departments (LIST-06)"
     },
     {
       "id": "LIST-07",
       "area": "Asset list",
       "title": "Filter by category",
       "priority": "P1",
-      "kind": "todo",
+      "kind": "auto",
       "steps": ["Set \"Filter by category\" to Vehicles."],
-      "expected": "Only vehicles are listed, including the ones that store \"vehicles\" as a name, and the address contains cat=."
+      "expected": "Only vehicles are listed, including the ones that store \"vehicles\" as a name, and the address contains cat=.",
+      "coverage": "zz-asset-list.spec.ts: filter by category: ids and stored names (LIST-07)"
     },
     {
       "id": "LIST-08",
       "area": "Asset list",
       "title": "Filter by assignment",
       "priority": "P1",
-      "kind": "todo",
+      "kind": "auto",
       "steps": ["Set \"Filter by assignment\" to \"Assigned\", then \"Unassigned\"."],
-      "expected": "19 assets, then 31. The address contains assigned=yes, then assigned=no."
+      "expected": "19 assets, then 31. The address contains assigned=yes, then assigned=no.",
+      "coverage": "zz-asset-list.spec.ts: filter by assignment (LIST-08)"
     },
     {
       "id": "LIST-09",
       "area": "Asset list",
       "title": "Filters combine and survive Back and a reload",
       "priority": "P1",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "Set status Active, department Workshop and search \"scanner\".",
         "Reload.",
         "Open an asset, then use the browser's Back button."
       ],
-      "expected": "The same filters and the same rows are shown each time."
+      "expected": "The same filters and the same rows are shown each time.",
+      "coverage": "zz-asset-list.spec.ts: filters combine and survive a reload and Back (LIST-09)"
     },
     {
       "id": "LIST-10",
       "area": "Asset list",
       "title": "\"Clear filters\" shows only when a filter is set, and keeps the sort",
       "priority": "P2",
-      "kind": "todo",
+      "kind": "auto",
       "steps": ["Sort by Name.", "Set any filter, then choose \"Clear filters\"."],
-      "expected": "The button appears only while a filter or search is set. After clearing, all assets are listed, still sorted by name."
+      "expected": "The button appears only while a filter or search is set. After clearing, all assets are listed, still sorted by name.",
+      "coverage": "zz-asset-list.spec.ts: \"Clear filters\" shows only while a filter is set, and keeps the sort (LIST-10)"
     },
     {
       "id": "LIST-11",
@@ -907,31 +953,34 @@
       "area": "Asset list",
       "title": "A third click on a column removes the sort",
       "priority": "P2",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "Choose the \"Name\" header three times.",
         "Try each other header once: Category, Department, Status, Assigned to, Location, Purchased."
       ],
-      "expected": "Ascending, descending, then unsorted with the sort gone from the address. Every column sorts sensibly."
+      "expected": "Ascending, descending, then unsorted with the sort gone from the address. Every column sorts sensibly.",
+      "coverage": "zz-asset-list.spec.ts: a third click removes the sort, and every column sorts (LIST-12)"
     },
     {
       "id": "LIST-13",
       "area": "Asset list",
       "title": "The header counts assets with correct wording",
       "priority": "P2",
-      "kind": "todo",
+      "kind": "auto",
       "steps": ["Search for QA-2025-0007.", "Clear the search."],
       "expected": "\"1 of 50 assets\" while filtered and \"50 assets\" unfiltered. With exactly one asset in the inventory it reads \"1 asset\", never \"1 assets\".",
-      "fixed": true
+      "fixed": true,
+      "coverage": "zz-asset-list.spec.ts: the header counts assets (LIST-13)"
     },
     {
       "id": "LIST-14",
       "area": "Asset list",
       "title": "Nothing matching shows an explanation",
       "priority": "P2",
-      "kind": "todo",
+      "kind": "auto",
       "steps": ["Search for zzzz-nothing."],
-      "expected": "\"No assets match these filters\" with \"Try a different search, or clear the filters.\""
+      "expected": "\"No assets match these filters\" with \"Try a different search, or clear the filters.\"",
+      "coverage": "zz-asset-list.spec.ts: nothing matching shows an explanation (LIST-14)"
     },
     {
       "id": "LIST-15",
@@ -947,9 +996,10 @@
       "area": "Asset list",
       "title": "Clicking a row opens the asset, and \"Add asset\" opens the form",
       "priority": "P1",
-      "kind": "todo",
+      "kind": "auto",
       "steps": ["Click the row for QA-2025-0010.", "Go back and choose \"Add asset\"."],
-      "expected": "The asset page for QA-2025-0010 opens; then the \"Add asset\" form."
+      "expected": "The asset page for QA-2025-0010 opens; then the \"Add asset\" form.",
+      "coverage": "zz-asset-list.spec.ts: a row opens the asset, and \"Add asset\" opens the form (LIST-16)"
     },
     {
       "id": "LIST-17",
@@ -978,18 +1028,20 @@
       "area": "Asset list",
       "title": "Selecting rows shows the selection bar; \"Clear selection\" empties it",
       "priority": "P1",
-      "kind": "todo",
+      "kind": "auto",
       "steps": ["Tick three rows.", "Choose \"Clear selection\"."],
-      "expected": "A bar shows \"3 assets selected\" with Assign, Print labels, Export CSV and Clear selection. Clearing unticks every row and hides the bar."
+      "expected": "A bar shows \"3 assets selected\" with Assign, Print labels, Export CSV and Clear selection. Clearing unticks every row and hides the bar.",
+      "coverage": "zz-asset-list.spec.ts: selecting rows shows the selection bar; \"Clear selection\" empties it (LIST-19)"
     },
     {
       "id": "LIST-20",
       "area": "Asset list",
       "title": "\"Select all rows\" selects the rows shown",
       "priority": "P2",
-      "kind": "todo",
+      "kind": "auto",
       "steps": ["Search \"Hilux\".", "Tick \"Select all rows\".", "Untick one row."],
-      "expected": "Six assets are selected; after unticking one, five, and the header box shows a partial state."
+      "expected": "Six assets are selected; after unticking one, five, and the header box shows a partial state.",
+      "coverage": "zz-asset-list.spec.ts: \"Select all rows\" selects the rows shown (LIST-20)"
     },
     {
       "id": "LIST-21",
@@ -1024,112 +1076,120 @@
       "area": "Asset list",
       "title": "Bulk assign moves assets to a department and records it",
       "priority": "P1",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "Tick QA-2025-0030 and QA-2025-0031.",
         "Choose \"Assign\", set \"Department\" to Finance, leave \"Assigned to\" on \"No change\", choose \"Apply\".",
         "Open one of the assets and read its History tab."
       ],
-      "expected": "Both assets show Finance and keep their assignee. Each has one new history row saying the department was updated, by Aisha Admin."
+      "expected": "Both assets show Finance and keep their assignee. Each has one new history row saying the department was updated, by Aisha Admin.",
+      "coverage": "zz-asset-list.spec.ts: moves assets to a department and records it (LIST-23)"
     },
     {
       "id": "LIST-24",
       "area": "Asset list",
       "title": "Bulk assign can unassign",
       "priority": "P1",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "Tick two assets assigned to Ahmed Khan.",
         "Choose \"Assign\", set \"Assigned to\" to \"Nobody (unassign)\", choose \"Apply\"."
       ],
-      "expected": "Both show \"Unassigned\" in the list and on their pages, and the dashboard's Assigned figure drops by two."
+      "expected": "Both show \"Unassigned\" in the list and on their pages, and the dashboard's Assigned figure drops by two.",
+      "coverage": "zz-asset-list.spec.ts: can unassign (LIST-24)"
     },
     {
       "id": "LIST-25",
       "area": "Asset list",
       "title": "Unassigning also clears an assignee stored under an old field name",
       "priority": "P1",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "In the emulator's Firestore screen, give one asset an \"assignedStaff\" field with the value staff-ahmed and no \"assignedTo\".",
         "In All assets tick it and bulk assign \"Nobody (unassign)\"."
       ],
       "expected": "The asset shows \"Unassigned\" afterwards; the old field is removed too.",
       "fixed": true,
-      "coverage": "unit: assets.test.ts (old field cleared with the new one)"
+      "coverage": "zz-asset-list.spec.ts: unassigning also clears an assignee stored under the old field name (LIST-25)"
     },
     {
       "id": "LIST-26",
       "area": "Asset list",
       "title": "Bulk assign needs at least one choice",
       "priority": "P2",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "Tick a row, choose \"Assign\" and choose \"Apply\" with both fields on \"No change\"."
       ],
-      "expected": "\"Choose a department, a person, or both.\" Nothing is changed."
+      "expected": "\"Choose a department, a person, or both.\" Nothing is changed.",
+      "coverage": "zz-asset-list.spec.ts: needs at least one choice, and offers only active departments and staff (LIST-26, LIST-27)"
     },
     {
       "id": "LIST-27",
       "area": "Asset list",
       "title": "Bulk assign offers only active departments and staff",
       "priority": "P2",
-      "kind": "todo",
+      "kind": "auto",
       "steps": ["Tick a row, choose \"Assign\" and open both selects."],
-      "expected": "IT (inactive) and Yusuf Noor (inactive) are not offered."
+      "expected": "IT (inactive) and Yusuf Noor (inactive) are not offered.",
+      "coverage": "zz-asset-list.spec.ts: needs at least one choice, and offers only active departments and staff (LIST-26, LIST-27)"
     },
     {
       "id": "LIST-28",
       "area": "Asset list",
       "title": "\"Print labels\" carries the selection to QR labels",
       "priority": "P1",
-      "kind": "todo",
+      "kind": "auto",
       "steps": ["Tick QA-2025-0001 and QA-2025-0002.", "Choose \"Print labels\"."],
-      "expected": "QR labels opens showing \"Showing the 2 assets you selected in the asset list.\" with just those two rows."
+      "expected": "QR labels opens showing \"Showing the 2 assets you selected in the asset list.\" with just those two rows.",
+      "coverage": "zz-asset-list.spec.ts: \"Print labels\" carries the selection to QR labels (LIST-28)"
     },
     {
       "id": "LIST-29",
       "area": "Asset list",
       "title": "\"Export CSV\" downloads the selected assets",
       "priority": "P1",
-      "kind": "todo",
+      "kind": "auto",
       "steps": ["Tick three rows.", "Choose \"Export CSV\" and open the file."],
-      "expected": "A file named assets_selection_{time}.csv downloads with a header row of 13 columns (Asset ID, Name, Category, Department, Status, Quantity, Description, Location, Assigned To, Purchase Date, Warranty Expiry, Last Serviced, Tags) and exactly three asset rows."
+      "expected": "A file named assets_selection_{time}.csv downloads with a header row of 13 columns (Asset ID, Name, Category, Department, Status, Quantity, Description, Location, Assigned To, Purchase Date, Warranty Expiry, Last Serviced, Tags) and exactly three asset rows.",
+      "coverage": "zz-asset-list.spec.ts: \"Export CSV\" downloads the selected assets, with names not codes (LIST-29, LIST-30)"
     },
     {
       "id": "LIST-30",
       "area": "Asset list",
       "title": "The selection export shows names, not codes",
       "priority": "P1",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "Tick an asset assigned to Ahmed Khan that has the location Main yard.",
         "Choose \"Export CSV\" and open the file."
       ],
       "expected": "\"Assigned To\" reads Ahmed Khan and \"Location\" reads Main yard.",
       "fixed": true,
-      "coverage": "unit: reports-csv.test.ts"
+      "coverage": "zz-asset-list.spec.ts: \"Export CSV\" downloads the selected assets, with names not codes (LIST-29, LIST-30)"
     },
     {
       "id": "LIST-31",
       "area": "Asset list",
       "title": "Unknown values in the address do no harm",
       "priority": "P2",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "Open /assets?assigned=maybe&sort=nope&dir=sideways.",
         "Open /assets?status=bogus and /assets?dept=bogus."
       ],
-      "expected": "The first shows the full list as if no options were given. The others show no rows with a blank filter and \"Clear filters\" brings the list back. No error page."
+      "expected": "The first shows the full list as if no options were given. The others show no rows with a blank filter and \"Clear filters\" brings the list back. No error page.",
+      "coverage": "zz-asset-list.spec.ts: unknown values in the address do no harm (LIST-31)"
     },
     {
       "id": "LIST-32",
       "area": "Asset list",
       "title": "Odd stored values are shown as stored",
       "priority": "P2",
-      "kind": "todo",
+      "kind": "auto",
       "steps": ["Search for \"Hilux\" and for MAP-NAME-1."],
-      "expected": "The Hilux rows show the status \"In Use\" and the assignee \"Ahmed\" as typed. MAP-NAME-1 shows a readable name and department, not \"[object Object]\"."
+      "expected": "The Hilux rows show the status \"In Use\" and the assignee \"Ahmed\" as typed. MAP-NAME-1 shows a readable name and department, not \"[object Object]\".",
+      "coverage": "zz-asset-list.spec.ts: odd stored values are shown as stored (LIST-32)"
     },
     {
       "id": "LIST-33",
@@ -1148,40 +1208,44 @@
       "area": "Asset page",
       "title": "The asset page shows the asset's name, ID, status and details",
       "priority": "P1",
-      "kind": "todo",
+      "kind": "auto",
       "steps": ["Open All assets and click QA-2025-0010."],
-      "expected": "The heading is the asset's name with its ID and a status chip. Sections Basics, Assignment and location, Purchase and finance, Warranty and condition, Technical, Vehicle and Maintenance are shown read-only; empty fields show \"—\", yes/no fields show \"Yes\" or \"No\", and an empty assignee shows \"Unassigned\". \"All assets\" goes back to the list."
+      "expected": "The heading is the asset's name with its ID and a status chip. Sections Basics, Assignment and location, Purchase and finance, Warranty and condition, Technical, Vehicle and Maintenance are shown read-only; empty fields show \"—\", yes/no fields show \"Yes\" or \"No\", and an empty assignee shows \"Unassigned\". \"All assets\" goes back to the list.",
+      "coverage": "zz-asset-page.spec.ts: name, ID, status and details, read-only (ASSET-01)"
     },
     {
       "id": "ASSET-02",
       "area": "Asset page",
       "title": "A wrong asset address says the asset was not found",
       "priority": "P1",
-      "kind": "todo",
+      "kind": "auto",
       "steps": ["Open /assets/does-not-exist.", "Choose \"Back to all assets\"."],
-      "expected": "\"Asset not found\" with \"It may have been deleted, or the link is wrong.\" The button opens the list."
+      "expected": "\"Asset not found\" with \"It may have been deleted, or the link is wrong.\" The button opens the list.",
+      "coverage": "zz-asset-page.spec.ts: a wrong asset address says the asset was not found (ASSET-02)"
     },
     {
       "id": "ASSET-03",
       "area": "Asset page",
       "title": "The page reacts when someone else deletes the asset",
       "priority": "P2",
-      "kind": "todo",
+      "kind": "auto",
       "steps": ["Open QA-2025-0039 in one browser.", "Delete it from another browser."],
-      "expected": "The first browser switches to \"Asset not found\" without a reload."
+      "expected": "The first browser switches to \"Asset not found\" without a reload.",
+      "coverage": "zz-asset-page.spec.ts: the page reacts when someone else deletes the asset (ASSET-03)"
     },
     {
       "id": "ASSET-04",
       "area": "Asset page",
       "title": "A load failure is reported as a failure, not as a missing asset",
       "priority": "P1",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "Block requests to Firestore in developer tools.",
         "Open an asset's address directly."
       ],
       "expected": "The page says the assets could not be loaded and offers \"Try again\". It does not say \"Asset not found\".",
-      "fixed": true
+      "fixed": true,
+      "coverage": "zz-asset-page.spec.ts: a load failure is reported as a failure, not as a missing asset (ASSET-04)"
     },
     {
       "id": "ASSET-05",
@@ -1213,53 +1277,57 @@
       "area": "Asset page",
       "title": "Add a photo",
       "priority": "P1",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "Open an asset with \"No photo yet.\"",
         "Choose \"Add photo\" and pick a small JPEG."
       ],
-      "expected": "The button reads \"Uploading…\", then \"Photo updated.\" The photo shows, the button becomes \"Replace photo\", and History records the update. The file is stored under the asset's folder in Storage."
+      "expected": "The button reads \"Uploading…\", then \"Photo updated.\" The photo shows, the button becomes \"Replace photo\", and History records the update. The file is stored under the asset's folder in Storage.",
+      "coverage": "zz-asset-page.spec.ts: add a photo, then replace it (ASSET-07, ASSET-08)"
     },
     {
       "id": "ASSET-08",
       "area": "Asset page",
       "title": "Replace a photo",
       "priority": "P2",
-      "kind": "todo",
+      "kind": "auto",
       "steps": ["On an asset that has a photo choose \"Replace photo\" and pick a PNG."],
-      "expected": "The new photo replaces the old one after \"Photo updated.\""
+      "expected": "The new photo replaces the old one after \"Photo updated.\"",
+      "coverage": "zz-asset-page.spec.ts: add a photo, then replace it (ASSET-07, ASSET-08)"
     },
     {
       "id": "ASSET-09",
       "area": "Asset page",
       "title": "A file that is not an image is refused",
       "priority": "P2",
-      "kind": "todo",
+      "kind": "auto",
       "steps": ["Choose \"Add photo\" and pick a PDF or text file."],
-      "expected": "\"Choose a PNG, JPEG or WebP image.\" Nothing is uploaded."
+      "expected": "\"Choose a PNG, JPEG or WebP image.\" Nothing is uploaded.",
+      "coverage": "zz-asset-page.spec.ts: a file that is not an image, or is 10 MB or more, is refused (ASSET-09, ASSET-10)"
     },
     {
       "id": "ASSET-10",
       "area": "Asset page",
       "title": "A photo of 10 MB or more is refused",
       "priority": "P2",
-      "kind": "todo",
+      "kind": "auto",
       "steps": ["Choose \"Add photo\" and pick an image larger than 10 MB."],
-      "expected": "\"The image must be smaller than 10 MB.\" Nothing is uploaded."
+      "expected": "\"The image must be smaller than 10 MB.\" Nothing is uploaded.",
+      "coverage": "zz-asset-page.spec.ts: a file that is not an image, or is 10 MB or more, is refused (ASSET-09, ASSET-10)"
     },
     {
       "id": "ASSET-11",
       "area": "Asset page",
       "title": "A refused upload says it is a permission problem",
       "priority": "P2",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "Sign in as legacy@qauto.test.",
         "Open an asset and try \"Add photo\" with a small JPEG."
       ],
       "expected": "\"You do not have permission to do that.\", not a generic \"Try again\".",
       "fixed": true,
-      "coverage": "unit: describe-error.test.ts"
+      "coverage": "zz-asset-page.spec.ts: a refused upload says it is a permission problem (ASSET-11)"
     },
     {
       "id": "ASSET-12",
@@ -1280,27 +1348,30 @@
       "area": "Asset page",
       "title": "Regenerate a QR code",
       "priority": "P2",
-      "kind": "todo",
+      "kind": "auto",
       "steps": ["On an asset with a QR code choose \"Regenerate\"."],
-      "expected": "The button reads \"Saving…\", a new code is saved, and History records it. The tagged count does not change."
+      "expected": "The button reads \"Saving…\", a new code is saved, and History records it. The tagged count does not change.",
+      "coverage": "zz-asset-page.spec.ts: regenerate a QR code (ASSET-13)"
     },
     {
       "id": "ASSET-14",
       "area": "Asset page",
       "title": "Download the QR code as a picture",
       "priority": "P2",
-      "kind": "todo",
+      "kind": "auto",
       "steps": ["On an asset page choose \"Download PNG\"."],
-      "expected": "A file named qr_{asset ID}.png downloads. Nothing is saved to the asset."
+      "expected": "A file named qr_{asset ID}.png downloads. Nothing is saved to the asset.",
+      "coverage": "zz-asset-page.spec.ts: download the code as a picture, and print its label (ASSET-14, ASSET-15)"
     },
     {
       "id": "ASSET-15",
       "area": "Asset page",
       "title": "\"Print label\" opens QR labels for this asset",
       "priority": "P2",
-      "kind": "todo",
+      "kind": "auto",
       "steps": ["On an asset page choose \"Print label\"."],
-      "expected": "QR labels opens with just this asset listed and ticked."
+      "expected": "QR labels opens with just this asset listed and ticked.",
+      "coverage": "zz-asset-page.spec.ts: download the code as a picture, and print its label (ASSET-14, ASSET-15)"
     },
     {
       "id": "ASSET-16",
@@ -1321,33 +1392,36 @@
       "area": "Asset page",
       "title": "Check out to someone not on the staff list",
       "priority": "P1",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "Choose \"Check out\".",
         "Set \"Handed to\" to \"Someone not on the staff list…\" and type \"Visiting Contractor\" in \"Their name\".",
         "Choose \"Check out\"."
       ],
-      "expected": "\"Checked out to Visiting Contractor.\" The chip and the history row show that name."
+      "expected": "\"Checked out to Visiting Contractor.\" The chip and the history row show that name.",
+      "coverage": "zz-asset-page.spec.ts: check out to someone not on the staff list (ASSET-17)"
     },
     {
       "id": "ASSET-18",
       "area": "Asset page",
       "title": "Check-out needs to know who is taking the asset",
       "priority": "P2",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "Choose \"Check out\" and choose \"Check out\" in the dialog without picking anyone."
       ],
-      "expected": "\"Say who is taking the asset.\" Nothing is saved."
+      "expected": "\"Say who is taking the asset.\" Nothing is saved.",
+      "coverage": "zz-asset-page.spec.ts: check-out needs a person, and offers only active staff (ASSET-18, ASSET-19)"
     },
     {
       "id": "ASSET-19",
       "area": "Asset page",
       "title": "Check-out offers only active staff",
       "priority": "P2",
-      "kind": "todo",
+      "kind": "auto",
       "steps": ["Choose \"Check out\" and open \"Handed to\"."],
-      "expected": "Ahmed Khan and Sara Ali are offered; Yusuf Noor (inactive) is not."
+      "expected": "Ahmed Khan and Sara Ali are offered; Yusuf Noor (inactive) is not.",
+      "coverage": "zz-asset-page.spec.ts: check-out needs a person, and offers only active staff (ASSET-18, ASSET-19)"
     },
     {
       "id": "ASSET-20",
@@ -1368,37 +1442,40 @@
       "area": "Asset page",
       "title": "Checking out an asset that was just deleted explains why it failed",
       "priority": "P2",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "Open \"Check out\" on an asset in one browser.",
         "Delete the asset from another browser.",
         "Choose \"Check out\" in the first."
       ],
-      "expected": "\"This asset no longer exists. It may have been deleted.\""
+      "expected": "\"This asset no longer exists. It may have been deleted.\"",
+      "coverage": "zz-asset-page.spec.ts: checking out an asset that was just deleted explains why it failed (ASSET-21)"
     },
     {
       "id": "ASSET-22",
       "area": "Asset page",
       "title": "A signature can be added to a check-out",
       "priority": "P1",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "Choose \"Check out\", pick Ahmed Khan, draw in the \"Signature (optional)\" box, choose \"Check out\".",
         "Open the History tab and choose \"View signature\"."
       ],
-      "expected": "The check-out is saved and \"View signature\" opens the drawn signature in a new tab."
+      "expected": "The check-out is saved and \"View signature\" opens the drawn signature in a new tab.",
+      "coverage": "zz-asset-page.spec.ts: a signature can be added to a check-out (ASSET-22)"
     },
     {
       "id": "ASSET-23",
       "area": "Asset page",
       "title": "\"Clear\" empties the signature box",
       "priority": "P2",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "In the check-out dialog draw a signature, then choose \"Clear\".",
         "Choose \"Check out\" with a person picked."
       ],
-      "expected": "The box is empty and the check-out is saved with no signature link in History."
+      "expected": "The box is empty and the check-out is saved with no signature link in History.",
+      "coverage": "zz-asset-page.spec.ts: \"Clear\" empties the signature box (ASSET-23)"
     },
     {
       "id": "ASSET-24",
@@ -1418,35 +1495,38 @@
       "area": "Asset page",
       "title": "An overdue check-out is flagged",
       "priority": "P1",
-      "kind": "todo",
+      "kind": "auto",
       "steps": ["Check an asset out with a \"Due back\" date of yesterday."],
-      "expected": "The chip reads \"Checked out to {name} · overdue since {date}\"."
+      "expected": "The chip reads \"Checked out to {name} · overdue since {date}\".",
+      "coverage": "zz-asset-page.spec.ts: an overdue check-out is flagged (ASSET-25)"
     },
     {
       "id": "ASSET-26",
       "area": "Asset page",
       "title": "Check-in can record who returned it and a note",
       "priority": "P1",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "Check an asset out to Sara Ali.",
         "Choose \"Check in\"; the dialog says \"Currently with Sara Ali.\"",
         "Change \"Returned by (optional)\" to \"Driver Hamad\", add a note, confirm."
       ],
-      "expected": "\"{asset name} is checked in.\" The history row shows the note and that Driver Hamad returned it."
+      "expected": "\"{asset name} is checked in.\" The history row shows the note and that Driver Hamad returned it.",
+      "coverage": "zz-asset-page.spec.ts: check-in can record who returned it and a note (ASSET-26)"
     },
     {
       "id": "ASSET-27",
       "area": "Asset page",
       "title": "Checking in twice records it once",
       "priority": "P2",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "Check an asset out, then open it in two browsers.",
         "Open \"Check in\" in both and confirm in both."
       ],
       "expected": "History has one check-in row. The second attempt says the asset is no longer checked out.",
-      "fixed": true
+      "fixed": true,
+      "coverage": "zz-asset-page.spec.ts: checking in twice records it once (ASSET-27)"
     },
     {
       "id": "ASSET-28",
@@ -1466,30 +1546,33 @@
       "area": "Asset page",
       "title": "Cancelling a delete keeps the asset",
       "priority": "P2",
-      "kind": "todo",
+      "kind": "auto",
       "steps": ["Choose \"Delete asset\", read the dialog, choose \"Cancel\"."],
-      "expected": "The dialog \"Delete {name}?\" suggests changing the status to Retired instead. After Cancel the asset is unchanged."
+      "expected": "The dialog \"Delete {name}?\" suggests changing the status to Retired instead. After Cancel the asset is unchanged.",
+      "coverage": "zz-asset-page.spec.ts: cancelling a delete keeps the asset (ASSET-29)"
     },
     {
       "id": "ASSET-30",
       "area": "Asset page",
       "title": "History lists what happened, newest first, with names",
       "priority": "P1",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "On one asset: change the status, add a photo and check it out.",
         "Open the History tab."
       ],
-      "expected": "Three rows, newest first, each with a title, what changed, \"Aisha Admin\" and the time."
+      "expected": "Three rows, newest first, each with a title, what changed, \"Aisha Admin\" and the time.",
+      "coverage": "zz-asset-page.spec.ts: history lists what happened, newest first, with names (ASSET-30)"
     },
     {
       "id": "ASSET-31",
       "area": "Asset page",
       "title": "History says so when nothing is recorded",
       "priority": "P2",
-      "kind": "todo",
+      "kind": "auto",
       "steps": ["On fresh demo data open any asset's History tab."],
-      "expected": "\"Nothing has been recorded yet.\""
+      "expected": "\"Nothing has been recorded yet.\"",
+      "coverage": "zz-asset-page.spec.ts: nothing recorded and no comments say so; a blank comment cannot be added (ASSET-31, ASSET-33)"
     },
     {
       "id": "ASSET-32",
@@ -1508,21 +1591,23 @@
       "area": "Asset page",
       "title": "A blank comment cannot be added",
       "priority": "P2",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "Open the Comments tab on an asset with no comments.",
         "Type only spaces."
       ],
-      "expected": "\"No comments yet.\" is shown and \"Add comment\" stays disabled."
+      "expected": "\"No comments yet.\" is shown and \"Add comment\" stays disabled.",
+      "coverage": "zz-asset-page.spec.ts: nothing recorded and no comments say so; a blank comment cannot be added (ASSET-31, ASSET-33)"
     },
     {
       "id": "ASSET-34",
       "area": "Asset page",
       "title": "Delete a comment",
       "priority": "P1",
-      "kind": "todo",
+      "kind": "auto",
       "steps": ["Add a comment, then choose \"Delete comment\" on it."],
-      "expected": "The comment disappears and stays gone after a reload."
+      "expected": "The comment disappears and stays gone after a reload.",
+      "coverage": "zz-asset-page.spec.ts: delete a comment (ASSET-34)"
     },
     {
       "id": "ASSET-35",
@@ -1542,21 +1627,23 @@
       "area": "Asset page",
       "title": "An issue keeps its priority and details",
       "priority": "P2",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "Report an issue with priority High and some text in \"Issue details\".",
         "Reload."
       ],
-      "expected": "The issue shows \"High priority\" and the details."
+      "expected": "The issue shows \"High priority\" and the details.",
+      "coverage": "zz-asset-page.spec.ts: an issue keeps its priority and details (ASSET-36)"
     },
     {
       "id": "ASSET-37",
       "area": "Asset page",
       "title": "Reopen a resolved issue",
       "priority": "P1",
-      "kind": "todo",
+      "kind": "auto",
       "steps": ["Resolve an issue, then choose \"Reopen\".", "Reload the dashboard."],
-      "expected": "The chip returns to \"Open\" and the dashboard's \"Open issues\" counts it again."
+      "expected": "The chip returns to \"Open\" and the dashboard's \"Open issues\" counts it again.",
+      "coverage": "zz-asset-page.spec.ts: reopen a resolved issue (ASSET-37)"
     },
     {
       "id": "ASSET-38",
@@ -1641,98 +1728,107 @@
       "area": "Add and edit asset",
       "title": "A new asset can only start as Pending, Active or Inactive",
       "priority": "P2",
-      "kind": "todo",
+      "kind": "auto",
       "steps": ["Choose \"Add asset\" and open \"Status\"."],
-      "expected": "Only Pending, Active and Inactive are offered."
+      "expected": "Only Pending, Active and Inactive are offered.",
+      "coverage": "zz-asset-form.spec.ts: a new asset starts as Pending, Active or Inactive; a standard class fills the finance codes (FORM-03, FORM-10)"
     },
     {
       "id": "FORM-04",
       "area": "Add and edit asset",
       "title": "Each required field is asked for",
       "priority": "P1",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "Choose \"Add asset\" and choose \"Add asset\" with everything empty.",
         "Fill the named field and repeat until it saves."
       ],
-      "expected": "In turn: \"Asset ID is required.\", \"Name is required.\", \"Category is required.\", \"Department is required.\" Nothing is saved until all are filled."
+      "expected": "In turn: \"Asset ID is required.\", \"Name is required.\", \"Category is required.\", \"Department is required.\" Nothing is saved until all are filled.",
+      "coverage": "zz-asset-form.spec.ts: each required field is asked for (FORM-04)"
     },
     {
       "id": "FORM-05",
       "area": "Add and edit asset",
       "title": "Number fields refuse text and negative numbers",
       "priority": "P1",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "In a new asset type \"abc\" in \"Purchase price (QAR)\" and try to save.",
         "Change it to -5 and try again.",
         "Change it to 1,250.50 and save."
       ],
-      "expected": "\"Purchase price (QAR) must be a number.\", then \"Purchase price (QAR) cannot be negative.\", then it saves and the asset page shows 1,250.50."
+      "expected": "\"Purchase price (QAR) must be a number.\", then \"Purchase price (QAR) cannot be negative.\", then it saves and the asset page shows 1,250.50.",
+      "coverage": "zz-asset-form.spec.ts: number fields refuse text and negative numbers (FORM-05)"
     },
     {
       "id": "FORM-06",
       "area": "Add and edit asset",
       "title": "An asset ID that differs only in capitals is refused",
       "priority": "P1",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "Start a new asset with the Asset ID qa-2025-0001.",
         "Fill the other required fields and choose \"Add asset\"."
       ],
-      "expected": "\"Asset ID “qa-2025-0001” is already used by Diagnostic scanner 1.\""
+      "expected": "\"Asset ID “qa-2025-0001” is already used by Diagnostic scanner 1.\"",
+      "coverage": "zz-asset-form.spec.ts: an asset ID that differs only in capitals is refused (FORM-06)"
     },
     {
       "id": "FORM-07",
       "area": "Add and edit asset",
       "title": "An ID taken by someone else in the meantime is refused on save",
       "priority": "P1",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "Open \"Add asset\" in two browsers and use the same new Asset ID in both.",
         "Save in the first, then in the second."
       ],
-      "expected": "The second is refused with a message that the asset ID is already in use. Only one asset with that ID exists."
+      "expected": "The second is refused with a message that the asset ID is already in use. Only one asset with that ID exists.",
+      "coverage": "zz-asset-form.spec.ts: an ID taken by someone else in the meantime is refused on save (FORM-07)"
     },
     {
       "id": "FORM-08",
       "area": "Add and edit asset",
       "title": "The suggested ID moves on after each new asset",
       "priority": "P2",
-      "kind": "todo",
+      "kind": "auto",
       "steps": ["Add an asset using \"Use the next ID\".", "Choose \"Add asset\" again."],
-      "expected": "The button now offers the next number."
+      "expected": "The button now offers the next number.",
+      "coverage": "zz-asset-form.spec.ts: the suggested ID moves on after each new asset (FORM-08)"
     },
     {
       "id": "FORM-09",
       "area": "Add and edit asset",
       "title": "Every optional field is saved and shown",
       "priority": "P1",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "Add an asset filling every field in all seven sections, including \"Written off\".",
         "Read the asset page.",
         "Choose \"Edit\"."
       ],
-      "expected": "Every value appears on the asset page and again in the edit form, exactly as entered."
+      "expected": "Every value appears on the asset page and again in the edit form, exactly as entered.",
+      "coverage": "zz-asset-form.spec.ts: every optional field is saved and shown (FORM-09)"
     },
     {
       "id": "FORM-10",
       "area": "Add and edit asset",
       "title": "\"Standard asset class\" fills in the finance fields",
       "priority": "P2",
-      "kind": "todo",
+      "kind": "auto",
       "steps": ["In a new asset choose a class under \"Standard asset class\"."],
-      "expected": "Asset class, SAP class, APC account and SAP finance code are filled in from the class and can still be edited."
+      "expected": "Asset class, SAP class, APC account and SAP finance code are filled in from the class and can still be edited.",
+      "coverage": "zz-asset-form.spec.ts: a new asset starts as Pending, Active or Inactive; a standard class fills the finance codes (FORM-03, FORM-10)"
     },
     {
       "id": "FORM-11",
       "area": "Add and edit asset",
       "title": "\"Cancel\" leaves without saving",
       "priority": "P2",
-      "kind": "todo",
+      "kind": "auto",
       "steps": ["Choose \"Add asset\", type a name, choose \"Cancel\"."],
-      "expected": "You return to where you came from and no asset is added."
+      "expected": "You return to where you came from and no asset is added.",
+      "coverage": "zz-asset-form.spec.ts: \"Cancel\" leaves without saving (FORM-11)"
     },
     {
       "id": "FORM-12",
@@ -1766,37 +1862,39 @@
       "area": "Add and edit asset",
       "title": "Saving with no changes says so",
       "priority": "P2",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "Choose \"Edit\" on QA-2025-0010 and choose \"Save changes\" straight away."
       ],
-      "expected": "\"Nothing was changed.\" No history row is added."
+      "expected": "\"Nothing was changed.\" No history row is added.",
+      "coverage": "zz-asset-form.spec.ts: saving with no changes says so (FORM-14)"
     },
     {
       "id": "FORM-15",
       "area": "Add and edit asset",
       "title": "Clearing a field removes the value",
       "priority": "P1",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "Edit an asset that has a location and a description.",
         "Set Location to \"None\", empty the description, save."
       ],
-      "expected": "The asset page shows \"—\" for both and History lists both fields."
+      "expected": "The asset page shows \"—\" for both and History lists both fields.",
+      "coverage": "zz-asset-form.spec.ts: clearing a field removes the value (FORM-15)"
     },
     {
       "id": "FORM-16",
       "area": "Add and edit asset",
       "title": "Clearing a field also clears a value stored under an old field name",
       "priority": "P1",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "Search All assets for \"forklift\", open one and choose \"Edit\".",
         "Clear a field that shows a value from the old data (for example Location or Licence plate) and save."
       ],
       "expected": "The field shows \"—\" on the asset page and stays empty after a reload.",
       "fixed": true,
-      "coverage": "unit: assets.test.ts (clears the old spelling of a field along with it)"
+      "coverage": "zz-asset-form.spec.ts: clearing a field also clears a value stored under an old field name (FORM-16)"
     },
     {
       "id": "FORM-17",
@@ -1816,13 +1914,14 @@
       "area": "Add and edit asset",
       "title": "The signature dialog can be backed out of",
       "priority": "P2",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "Change a finance field and choose \"Save changes\".",
         "Check \"Sign and save\" before drawing.",
         "Draw, choose \"Clear\", then \"Back\"."
       ],
-      "expected": "\"Sign and save\" is disabled until something is drawn. \"Back\" (or Esc) returns to the form with the change still typed in and nothing saved."
+      "expected": "\"Sign and save\" is disabled until something is drawn. \"Back\" (or Esc) returns to the form with the change still typed in and nothing saved.",
+      "coverage": "zz-asset-form.spec.ts: the signature dialog can be backed out of (FORM-18)"
     },
     {
       "id": "FORM-19",
@@ -1843,42 +1942,46 @@
       "area": "Add and edit asset",
       "title": "Changing an asset's ID",
       "priority": "P1",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "Edit QA-2025-0012 and change its Asset ID to QA-2025-0001; save.",
         "Change it to QA-2025-9012; save."
       ],
-      "expected": "The first is refused as already used by Diagnostic scanner 1. The second saves and the new ID shows in the list and on the page."
+      "expected": "The first is refused as already used by Diagnostic scanner 1. The second saves and the new ID shows in the list and on the page.",
+      "coverage": "zz-asset-form.spec.ts: changing an asset's ID (FORM-20)"
     },
     {
       "id": "FORM-21",
       "area": "Add and edit asset",
       "title": "Editing offers every status, and keeps an unrecognised one visible",
       "priority": "P2",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "Edit QA-2025-0010 and open \"Status\".",
         "Edit a Toyota Hilux asset and open \"Status\"."
       ],
-      "expected": "All six statuses are offered. The Hilux also shows \"In Use (not a status)\" as its current value."
+      "expected": "All six statuses are offered. The Hilux also shows \"In Use (not a status)\" as its current value.",
+      "coverage": "zz-asset-form.spec.ts: editing offers every status, and keeps an unrecognised one visible (FORM-21)"
     },
     {
       "id": "FORM-22",
       "area": "Add and edit asset",
       "title": "A reference that matches nothing is marked \"(not found)\"",
       "priority": "P2",
-      "kind": "todo",
+      "kind": "auto",
       "steps": ["Edit a Toyota Hilux asset and look at \"Assigned to\"."],
-      "expected": "It shows \"Ahmed (not found)\". Saving without touching it keeps the stored value."
+      "expected": "It shows \"Ahmed (not found)\". Saving without touching it keeps the stored value.",
+      "coverage": "zz-asset-form.spec.ts: a reference that matches nothing is marked \"(not found)\" (FORM-22)"
     },
     {
       "id": "FORM-23",
       "area": "Add and edit asset",
       "title": "Saving an old \"available\" asset stores it as Active",
       "priority": "P2",
-      "kind": "todo",
+      "kind": "auto",
       "steps": ["Search for \"forklift\", edit one, change the description, save."],
-      "expected": "The asset saves, its status reads Active everywhere, and the list still shows its department and category by name."
+      "expected": "The asset saves, its status reads Active everywhere, and the list still shows its department and category by name.",
+      "coverage": "zz-asset-form.spec.ts: saving an old \"available\" asset stores it as Active (FORM-23)"
     },
     {
       "id": "FORM-24",
@@ -1911,13 +2014,14 @@
       "area": "Add and edit asset",
       "title": "The edit page reports a load failure",
       "priority": "P1",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "Block requests to Firestore in developer tools.",
         "Open an asset's edit address directly."
       ],
       "expected": "A message says the data could not be loaded, with \"Try again\". The page does not stay on a loading placeholder for ever.",
-      "fixed": true
+      "fixed": true,
+      "coverage": "zz-asset-form.spec.ts: the edit page reports a load failure (FORM-26)"
     },
     {
       "id": "FORM-27",
@@ -1958,21 +2062,23 @@
       "area": "Approvals",
       "title": "The header counts what is waiting",
       "priority": "P2",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "Open Approvals on fresh demo data.",
         "Approve assets until one is left."
       ],
-      "expected": "\"5 assets are waiting for approval.\", later \"1 asset is waiting for approval.\""
+      "expected": "\"5 assets are waiting for approval.\", later \"1 asset is waiting for approval.\"",
+      "coverage": "zz-approvals.spec.ts: the header counts what is waiting, down to \"All caught up\" (APPR-02, APPR-03)"
     },
     {
       "id": "APPR-03",
       "area": "Approvals",
       "title": "Nothing waiting shows \"All caught up\"",
       "priority": "P2",
-      "kind": "todo",
+      "kind": "auto",
       "steps": ["Approve or reject every pending asset."],
-      "expected": "\"Nothing is waiting for approval.\" and \"All caught up\" with \"New assets added as Pending will appear here for a decision.\""
+      "expected": "\"Nothing is waiting for approval.\" and \"All caught up\" with \"New assets added as Pending will appear here for a decision.\"",
+      "coverage": "zz-approvals.spec.ts: the header counts what is waiting, down to \"All caught up\" (APPR-02, APPR-03)"
     },
     {
       "id": "APPR-04",
@@ -1989,23 +2095,25 @@
       "area": "Approvals",
       "title": "Reject several at once",
       "priority": "P1",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "Tick two rows.",
         "Choose \"Reject 2 selected\", type a reason, choose \"Reject\"."
       ],
-      "expected": "The dialog is titled \"Reject 2 assets?\". Afterwards both are Rejected with the reason in their History."
+      "expected": "The dialog is titled \"Reject 2 assets?\". Afterwards both are Rejected with the reason in their History.",
+      "coverage": "zz-approvals.spec.ts: reject several at once (APPR-05)"
     },
     {
       "id": "APPR-06",
       "area": "Approvals",
       "title": "Reject without giving a reason",
       "priority": "P2",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "Choose \"Reject {name}\" on a row and choose \"Reject\" with the reason empty."
       ],
-      "expected": "The asset is rejected; its history row has no note."
+      "expected": "The asset is rejected; its history row has no note.",
+      "coverage": "zz-approvals.spec.ts: reject without a reason; the dialog says what happens next (APPR-06, APPR-09)"
     },
     {
       "id": "APPR-07",
@@ -2026,45 +2134,49 @@
       "area": "Approvals",
       "title": "Approve and Reject cannot be pressed twice",
       "priority": "P1",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "Slow the network in developer tools.",
         "Double-click \"Approve {name}\" on a row.",
         "Open that asset's History."
       ],
       "expected": "The buttons are disabled while the decision is saving, and History has exactly one approval row.",
-      "fixed": true
+      "fixed": true,
+      "coverage": "zz-approvals.spec.ts: Approve and Reject cannot be pressed twice (APPR-08)"
     },
     {
       "id": "APPR-09",
       "area": "Approvals",
       "title": "The reject dialog explains what happens next accurately",
       "priority": "P2",
-      "kind": "todo",
+      "kind": "auto",
       "steps": ["Choose \"Reject\" on a row and read the dialog."],
       "expected": "It says rejected assets stay in the inventory with the status Rejected, and that the status can be changed from the asset's page. It does not suggest the asset will come back to Approvals.",
-      "fixed": true
+      "fixed": true,
+      "coverage": "zz-approvals.spec.ts: reject without a reason; the dialog says what happens next (APPR-06, APPR-09)"
     },
     {
       "id": "APPR-10",
       "area": "Approvals",
       "title": "The asset ID opens the asset",
       "priority": "P2",
-      "kind": "todo",
+      "kind": "auto",
       "steps": ["Click an Asset ID in the Approvals table."],
-      "expected": "That asset's page opens."
+      "expected": "That asset's page opens.",
+      "coverage": "zz-approvals.spec.ts: the asset ID opens the asset (APPR-10)"
     },
     {
       "id": "APPR-11",
       "area": "Approvals",
       "title": "Pending assets written with different capitals are listed",
       "priority": "P2",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "In the emulator's Firestore screen set one asset's status to \"Pending\" with a capital P.",
         "Open Approvals."
       ],
-      "expected": "The asset is listed and can be approved."
+      "expected": "The asset is listed and can be approved.",
+      "coverage": "zz-approvals.spec.ts: pending assets written with different capitals are listed (APPR-11)"
     },
     {
       "id": "APPR-12",
@@ -2096,87 +2208,95 @@
       "area": "QR labels",
       "title": "\"Choose other assets\" returns to the full list",
       "priority": "P2",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "Arrive on QR labels from a selection.",
         "Choose \"Choose other assets\"."
       ],
-      "expected": "The banner goes away and every asset is listed with the department filter and search available."
+      "expected": "The banner goes away and every asset is listed with the department filter and search available.",
+      "coverage": "zz-labels.spec.ts: \"Choose other assets\" goes back to the full list (LABEL-02)"
     },
     {
       "id": "LABEL-03",
       "area": "QR labels",
       "title": "Selected assets that no longer exist are mentioned and left out",
       "priority": "P2",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "Open /labels?ids= with one real asset's code and one made-up code.",
         "Open it again with only made-up codes."
       ],
-      "expected": "First: one row and \"1 asset was not found and left out.\" Then: \"No assets to label\" with \"The selected assets no longer exist. Choose other assets.\""
+      "expected": "First: one row and \"1 asset was not found and left out.\" Then: \"No assets to label\" with \"The selected assets no longer exist. Choose other assets.\"",
+      "coverage": "zz-labels.spec.ts: chosen assets that no longer exist are mentioned and left out (LABEL-03)"
     },
     {
       "id": "LABEL-04",
       "area": "QR labels",
       "title": "Filter labels by department",
       "priority": "P1",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "Open QR labels from the sidebar.",
         "Set \"Filter by department\" to Fleet."
       ],
-      "expected": "Only Fleet assets are listed, all ticked; the count line and the button's number match; the address contains the department."
+      "expected": "Only Fleet assets are listed, all ticked; the count line and the button's number match; the address contains the department.",
+      "coverage": "zz-labels.spec.ts: the department filter lists only that department, all ticked (LABEL-04)"
     },
     {
       "id": "LABEL-05",
       "area": "QR labels",
       "title": "Search labels by ID or name",
       "priority": "P2",
-      "kind": "todo",
+      "kind": "auto",
       "steps": ["Type \"Hilux\" in \"Search assets\".", "Then type zzzz-nothing."],
-      "expected": "Six rows; then \"No assets to label\" with \"Nothing matches this department and search.\""
+      "expected": "Six rows; then \"No assets to label\" with \"Nothing matches this department and search.\"",
+      "coverage": "zz-labels.spec.ts: search matches the asset ID or the name (LABEL-05)"
     },
     {
       "id": "LABEL-06",
       "area": "QR labels",
       "title": "Unticked assets are left out and stay unticked",
       "priority": "P1",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "Untick \"Print a label for QA-2025-0001\".",
         "Change the department filter and change it back."
       ],
-      "expected": "The count line and the button drop by one, and that asset is still unticked afterwards."
+      "expected": "The count line and the button drop by one, and that asset is still unticked afterwards.",
+      "coverage": "zz-labels.spec.ts: an unticked asset is left out and stays unticked (LABEL-06)"
     },
     {
       "id": "LABEL-07",
       "area": "QR labels",
       "title": "Clicking a row or \"Select all assets\" changes the ticks",
       "priority": "P2",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "Click anywhere on a row.",
         "Untick \"Select all assets\", then tick it again."
       ],
-      "expected": "The row's tick flips. Select all clears every tick (\"Download labels (0)\" is disabled) and then restores them."
+      "expected": "The row's tick flips. Select all clears every tick (\"Download labels (0)\" is disabled) and then restores them.",
+      "coverage": "zz-labels.spec.ts: clicking a row or \"Select all assets\" changes the ticks (LABEL-07)"
     },
     {
       "id": "LABEL-08",
       "area": "QR labels",
       "title": "The preview shows the first ticked asset",
       "priority": "P2",
-      "kind": "todo",
+      "kind": "auto",
       "steps": ["Read the \"Preview\" panel.", "Untick every asset."],
-      "expected": "It shows the first ticked asset's label with its QR code, then \"Select an asset to see its label.\""
+      "expected": "It shows the first ticked asset's label with its QR code, then \"Select an asset to see its label.\"",
+      "coverage": "zz-labels.spec.ts: the preview shows the first ticked asset (LABEL-08)"
     },
     {
       "id": "LABEL-09",
       "area": "QR labels",
       "title": "Download labels for the whole inventory",
       "priority": "P1",
-      "kind": "todo",
+      "kind": "auto",
       "steps": ["Open QR labels with no filter and choose \"Download labels (50)\"."],
-      "expected": "The button counts \"Preparing … of 50…\", then one PDF downloads and \"Downloaded 50 labels.\" is shown."
+      "expected": "The button counts \"Preparing … of 50…\", then one PDF downloads and \"Downloaded 50 labels.\" is shown.",
+      "coverage": "zz-labels.spec.ts: labels for the whole inventory download as one PDF (LABEL-09)"
     },
     {
       "id": "LABEL-10",
@@ -2194,22 +2314,24 @@
       "area": "QR labels",
       "title": "The banner fits how you arrived",
       "priority": "P2",
-      "kind": "todo",
+      "kind": "auto",
       "steps": ["Open an asset and choose \"Print label\"."],
       "expected": "The banner does not claim the asset was \"selected in the asset list\".",
-      "fixed": true
+      "fixed": true,
+      "coverage": "zz-labels.spec.ts: arriving from an asset page, the banner says only what is true (LABEL-11)"
     },
     {
       "id": "LABEL-12",
       "area": "QR labels",
       "title": "Printing labels does not mark assets as tagged",
       "priority": "P2",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "Note \"Tagged with QR\" on the dashboard.",
         "Download labels for untagged assets."
       ],
-      "expected": "The figure is unchanged."
+      "expected": "The figure is unchanged.",
+      "coverage": "zz-labels.spec.ts: printing labels does not mark assets as tagged (LABEL-12)"
     },
     {
       "id": "LABEL-13",
@@ -2275,31 +2397,34 @@
       "area": "Users",
       "title": "Search by name, email, department or role, kept in the address",
       "priority": "P1",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "Type \"rana\" in \"Search users\".",
         "Replace it with \"Finance\".",
         "Reload."
       ],
-      "expected": "Only matching accounts are listed; the address contains q=; the search survives the reload."
+      "expected": "Only matching accounts are listed; the address contains q=; the search survives the reload.",
+      "coverage": "zz-users.spec.ts: search by name, email, department or role (USER-02)"
     },
     {
       "id": "USER-03",
       "area": "Users",
       "title": "A search with no match explains itself",
       "priority": "P2",
-      "kind": "todo",
+      "kind": "auto",
       "steps": ["Search for zzzz-nothing."],
-      "expected": "\"No users match this search\" with \"Try a different name or email.\""
+      "expected": "\"No users match this search\" with \"Try a different name or email.\"",
+      "coverage": "zz-users.spec.ts: a search with no match explains itself (USER-03)"
     },
     {
       "id": "USER-04",
       "area": "Users",
       "title": "Your own row is marked, and every column sorts",
       "priority": "P2",
-      "kind": "todo",
+      "kind": "auto",
       "steps": ["Find Aisha Admin in the table.", "Choose each column header once."],
-      "expected": "Aisha Admin has a \"You\" badge. Name, Email, Department, Role and Status each sort the table."
+      "expected": "Aisha Admin has a \"You\" badge. Name, Email, Department, Role and Status each sort the table.",
+      "coverage": "zz-users.spec.ts: your own row is marked, and every column sorts (USER-04)"
     },
     {
       "id": "USER-05",
@@ -2319,13 +2444,14 @@
       "area": "Users",
       "title": "Create an account with a password you choose",
       "priority": "P1",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "Choose \"Add user\", fill the form with the role Admin and type \"Chosen-Pass-1\" in \"Password\".",
         "Choose \"Create account\".",
         "Sign out and sign in as the new account with that password."
       ],
-      "expected": "The result says \"They sign in with the password you set.\" and shows no generated password. The new account signs in and reaches the dashboard."
+      "expected": "The result says \"They sign in with the password you set.\" and shows no generated password. The new account signs in and reaches the dashboard.",
+      "coverage": "zz-users.spec.ts: create an account with a password you choose (USER-06)"
     },
     {
       "id": "USER-07",
@@ -2347,23 +2473,25 @@
       "area": "Users",
       "title": "A short password is refused",
       "priority": "P2",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "In \"Add user\" type \"short\" in \"Password\" and choose \"Create account\"."
       ],
-      "expected": "\"Use at least 8 characters.\" No account is created."
+      "expected": "\"Use at least 8 characters.\" No account is created.",
+      "coverage": "zz-users.spec.ts: a short password is refused (USER-08)"
     },
     {
       "id": "USER-09",
       "area": "Users",
       "title": "Name, email and role are required",
       "priority": "P1",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "Choose \"Add user\" and choose \"Create account\" with everything empty.",
         "Fill each named field in turn; try the email \"not-an-email\"."
       ],
-      "expected": "In turn: \"Enter their name.\", \"Enter a valid email address.\", \"Choose a role.\""
+      "expected": "In turn: \"Enter their name.\", \"Enter a valid email address.\", \"Choose a role.\"",
+      "coverage": "zz-users.spec.ts: name, email and role are required (USER-09)"
     },
     {
       "id": "USER-10",
@@ -2393,21 +2521,23 @@
       "area": "Users",
       "title": "Only active departments are offered for a new user",
       "priority": "P2",
-      "kind": "todo",
+      "kind": "auto",
       "steps": ["Choose \"Add user\" and open \"Department\"."],
-      "expected": "\"No department\", Workshop, Fleet and Finance are offered. IT (inactive) is not."
+      "expected": "\"No department\", Workshop, Fleet and Finance are offered. IT (inactive) is not.",
+      "coverage": "zz-users.spec.ts: only active departments are offered for a new user (USER-12)"
     },
     {
       "id": "USER-13",
       "area": "Users",
       "title": "\"Copy\" copies the temporary password",
       "priority": "P2",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "Create an account and choose \"Copy\" in the result.",
         "Paste into a text field."
       ],
-      "expected": "The button changes to \"Copied\" and the pasted text is the password shown."
+      "expected": "The button changes to \"Copied\" and the pasted text is the password shown.",
+      "coverage": "zz-users.spec.ts: \"Copy\" copies the temporary password (USER-13)"
     },
     {
       "id": "USER-14",
@@ -2455,11 +2585,12 @@
       "area": "Users",
       "title": "Saving an edit with no changes just closes",
       "priority": "P2",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "Choose \"Edit\" on a user and choose \"Save\" without changing anything."
       ],
-      "expected": "The dialog closes with no message and nothing is written."
+      "expected": "The dialog closes with no message and nothing is written.",
+      "coverage": "zz-users.spec.ts: saving an edit with no changes just closes (USER-17)"
     },
     {
       "id": "USER-18",
@@ -2479,9 +2610,10 @@
       "area": "Users",
       "title": "The email cannot be changed after the account is created",
       "priority": "P2",
-      "kind": "todo",
+      "kind": "auto",
       "steps": ["Choose \"Edit\" on a user."],
-      "expected": "The email is shown under the title but there is no field to change it."
+      "expected": "The email is shown under the title but there is no field to change it.",
+      "coverage": "zz-users.spec.ts: the email cannot be changed after the account is created (USER-19)"
     },
     {
       "id": "USER-20",
@@ -2514,21 +2646,23 @@
       "area": "Users",
       "title": "A user on an old copy of their role is marked \"Out of date\"",
       "priority": "P1",
-      "kind": "todo",
+      "kind": "auto",
       "steps": ["Find Layla Legacy in the list."],
-      "expected": "The Role column shows \"Admin\" with an \"Out of date\" chip whose tooltip says to open Roles and apply it."
+      "expected": "The Role column shows \"Admin\" with an \"Out of date\" chip whose tooltip says to open Roles and apply it.",
+      "coverage": "zz-users.spec.ts: a user on an old copy of their role is marked \"Out of date\" (USER-22)"
     },
     {
       "id": "USER-23",
       "area": "Users",
       "title": "A user whose role no longer exists is marked \"Unknown\"",
       "priority": "P2",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "In the emulator's Firestore screen set one user's roleId and role to \"ghost\".",
         "Open Users, then \"Edit\" on that user."
       ],
-      "expected": "The Role column shows \"ghost\" with an \"Unknown\" chip. The dialog says \"Currently “ghost”, which is not one of the roles. Choose one to replace it.\""
+      "expected": "The Role column shows \"ghost\" with an \"Unknown\" chip. The dialog says \"Currently “ghost”, which is not one of the roles. Choose one to replace it.\"",
+      "coverage": "zz-users.spec.ts: a user whose role no longer exists is marked \"Unknown\" (USER-23)"
     },
     {
       "id": "USER-24",
@@ -2548,13 +2682,14 @@
       "area": "Users",
       "title": "Set another account's password to one you choose",
       "priority": "P1",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "Choose \"Set password\" on Karim PasswordTarget and type \"Chosen-Pass-2\".",
         "Choose \"Set password\".",
         "In another browser sign in as karim@qauto.test with it."
       ],
-      "expected": "The result says \"They sign in with the password you set.\" The new password works; Passw0rd! no longer does."
+      "expected": "The result says \"They sign in with the password you set.\" The new password works; Passw0rd! no longer does.",
+      "coverage": "zz-users.spec.ts: set another account's password to one you choose (USER-25)"
     },
     {
       "id": "USER-26",
@@ -2588,11 +2723,12 @@
       "area": "Users",
       "title": "Send a password reset email",
       "priority": "P1",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "Open \"Actions for Omar Operator\" and choose \"Send password reset email\"."
       ],
-      "expected": "\"Password reset email sent to operator@qauto.test.\" (On the emulators the link appears in the emulator log instead of an inbox.)"
+      "expected": "\"Password reset email sent to operator@qauto.test.\" (On the emulators the link appears in the emulator log instead of an inbox.)",
+      "coverage": "zz-users.spec.ts: send a password reset email (USER-28)"
     },
     {
       "id": "USER-29",
@@ -2612,33 +2748,37 @@
       "area": "Users",
       "title": "The disable and enable dialogs explain the effect",
       "priority": "P2",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "Choose \"Disable account\" on a user and read the dialog; cancel.",
         "On a disabled user choose \"Enable account\" and read the dialog; cancel."
       ],
-      "expected": "\"Disable {name}?\" says they are signed out everywhere, cannot sign in to any app, and nothing is deleted. \"Enable {name}?\" says they can sign in again with the role they had. Cancel changes nothing."
+      "expected": "\"Disable {name}?\" says they are signed out everywhere, cannot sign in to any app, and nothing is deleted. \"Enable {name}?\" says they can sign in again with the role they had. Cancel changes nothing.",
+      "coverage": "zz-users.spec.ts: the disable and enable dialogs explain the effect (USER-30)"
     },
     {
       "id": "USER-31",
       "area": "Users",
       "title": "An account with no name still shows something useful",
       "priority": "P2",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "In the emulator's Firestore screen remove displayName and name from one user.",
         "Open Users."
       ],
-      "expected": "The row shows the email in place of the name, and the row menu still works."
+      "expected": "The row shows the email in place of the name, and the row menu still works.",
+      "coverage": "zz-users.spec.ts: an account with no name still shows something useful (USER-31)",
+      "fixed": true
     },
     {
       "id": "USER-32",
       "area": "Users",
       "title": "An old-style administrator sees why Users cannot load",
       "priority": "P2",
-      "kind": "todo",
+      "kind": "auto",
       "steps": ["Sign in as legacy@qauto.test and open Users."],
-      "expected": "\"Could not load the users.\" with \"Try again\", under the warning banner. No blank table."
+      "expected": "\"Could not load the users.\" with \"Try again\", under the warning banner. No blank table.",
+      "coverage": "zz-users.spec.ts: an old-style administrator sees why Users cannot load (USER-32)"
     },
     {
       "id": "USER-33",
@@ -2657,9 +2797,10 @@
       "area": "Roles",
       "title": "Each role shows its permissions and who holds it",
       "priority": "P1",
-      "kind": "todo",
+      "kind": "auto",
       "steps": ["Open Roles on fresh demo data."],
-      "expected": "Cards for Admin, Finance, Operator and Viewer. Admin has an \"Administrator\" badge. Each lists its permissions in plain words and \"Held by N users\" (or \"No users hold this role\")."
+      "expected": "Cards for Admin, Finance, Operator and Viewer. Admin has an \"Administrator\" badge. Each lists its permissions in plain words and \"Held by N users\" (or \"No users hold this role\").",
+      "coverage": "zz-roles.spec.ts: each role shows its permissions and who holds it (ROLE-01)"
     },
     {
       "id": "ROLE-02",
@@ -2680,34 +2821,37 @@
       "area": "Roles",
       "title": "A role needs a name that is not taken",
       "priority": "P1",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "Choose \"Add role\" and choose \"Create role\" with no name.",
         "Name it \"finance\" and try again."
       ],
-      "expected": "\"Give the role a name.\" then: There is already a role called \"Finance\"."
+      "expected": "\"Give the role a name.\" then: There is already a role called \"Finance\".",
+      "coverage": "zz-roles.spec.ts: a role needs a name that is not taken (ROLE-03)"
     },
     {
       "id": "ROLE-04",
       "area": "Roles",
       "title": "Add and remove a custom permission",
       "priority": "P2",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "Edit the Viewer role.",
         "Type approve_writeoffs in \"Other permissions\" and press Enter.",
         "Save, reopen, choose \"Remove approve_writeoffs\", save."
       ],
-      "expected": "The permission appears as a chip and on the card, then is gone after removal."
+      "expected": "The permission appears as a chip and on the card, then is gone after removal.",
+      "coverage": "zz-roles.spec.ts: add and remove a custom permission (ROLE-04)"
     },
     {
       "id": "ROLE-05",
       "area": "Roles",
       "title": "Making a role an administrator role warns first",
       "priority": "P1",
-      "kind": "todo",
+      "kind": "auto",
       "steps": ["Edit the Viewer role and tick \"Administrator\"."],
-      "expected": "A warning says this makes all holders of this role a full administrator, before saving."
+      "expected": "A warning says this makes all holders of this role a full administrator, before saving.",
+      "coverage": "zz-roles.spec.ts: making a role an administrator role warns first (ROLE-05)"
     },
     {
       "id": "ROLE-06",
@@ -2737,27 +2881,28 @@
       "area": "Roles",
       "title": "\"Apply to users\" repairs an old-style administrator",
       "priority": "P1",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "On fresh demo data open Roles; the Admin card says 1 user is still on this role's old permissions.",
         "Choose \"Apply to users\".",
         "In another browser sign in as legacy@qauto.test."
       ],
-      "expected": "Layla Legacy now gets in with no warning banner and can make changes."
+      "expected": "Layla Legacy now gets in with no warning banner and can make changes.",
+      "coverage": "zz-roles.spec.ts: \"Apply to users\" repairs an old-style administrator (ROLE-08)"
     },
     {
       "id": "ROLE-09",
       "area": "Roles",
       "title": "Users linked to a role through the older field are updated too",
       "priority": "P1",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "In the emulator's Firestore screen give one user a permissionSetId of \"opset\" and remove their roleId and role.",
         "Edit the Operator role's permissions and save."
       ],
       "expected": "That user is counted as a holder, receives the new permissions, and does not stay \"Out of date\".",
       "fixed": true,
-      "coverage": "security_tests/user_admin.test.mjs: Y5b"
+      "coverage": "zz-roles.spec.ts: users linked to a role through the older field are updated too (ROLE-09)"
     },
     {
       "id": "ROLE-10",
@@ -2777,48 +2922,52 @@
       "area": "Roles",
       "title": "A role cannot be renamed while users point at it by name",
       "priority": "P1",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "On fresh demo data edit the Admin role and rename it \"Administrators\".",
         "Choose \"Save\"."
       ],
-      "expected": "\"1 user points at this role by its name. Re-select their role on the Users page before renaming it.\" The name is unchanged."
+      "expected": "\"1 user points at this role by its name. Re-select their role on the Users page before renaming it.\" The name is unchanged.",
+      "coverage": "zz-roles.spec.ts: a role cannot be renamed while users point at it by name (ROLE-11)"
     },
     {
       "id": "ROLE-12",
       "area": "Roles",
       "title": "A role named on a staff record cannot be deleted",
       "priority": "P2",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "Add a role \"Temp\".",
         "On Staff add a member with \"Also create a sign-in account\" and the role Temp; then set that user's role to Operator on Users.",
         "Open the Temp card."
       ],
-      "expected": "The card says it is named on 1 staff record and its menu shows \"Delete (in use)\"."
+      "expected": "The card says it is named on 1 staff record and its menu shows \"Delete (in use)\".",
+      "coverage": "zz-roles.spec.ts: a role named on a staff record cannot be deleted (ROLE-12)"
     },
     {
       "id": "ROLE-13",
       "area": "Roles",
       "title": "A role's description can be cleared",
       "priority": "P2",
-      "kind": "todo",
+      "kind": "auto",
       "steps": ["Edit the Viewer role, empty \"Description\", save."],
-      "expected": "The card shows no description, and it stays gone after a reload."
+      "expected": "The card shows no description, and it stays gone after a reload.",
+      "coverage": "zz-roles.spec.ts: a role's description can be cleared (ROLE-13)"
     },
     {
       "id": "ROLE-14",
       "area": "Roles",
       "title": "\"Create default roles\" restores a missing standard role",
       "priority": "P1",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "On fresh demo data check the Roles header: there is no \"Create default roles\" button.",
         "In the emulator's Firestore screen delete the Finance role's record, then reload Roles.",
         "Choose \"Create default roles\".",
         "Run \"npm run seed\" afterwards to reset."
       ],
-      "expected": "The button appears only while a standard role (Admin, Finance, Operator) is missing. It recreates the missing one: \"Created Finance.\" and the button goes away."
+      "expected": "The button appears only while a standard role (Admin, Finance, Operator) is missing. It recreates the missing one: \"Created Finance.\" and the button goes away.",
+      "coverage": "zz-roles.spec.ts: \"Create default roles\" restores a missing standard role (ROLE-14)"
     },
     {
       "id": "ROLE-15",
@@ -2834,18 +2983,20 @@
       "area": "Roles",
       "title": "A role with nobody on it cannot be applied",
       "priority": "P2",
-      "kind": "todo",
+      "kind": "auto",
       "steps": ["Add a new role and open its menu."],
-      "expected": "\"Apply to users\" is disabled and the card reads \"No users hold this role\"."
+      "expected": "\"Apply to users\" is disabled and the card reads \"No users hold this role\".",
+      "coverage": "zz-roles.spec.ts: a role with nobody on it and nothing in it says so, and cannot be applied (ROLE-16, ROLE-17)"
     },
     {
       "id": "ROLE-17",
       "area": "Roles",
       "title": "A role with no permissions says what that means",
       "priority": "P2",
-      "kind": "todo",
+      "kind": "auto",
       "steps": ["Add a role with no permission ticked."],
-      "expected": "Its card reads \"No permissions. Holders cannot use any app.\""
+      "expected": "Its card reads \"No permissions. Holders cannot use any app.\"",
+      "coverage": "zz-roles.spec.ts: a role with nobody on it and nothing in it says so, and cannot be applied (ROLE-16, ROLE-17)"
     },
     {
       "id": "ROLE-18",
@@ -2891,34 +3042,37 @@
       "area": "Staff",
       "title": "Search staff, kept in the address",
       "priority": "P2",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "Type \"sara\" in \"Search staff\".",
         "Reload.",
         "Search for zzzz-nothing."
       ],
-      "expected": "Only Sara Ali is listed and the search survives the reload. No match shows \"No staff match this search\"."
+      "expected": "Only Sara Ali is listed and the search survives the reload. No match shows \"No staff match this search\".",
+      "coverage": "zz-staff.spec.ts: search staff, kept in the address (STAFF-03)"
     },
     {
       "id": "STAFF-04",
       "area": "Staff",
       "title": "Mark an inactive staff member active again",
       "priority": "P2",
-      "kind": "todo",
+      "kind": "auto",
       "steps": ["Open the menu for Yusuf Noor and choose \"Mark active\"; confirm."],
-      "expected": "\"Yusuf Noor is active again.\" and he is offered again when assigning assets."
+      "expected": "\"Yusuf Noor is active again.\" and he is offered again when assigning assets.",
+      "coverage": "zz-staff.spec.ts: mark an inactive staff member active again (STAFF-04)"
     },
     {
       "id": "STAFF-05",
       "area": "Staff",
       "title": "Marking someone with a sign-in account inactive warns that it locks them out",
       "priority": "P1",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "Add a staff member with a sign-in account.",
         "Choose \"Mark inactive\" on them and read the dialog."
       ],
-      "expected": "The dialog adds, in bold, that this also blocks their sign-in account, and the confirm button is red."
+      "expected": "The dialog adds, in bold, that this also blocks their sign-in account, and the confirm button is red.",
+      "coverage": "zz-staff.spec.ts: marking someone with a sign-in account inactive warns that it locks them out (STAFF-05)"
     },
     {
       "id": "STAFF-06",
@@ -2939,59 +3093,64 @@
       "area": "Staff",
       "title": "Deleting someone with a sign-in account says the account is kept",
       "priority": "P2",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "Choose \"Delete\" on a staff member who has a sign-in account and read the dialog."
       ],
-      "expected": "It says their sign-in account is not deleted and can be disabled on the Users page."
+      "expected": "It says their sign-in account is not deleted and can be disabled on the Users page.",
+      "coverage": "zz-staff.spec.ts: deleting someone with a sign-in account says the account is kept (STAFF-07)"
     },
     {
       "id": "STAFF-08",
       "area": "Staff",
       "title": "The staff form checks name, email and role",
       "priority": "P1",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "Choose \"Add staff member\" and save with no name.",
         "Enter a name and the email \"nope\"; save.",
         "Tick \"Also create a sign-in account\" with the email empty; save. Then fill the email and save with no role."
       ],
-      "expected": "In turn: \"Enter their name.\", \"Enter a valid email address, or leave it empty.\", \"A sign-in account needs a valid email address.\", \"Choose a role.\""
+      "expected": "In turn: \"Enter their name.\", \"Enter a valid email address, or leave it empty.\", \"A sign-in account needs a valid email address.\", \"Choose a role.\"",
+      "coverage": "zz-staff.spec.ts: checks name, email and role (STAFF-08)"
     },
     {
       "id": "STAFF-09",
       "area": "Staff",
       "title": "A sign-in account with an email already in use is refused",
       "priority": "P1",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "Add a staff member with \"Also create a sign-in account\" and the email operator@qauto.test."
       ],
-      "expected": "\"An account with this email already exists.\" No staff record is added."
+      "expected": "\"An account with this email already exists.\" No staff record is added.",
+      "coverage": "zz-staff.spec.ts: a sign-in account with an email already in use is refused (STAFF-09)"
     },
     {
       "id": "STAFF-10",
       "area": "Staff",
       "title": "Inactive staff are not offered when assigning or checking out",
       "priority": "P1",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "Edit an asset and open \"Assigned to\".",
         "Open \"Check out\" on an asset and open \"Handed to\"."
       ],
-      "expected": "Yusuf Noor (inactive) is in neither list. An asset already assigned to an inactive person still shows their name."
+      "expected": "Yusuf Noor (inactive) is in neither list. An asset already assigned to an inactive person still shows their name.",
+      "coverage": "zz-staff.spec.ts: inactive staff are not offered when assigning or checking out (STAFF-10)"
     },
     {
       "id": "STAFF-11",
       "area": "Staff",
       "title": "Assets keep showing a deleted staff member's reference",
       "priority": "P2",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "Delete Ahmed Khan from Staff.",
         "Open an asset that was assigned to him and choose \"Edit\"."
       ],
-      "expected": "The asset shows the stored reference, marked \"(not found)\" in the form, until it is reassigned."
+      "expected": "The asset shows the stored reference, marked \"(not found)\" in the form, until it is reassigned.",
+      "coverage": "zz-staff.spec.ts: assets keep showing a deleted staff member's reference (STAFF-11)"
     },
     {
       "id": "STAFF-12",
@@ -3012,35 +3171,37 @@
       "area": "Staff",
       "title": "A department stored by name on a staff record is recognised",
       "priority": "P2",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "In the emulator's Firestore screen set a staff record's departmentId to \"Fleet\".",
         "Open Staff and choose \"Edit\" on that person."
       ],
       "expected": "The table shows Fleet and the Department select shows Fleet, not a blank.",
       "fixed": true,
-      "coverage": "unit: readers.test.ts"
+      "coverage": "zz-staff.spec.ts: a department stored by name on a staff record is recognised (STAFF-13)"
     },
     {
       "id": "STAFF-14",
       "area": "Staff",
       "title": "Editing a staff email says it does not change the sign-in email",
       "priority": "P2",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "Choose \"Edit\" on a staff member who has a sign-in account and look at the Email field."
       ],
       "expected": "A hint says the sign-in email stays the same and cannot be changed here.",
-      "fixed": true
+      "fixed": true,
+      "coverage": "zz-staff.spec.ts: editing a staff email says it does not change the sign-in email (STAFF-14)"
     },
     {
       "id": "STAFF-15",
       "area": "Staff",
       "title": "Clearing the phone removes it",
       "priority": "P2",
-      "kind": "todo",
+      "kind": "auto",
       "steps": ["Edit a staff member, add a phone, save; edit again, empty it, save."],
-      "expected": "The Phone column shows the number, then nothing."
+      "expected": "The Phone column shows the number, then nothing.",
+      "coverage": "zz-staff.spec.ts: clearing the phone removes it (STAFF-15)"
     },
     {
       "id": "DEPT-01",
@@ -3070,44 +3231,47 @@
       "area": "Departments",
       "title": "A department needs a name",
       "priority": "P2",
-      "kind": "todo",
+      "kind": "auto",
       "steps": ["Choose \"Add department\" and save with the name empty or only spaces."],
-      "expected": "\"Give the department a name.\""
+      "expected": "\"Give the department a name.\"",
+      "coverage": "zz-departments.spec.ts: a department needs a name (DEPT-03)"
     },
     {
       "id": "DEPT-04",
       "area": "Departments",
       "title": "Mark an inactive department active again",
       "priority": "P2",
-      "kind": "todo",
+      "kind": "auto",
       "steps": ["Choose \"Mark active\" on IT."],
-      "expected": "\"IT is active again.\" and IT is offered in the asset form."
+      "expected": "\"IT is active again.\" and IT is offered in the asset form.",
+      "coverage": "zz-departments.spec.ts: an inactive department can be marked active again (DEPT-04)"
     },
     {
       "id": "DEPT-05",
       "area": "Departments",
       "title": "The Assets and People columns count correctly",
       "priority": "P1",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "Read the Fleet and Workshop rows.",
         "Compare with All assets filtered by each department, and with Users and Staff."
       ],
-      "expected": "Assets includes assets that store the department's name instead of its record (the six Toyota Hilux count under Fleet). People counts users and staff in the department."
+      "expected": "Assets includes assets that store the department's name instead of its record (the six Toyota Hilux count under Fleet). People counts users and staff in the department.",
+      "coverage": "zz-departments.spec.ts: the Assets and People columns count every record that points at the department (DEPT-05)"
     },
     {
       "id": "DEPT-06",
       "area": "Departments",
       "title": "Someone who is both a user and a staff member counts once",
       "priority": "P2",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "On Staff add a member in Workshop with \"Also create a sign-in account\".",
         "Read Workshop's People count before and after."
       ],
       "expected": "The count goes up by one, not two.",
       "fixed": true,
-      "coverage": "unit: org-logic.test.ts (countPeople)"
+      "coverage": "zz-departments.spec.ts: someone who is both a user and a staff member counts once (DEPT-06)"
     },
     {
       "id": "DEPT-07",
@@ -3143,31 +3307,34 @@
       "area": "Departments",
       "title": "A description can be added and cleared",
       "priority": "P2",
-      "kind": "todo",
+      "kind": "auto",
       "steps": ["Edit Workshop, add a description, save; edit again, empty it, save."],
-      "expected": "The Description column shows the text, then nothing."
+      "expected": "The Description column shows the text, then nothing.",
+      "coverage": "zz-departments.spec.ts: a description can be added and cleared (DEPT-09)"
     },
     {
       "id": "DEPT-10",
       "area": "Departments",
       "title": "An inactive department is not offered for new work but stays on its assets",
       "priority": "P1",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "Mark Workshop inactive.",
         "Open \"Add asset\" and the bulk \"Assign\" dialog and look at Department.",
         "Open an existing Workshop asset."
       ],
-      "expected": "Workshop is not offered for new choices. Existing assets still show Workshop."
+      "expected": "Workshop is not offered for new choices. Existing assets still show Workshop.",
+      "coverage": "zz-departments.spec.ts: an inactive department is not offered for new work but stays on its assets (DEPT-10)"
     },
     {
       "id": "DEPT-11",
       "area": "Departments",
       "title": "Search departments",
       "priority": "P2",
-      "kind": "todo",
+      "kind": "auto",
       "steps": ["Type \"fin\" in \"Search departments\".", "Then zzzz-nothing."],
-      "expected": "Only Finance is listed; then \"Nothing matches this search\" with \"Try a different word.\""
+      "expected": "Only Finance is listed; then \"Nothing matches this search\" with \"Try a different word.\"",
+      "coverage": "zz-departments.spec.ts: the search box narrows the list (DEPT-11)"
     },
     {
       "id": "LOC-01",
@@ -3187,86 +3354,92 @@
       "area": "Locations",
       "title": "Add a location with an address and notes",
       "priority": "P1",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "Choose \"Add location\"; fill Name, Address and Notes; choose \"Add location\".",
         "Open \"Add asset\" and look at \"Location\"."
       ],
-      "expected": "The row appears with its address and notes, and the location is offered in the asset form."
+      "expected": "The row appears with its address and notes, and the location is offered in the asset form.",
+      "coverage": "zz-locations.spec.ts: a location is added with its address and notes, and offered for assets (LOC-02)"
     },
     {
       "id": "LOC-03",
       "area": "Locations",
       "title": "A location needs a name that is not taken",
       "priority": "P2",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "Choose \"Add location\" and save with no name.",
         "Name it \"main yard\" and save."
       ],
-      "expected": "\"Give the location a name.\" then \"There is already a location called “Main yard”.\""
+      "expected": "\"Give the location a name.\" then \"There is already a location called “Main yard”.\"",
+      "coverage": "zz-locations.spec.ts: a location needs a name that is not taken (LOC-03)"
     },
     {
       "id": "LOC-04",
       "area": "Locations",
       "title": "Edit a location and clear its optional fields",
       "priority": "P2",
-      "kind": "todo",
+      "kind": "auto",
       "steps": ["Edit Main yard, empty the address, save."],
-      "expected": "The Address column is empty for Main yard after a reload."
+      "expected": "The Address column is empty for Main yard after a reload.",
+      "coverage": "zz-locations.spec.ts: an address can be cleared, and stays cleared after a reload (LOC-04)"
     },
     {
       "id": "LOC-05",
       "area": "Locations",
       "title": "Turning \"Primary location\" off leaves no primary",
       "priority": "P2",
-      "kind": "todo",
+      "kind": "auto",
       "steps": ["Edit Main yard, turn \"Primary location\" off, save."],
-      "expected": "No location has the \"Primary\" badge and nothing else breaks."
+      "expected": "No location has the \"Primary\" badge and nothing else breaks.",
+      "coverage": "zz-locations.spec.ts: turning \"Primary location\" off leaves no primary (LOC-05)"
     },
     {
       "id": "LOC-06",
       "area": "Locations",
       "title": "Delete a location nothing uses",
       "priority": "P1",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "Add a location \"Temp bay\".",
         "Choose \"Delete\" on it and confirm with \"Delete location\"."
       ],
-      "expected": "The dialog says no assets are kept there. \"Deleted Temp bay.\" and the row is gone."
+      "expected": "The dialog says no assets are kept there. \"Deleted Temp bay.\" and the row is gone.",
+      "coverage": "zz-locations.spec.ts: a location nothing uses can be deleted (LOC-06)"
     },
     {
       "id": "LOC-07",
       "area": "Locations",
       "title": "A location that holds assets cannot be deleted",
       "priority": "P1",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "Edit an asset and set its location to Warehouse B.",
         "On Locations choose \"Delete\" on Warehouse B."
       ],
-      "expected": "\"Warehouse B still holds 1 asset. Move them to another location first.\" Nothing is deleted."
+      "expected": "\"Warehouse B still holds 1 asset. Move them to another location first.\" Nothing is deleted.",
+      "coverage": "zz-locations.spec.ts: a location that holds assets cannot be deleted (LOC-07)"
     },
     {
       "id": "LOC-08",
       "area": "Locations",
       "title": "Delete is not offered until asset counts are known",
       "priority": "P1",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "Slow the network in developer tools, reload Locations and choose \"Delete\" on a location at once."
       ],
       "expected": "Until the assets have loaded (or if they fail to load) the delete is refused with an explanation rather than treated as \"no assets\".",
       "fixed": true,
-      "coverage": "unit: org-logic.test.ts (usageStatus)"
+      "coverage": "zz-locations.spec.ts: delete is refused until the asset counts are known (LOC-08)"
     },
     {
       "id": "LOC-09",
       "area": "Locations",
       "title": "Renaming a location keeps its assets",
       "priority": "P1",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "In the emulator's Firestore screen set one asset's location to the name \"Main yard\" (not the record).",
         "Rename Main yard to \"Main depot\".",
@@ -3274,7 +3447,7 @@
       ],
       "expected": "The asset shows \"Main depot\" and Main depot's Assets count still includes it.",
       "fixed": true,
-      "coverage": "unit: org-logic.test.ts (looseReferenceIds); same code as DEPT-08"
+      "coverage": "zz-locations.spec.ts: renaming a location keeps the assets that stored its name (LOC-09)"
     },
     {
       "id": "CAT-01",
@@ -3294,70 +3467,75 @@
       "area": "Categories",
       "title": "Add an active category and use it",
       "priority": "P1",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "Add a category \"Tools\" with a description.",
         "Open \"Add asset\" and look at \"Category\"."
       ],
-      "expected": "Tools is listed on Categories with 0 assets and is offered in the asset form."
+      "expected": "Tools is listed on Categories with 0 assets and is offered in the asset form.",
+      "coverage": "zz-categories.spec.ts: a new active category is listed and offered for assets (CAT-02)"
     },
     {
       "id": "CAT-03",
       "area": "Categories",
       "title": "A category needs a name that is not taken",
       "priority": "P2",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "Choose \"Add category\" and save with no name.",
         "Name it \"vehicles\" and save."
       ],
-      "expected": "\"Give the category a name.\" then \"There is already a category called “Vehicles”.\""
+      "expected": "\"Give the category a name.\" then \"There is already a category called “Vehicles”.\"",
+      "coverage": "zz-categories.spec.ts: a category needs a name that is not taken (CAT-03)"
     },
     {
       "id": "CAT-04",
       "area": "Categories",
       "title": "Making a category inactive keeps it on its assets",
       "priority": "P1",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "Edit Equipment and turn \"Active\" off; save.",
         "Open \"Add asset\" and an existing Equipment asset."
       ],
-      "expected": "Equipment is not offered for new assets; existing assets still show Equipment."
+      "expected": "Equipment is not offered for new assets; existing assets still show Equipment.",
+      "coverage": "zz-categories.spec.ts: making a category inactive keeps it on its assets (CAT-04)"
     },
     {
       "id": "CAT-05",
       "area": "Categories",
       "title": "Delete a category nothing uses",
       "priority": "P1",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "Add a category \"Temp\".",
         "Choose \"Delete\" on it and confirm with \"Delete category\"."
       ],
-      "expected": "The dialog says no assets use it. \"Deleted Temp.\" and the row is gone."
+      "expected": "The dialog says no assets use it. \"Deleted Temp.\" and the row is gone.",
+      "coverage": "zz-categories.spec.ts: a category nothing uses can be deleted (CAT-05)"
     },
     {
       "id": "CAT-06",
       "area": "Categories",
       "title": "A category in use cannot be deleted",
       "priority": "P1",
-      "kind": "todo",
+      "kind": "auto",
       "steps": ["Choose \"Delete\" on Vehicles."],
-      "expected": "\"Vehicles is still used by N assets. Make it inactive instead, or move them to another category first.\" The count includes assets that store \"vehicles\" as a name."
+      "expected": "\"Vehicles is still used by N assets. Make it inactive instead, or move them to another category first.\" The count includes assets that store \"vehicles\" as a name.",
+      "coverage": "zz-categories.spec.ts: a category in use cannot be deleted (CAT-06)"
     },
     {
       "id": "CAT-07",
       "area": "Categories",
       "title": "Delete is not offered until asset counts are known",
       "priority": "P1",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "Slow the network in developer tools, reload Categories and choose \"Delete\" on Vehicles at once."
       ],
       "expected": "Until the assets have loaded (or if they fail to load) the delete is refused with an explanation rather than offered as if nothing used the category.",
       "fixed": true,
-      "coverage": "unit: org-logic.test.ts (usageStatus)"
+      "coverage": "zz-categories.spec.ts: delete is refused until the asset counts are known (CAT-07)"
     },
     {
       "id": "CAT-08",
@@ -3393,37 +3571,41 @@
       "area": "Settings",
       "title": "Both settings can be cleared",
       "priority": "P2",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "Empty \"Company name\" and \"Default time zone\"; choose \"Save settings\".",
         "Reload."
       ],
-      "expected": "\"Settings saved.\" Both fields are empty after the reload."
+      "expected": "\"Settings saved.\" Both fields are empty after the reload.",
+      "coverage": "zz-settings.spec.ts: both settings can be cleared (SET-02)"
     },
     {
       "id": "SET-03",
       "area": "Settings",
       "title": "The time zone field suggests real zones",
       "priority": "P2",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "Click into \"Default time zone\" and type \"Asia/Q\".",
         "Also try saving \"UTC\"."
       ],
-      "expected": "Asia/Qatar is suggested. \"UTC\" is accepted."
+      "expected": "Asia/Qatar is suggested. \"UTC\" is accepted.",
+      "coverage": "zz-settings.spec.ts: \"UTC\" is accepted as a time zone (SET-03)",
+      "fixed": true
     },
     {
       "id": "SET-04",
       "area": "Settings",
       "title": "The time zone hint says only what is true",
       "priority": "P2",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "Read the hint under \"Default time zone\".",
         "Set the zone to Pacific/Auckland, save, and download the Full CSV export."
       ],
       "expected": "The hint does not claim the zone is used for dates on reports unless report dates really follow it.",
-      "fixed": true
+      "fixed": true,
+      "coverage": "zz-settings.spec.ts: the time zone hint says only what is true (SET-04)"
     },
     {
       "id": "SET-05",
@@ -3442,9 +3624,10 @@
       "area": "Settings",
       "title": "A load failure offers \"Try again\"",
       "priority": "P2",
-      "kind": "todo",
+      "kind": "auto",
       "steps": ["Block requests to Firestore in developer tools and open Settings."],
-      "expected": "\"Could not load the settings.\" with \"Try again\". The form is not shown empty as if nothing were saved."
+      "expected": "\"Could not load the settings.\" with \"Try again\". The form is not shown empty as if nothing were saved.",
+      "coverage": "zz-settings.spec.ts: a load failure offers \"Try again\" instead of an empty form (SET-06)"
     },
     {
       "id": "AUDIT-01",
@@ -3461,68 +3644,75 @@
       "area": "Data audit",
       "title": "\"Refresh counts\" re-counts",
       "priority": "P2",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "Note the items count.",
         "Add an asset in another tab.",
         "Choose \"Refresh counts\"."
       ],
-      "expected": "The button spins briefly and items goes up by one."
+      "expected": "The button spins briefly and items goes up by one.",
+      "coverage": "zz-audit.spec.ts: \"Refresh counts\" counts again (AUDIT-02)"
     },
     {
       "id": "AUDIT-03",
       "area": "Data audit",
       "title": "Each finding gives examples",
       "priority": "P2",
-      "kind": "todo",
+      "kind": "auto",
       "steps": ["Read each finding under \"Asset data quality\"."],
-      "expected": "Each line reads \"{title}: {count}\" followed by up to five example asset IDs, then \", …\" when there are more. The demo data shows: assets with no name (NO-NAME-1), statuses that are not a real status (the six \"In Use\"), departments and categories stored by name."
+      "expected": "Each line reads \"{title}: {count}\" followed by up to five example asset IDs, then \", …\" when there are more. The demo data shows: assets with no name (NO-NAME-1), statuses that are not a real status (the six \"In Use\"), departments and categories stored by name.",
+      "coverage": "zz-audit.spec.ts: each finding gives its count and a few example assets (AUDIT-03)"
     },
     {
       "id": "AUDIT-04",
       "area": "Data audit",
       "title": "A duplicated asset ID is reported",
       "priority": "P2",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "In the emulator's Firestore screen set one asset's assetId to QA-2025-0001.",
         "Reload Data audit."
       ],
-      "expected": "\"Asset IDs used more than once: 1\" with QA-2025-0001 as the example."
+      "expected": "\"Asset IDs used more than once: 1\" with QA-2025-0001 as the example.",
+      "coverage": "zz-audit.spec.ts: a duplicated asset ID is reported (AUDIT-04)",
+      "fixed": true
     },
     {
       "id": "AUDIT-05",
       "area": "Data audit",
       "title": "A collection's sample shows its first records",
       "priority": "P1",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "Choose \"items\" under Collections.",
         "Close it and choose a collection with a count of 0, such as stocktakes."
       ],
-      "expected": "A dialog titled with the collection shows \"The first few documents, as stored.\" and up to five records. The empty one shows \"This collection is empty.\""
+      "expected": "A dialog titled with the collection shows \"The first few documents, as stored.\" and up to five records. The empty one shows \"This collection is empty.\"",
+      "coverage": "zz-audit.spec.ts: a collection's sample shows its first records (AUDIT-05)"
     },
     {
       "id": "AUDIT-06",
       "area": "Data audit",
       "title": "Collections the account cannot read say \"No access\"",
       "priority": "P2",
-      "kind": "todo",
+      "kind": "auto",
       "steps": ["Sign in as legacy@qauto.test and open Data audit."],
-      "expected": "\"users\" (and any other collection this profile cannot read) shows \"No access\" instead of a count; the rest still show counts."
+      "expected": "\"users\" (and any other collection this profile cannot read) shows \"No access\" instead of a count; the rest still show counts.",
+      "coverage": "zz-audit.spec.ts: collections the account cannot read show no count (AUDIT-06)"
     },
     {
       "id": "AUDIT-07",
       "area": "Data audit",
       "title": "A load failure is reported instead of loading for ever",
       "priority": "P1",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "Sign in as legacy@qauto.test (or block one lookup request in developer tools) and open Data audit.",
         "Wait ten seconds."
       ],
       "expected": "\"Asset data quality\" shows that the data could not be loaded, with \"Try again\". It does not stay as grey placeholders.",
-      "fixed": true
+      "fixed": true,
+      "coverage": "zz-audit.spec.ts: a load failure is reported instead of loading for ever (AUDIT-07)"
     },
     {
       "id": "AUDIT-08",
@@ -3564,13 +3754,14 @@
       "area": "Import",
       "title": "Department and category must be chosen before importing",
       "priority": "P1",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "On the review step look at the \"Import 5 assets\" button.",
         "Choose a Department, then a Category.",
         "Open the Department, Category and Status selects."
       ],
-      "expected": "The button is disabled with the hint \"Choose a department and a category first.\" until both are chosen. Only active departments and categories are offered; Status offers Pending, Active and Inactive, starting on Active."
+      "expected": "The button is disabled with the hint \"Choose a department and a category first.\" until both are chosen. Only active departments and categories are offered; Status offers Pending, Active and Inactive, starting on Active.",
+      "coverage": "zz-import.spec.ts: a department and a category must be chosen before importing (IMPORT-03)"
     },
     {
       "id": "IMPORT-04",
@@ -3614,133 +3805,143 @@
       "area": "Import",
       "title": "Rows that repeat a plate are skipped",
       "priority": "P1",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "Pick a workbook where two rows share a plate, one of them in different capitals."
       ],
-      "expected": "\"1 row will be skipped\" with the reason: Row N: asset ID \"…\" repeats an earlier row. \"To import\" counts the rest."
+      "expected": "\"1 row will be skipped\" with the reason: Row N: asset ID \"…\" repeats an earlier row. \"To import\" counts the rest.",
+      "coverage": "zz-import.spec.ts: repeated and already-imported rows are skipped, and can be downloaded (IMPORT-07, IMPORT-08, IMPORT-09)"
     },
     {
       "id": "IMPORT-08",
       "area": "Import",
       "title": "Rows already in the inventory are skipped",
       "priority": "P1",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "Pick a workbook that includes a row with the plate 100001 (a seeded Toyota Hilux)."
       ],
-      "expected": "That row is skipped with: Row N: asset ID \"100001\" is already in the inventory."
+      "expected": "That row is skipped with: Row N: asset ID \"100001\" is already in the inventory.",
+      "coverage": "zz-import.spec.ts: repeated and already-imported rows are skipped, and can be downloaded (IMPORT-07, IMPORT-08, IMPORT-09)"
     },
     {
       "id": "IMPORT-09",
       "area": "Import",
       "title": "\"Download the list\" gives the skipped rows",
       "priority": "P1",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "With skipped rows on the review step choose \"Download the list\" and open the file."
       ],
-      "expected": "import_skipped_rows.csv has the columns Sheet row, Asset ID, Name, Reason and one line per skipped row."
+      "expected": "import_skipped_rows.csv has the columns Sheet row, Asset ID, Name, Reason and one line per skipped row.",
+      "coverage": "zz-import.spec.ts: repeated and already-imported rows are skipped, and can be downloaded (IMPORT-07, IMPORT-08, IMPORT-09)"
     },
     {
       "id": "IMPORT-10",
       "area": "Import",
       "title": "A workbook with the wrong headers is refused",
       "priority": "P1",
-      "kind": "todo",
+      "kind": "auto",
       "steps": ["Pick a workbook whose first row is \"Foo, Bar, Baz\"."],
-      "expected": "\"Unrecognised header row. The first row must contain at least one of these column headers: Plate, Name, Model. Found: Foo, Bar, Baz.\""
+      "expected": "\"Unrecognised header row. The first row must contain at least one of these column headers: Plate, Name, Model. Found: Foo, Bar, Baz.\"",
+      "coverage": "zz-import.spec.ts: a workbook with the wrong headers is refused (IMPORT-10)"
     },
     {
       "id": "IMPORT-11",
       "area": "Import",
       "title": "A workbook with headers but no rows says there is nothing to import",
       "priority": "P2",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "Pick a workbook that has only the header row.",
         "Pick one whose rows are all blank."
       ],
       "expected": "The page says the file has no rows to import. It does not say that every row is already in the inventory.",
       "fixed": true,
-      "coverage": "unit: import.test.ts"
+      "coverage": "zz-import.spec.ts: a workbook with headers but no rows says there is nothing to import (IMPORT-11)"
     },
     {
       "id": "IMPORT-12",
       "area": "Import",
       "title": "A file that is not a readable workbook is refused",
       "priority": "P1",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "Rename a text file to data.xlsx and pick it.",
         "Pick a password-protected workbook."
       ],
-      "expected": "\"Could not read this file. It must be an Excel workbook (.xlsx) that is not password-protected.\""
+      "expected": "\"Could not read this file. It must be an Excel workbook (.xlsx) that is not password-protected.\"",
+      "coverage": "zz-import.spec.ts: a file that is not a readable workbook is refused (IMPORT-12)"
     },
     {
       "id": "IMPORT-13",
       "area": "Import",
       "title": "An empty workbook is refused",
       "priority": "P2",
-      "kind": "todo",
+      "kind": "auto",
       "steps": ["Pick a workbook with one completely empty sheet."],
-      "expected": "\"The workbook has no sheet with data.\""
+      "expected": "\"The workbook has no sheet with data.\"",
+      "coverage": "zz-import.spec.ts: an empty workbook is refused (IMPORT-13)"
     },
     {
       "id": "IMPORT-14",
       "area": "Import",
       "title": "Rows without a plate get an ID that does not clash with earlier imports",
       "priority": "P2",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "Import a workbook with two rows that have a name but no plate.",
         "Import a second workbook with two different rows that also have no plate."
       ],
       "expected": "Each row gets its own generated asset ID. The second file's rows are imported, not skipped as \"already in the inventory\".",
       "fixed": true,
-      "coverage": "unit: import.test.ts"
+      "coverage": "zz-import.spec.ts: rows without a plate get an ID that does not clash with earlier imports (IMPORT-14)"
     },
     {
       "id": "IMPORT-15",
       "area": "Import",
       "title": "Values are read as numbers; text values are left out",
       "priority": "P2",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "Pick a workbook with the values 45000, \"45,000\" and \"QAR 1,000\" in three rows."
       ],
-      "expected": "The first two show \"QAR 45,000\". The third row is still imported but with no current value."
+      "expected": "The first two show \"QAR 45,000\". The third row is still imported but with no current value.",
+      "coverage": "zz-import.spec.ts: values are read as numbers; text values are left out (IMPORT-15)"
     },
     {
       "id": "IMPORT-16",
       "area": "Import",
       "title": "Blank rows are ignored and counted",
       "priority": "P2",
-      "kind": "todo",
+      "kind": "auto",
       "steps": ["Pick a workbook with two blank rows between data rows."],
-      "expected": "The summary notes \"2 blank rows ignored\" and they are neither imported nor listed as skipped."
+      "expected": "The summary notes \"2 blank rows ignored\" and they are neither imported nor listed as skipped.",
+      "coverage": "zz-import.spec.ts: blank rows are ignored and counted (IMPORT-16)"
     },
     {
       "id": "IMPORT-17",
       "area": "Import",
       "title": "\"Choose a different file\" starts over",
       "priority": "P2",
-      "kind": "todo",
+      "kind": "auto",
       "steps": ["On the review step choose \"Choose a different file\"."],
-      "expected": "The first step returns and nothing is imported."
+      "expected": "The first step returns and nothing is imported.",
+      "coverage": "zz-import.spec.ts: \"Choose a different file\" starts over with another file (IMPORT-17)"
     },
     {
       "id": "IMPORT-18",
       "area": "Import",
       "title": "Leaving the page during an import is blocked",
       "priority": "P1",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "Slow the network in developer tools and start importing a few hundred rows.",
         "While \"Importing…\" shows, choose \"Dashboard\" in the sidebar."
       ],
       "expected": "The portal asks to stay until the import finishes. Staying lets the import complete with every row written.",
-      "fixed": true
+      "fixed": true,
+      "coverage": "zz-import.spec.ts: leaving the page during an import is blocked, and every row is written (IMPORT-18)"
     },
     {
       "id": "IMPORT-19",
@@ -3780,12 +3981,13 @@
       "area": "Import",
       "title": "After an import: import another file, and the next suggested ID",
       "priority": "P2",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "After a successful import choose \"Import another file\".",
         "Then open \"Add asset\"."
       ],
-      "expected": "The first step returns. \"Use the next ID\" still offers an ID that is not in use."
+      "expected": "The first step returns. \"Use the next ID\" still offers an ID that is not in use.",
+      "coverage": "zz-import.spec.ts: after an import: another file can follow, and the next suggested ID is free (IMPORT-22)"
     },
     {
       "id": "IMPORT-23",
@@ -3833,106 +4035,114 @@
       "area": "Reports",
       "title": "The quarter and year can be chosen",
       "priority": "P2",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "Open \"Quarter\" and \"Year\".",
         "Choose Q1 of the earliest year offered and download."
       ],
-      "expected": "Quarter offers Q1 to Q4 starting on the current one; Year offers this year and the five before. The file name carries the chosen quarter and year, or the card says \"No assets recorded up to the end of Q1 {year}.\" when nothing qualifies."
+      "expected": "Quarter offers Q1 to Q4 starting on the current one; Year offers this year and the five before. The file name carries the chosen quarter and year, or the card says \"No assets recorded up to the end of Q1 {year}.\" when nothing qualifies.",
+      "coverage": "zz-reports.spec.ts: the quarter and year can be chosen (REPORT-03)"
     },
     {
       "id": "REPORT-04",
       "area": "Reports",
       "title": "The complete assets report downloads as a PDF",
       "priority": "P1",
-      "kind": "todo",
+      "kind": "auto",
       "steps": ["On \"Complete assets report\" choose \"Download assets PDF\"."],
-      "expected": "asset_summary_{time}.pdf downloads and opens; \"Downloaded {file}\" is shown."
+      "expected": "asset_summary_{time}.pdf downloads and opens; \"Downloaded {file}\" is shown.",
+      "coverage": "zz-reports.spec.ts: the complete assets report downloads as a PDF (REPORT-04)"
     },
     {
       "id": "REPORT-05",
       "area": "Reports",
       "title": "The department report downloads for the chosen department",
       "priority": "P1",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "On \"Department report\" choose \"Download department PDF\" with nothing chosen.",
         "Choose Fleet and download; open the PDF."
       ],
-      "expected": "First: \"Choose a department first.\" Then a PDF titled \"Inventory Summary: Fleet\" that includes the Toyota Hilux assets, which store the department by name."
+      "expected": "First: \"Choose a department first.\" Then a PDF titled \"Inventory Summary: Fleet\" that includes the Toyota Hilux assets, which store the department by name.",
+      "coverage": "zz-reports.spec.ts: the department report downloads for the chosen department (REPORT-05)"
     },
     {
       "id": "REPORT-06",
       "area": "Reports",
       "title": "A department with no assets says so",
       "priority": "P2",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "Add a department \"Empty dept\".",
         "On \"Department report\" choose it and download."
       ],
-      "expected": "\"No assets belong to Empty dept.\" No file downloads."
+      "expected": "\"No assets belong to Empty dept.\" No file downloads.",
+      "coverage": "zz-reports.spec.ts: a department with no assets says so (REPORT-06)"
     },
     {
       "id": "REPORT-07",
       "area": "Reports",
       "title": "Inactive departments can still be reported on",
       "priority": "P2",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "Open \"Department\" on the Department report and on the Custom CSV export."
       ],
       "expected": "IT (inactive) is offered in both, marked as inactive.",
-      "fixed": true
+      "fixed": true,
+      "coverage": "zz-reports.spec.ts: inactive departments can still be reported on (REPORT-07)"
     },
     {
       "id": "REPORT-08",
       "area": "Reports",
       "title": "The custom CSV export filters by department and status",
       "priority": "P1",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "On \"Custom CSV export\" set Department to Workshop and Status to Active.",
         "Choose \"Download custom CSV\" and open the file."
       ],
-      "expected": "custom_report_{time}.csv contains only active Workshop assets, the same ones All assets shows with those filters."
+      "expected": "custom_report_{time}.csv contains only active Workshop assets, the same ones All assets shows with those filters.",
+      "coverage": "zz-reports.spec.ts: the custom CSV export filters by department and status (REPORT-08)"
     },
     {
       "id": "REPORT-09",
       "area": "Reports",
       "title": "A custom export with no match says so",
       "priority": "P2",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "Set Department to Finance and Status to Retired (or another pair with no assets).",
         "Choose \"Download custom CSV\"."
       ],
-      "expected": "\"No assets match the selected filters.\" No file downloads."
+      "expected": "\"No assets match the selected filters.\" No file downloads.",
+      "coverage": "zz-reports.spec.ts: a custom export with no match says so (REPORT-09)"
     },
     {
       "id": "REPORT-10",
       "area": "Reports",
       "title": "CSV exports show names for location and assignee",
       "priority": "P1",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "Make sure one asset is assigned to Ahmed Khan and located at Main yard.",
         "Download the Full CSV export and find its row."
       ],
       "expected": "\"Location\" reads Main yard and \"Assigned To\" reads Ahmed Khan, as the PDFs do. No internal codes.",
       "fixed": true,
-      "coverage": "unit: reports-csv.test.ts"
+      "coverage": "zz-reports.spec.ts: CSV exports show names for location and assignee (REPORT-10)"
     },
     {
       "id": "REPORT-11",
       "area": "Reports",
       "title": "Only one report builds at a time",
       "priority": "P2",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "Choose \"Download quarterly PDF\" and look at the other buttons straight away."
       ],
-      "expected": "The pressed button reads \"Building…\" and every other download button is disabled until it finishes."
+      "expected": "The pressed button reads \"Building…\" and every other download button is disabled until it finishes.",
+      "coverage": "zz-reports.spec.ts: only one report builds at a time (REPORT-11)"
     },
     {
       "id": "REPORT-12",
@@ -4029,95 +4239,104 @@
       "area": "Analytics",
       "title": "The time range changes the activity figures and is kept in the address",
       "priority": "P1",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "Choose \"7 days\", \"90 days\", \"1 year\" and \"All time\" under \"Time range\".",
         "Reload on \"1 year\"."
       ],
-      "expected": "The chosen range is highlighted, the address carries it (none for the default \"30 days\"), the Activity hint names the range, and the choice survives the reload."
+      "expected": "The chosen range is highlighted, the address carries it (none for the default \"30 days\"), the Activity hint names the range, and the choice survives the reload.",
+      "coverage": "zz-analytics.spec.ts: the time range is kept in the address and named on the figures (ANALYTICS-02)"
     },
     {
       "id": "ANALYTICS-03",
       "area": "Analytics",
       "title": "An unknown range in the address falls back to 30 days",
       "priority": "P2",
-      "kind": "todo",
+      "kind": "auto",
       "steps": ["Open /analytics?range=bogus."],
-      "expected": "The page loads with \"30 days\" selected."
+      "expected": "The page loads with \"30 days\" selected.",
+      "coverage": "zz-analytics.spec.ts: an unknown range in the address falls back to 30 days (ANALYTICS-03)"
     },
     {
       "id": "ANALYTICS-04",
       "area": "Analytics",
       "title": "The asset tiles match the inventory",
       "priority": "P1",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "Read \"Total assets\", \"Total value\", \"Average value\" and \"Current value\" on fresh demo data."
       ],
-      "expected": "Total assets is 50. Total value is the sum of purchase prices of the 40 priced assets; the hint says \"Purchase price of 40 priced assets\". Current value covers the six imported assets and says it is not included in total value."
+      "expected": "Total assets is 50. Total value is the sum of purchase prices of the 40 priced assets; the hint says \"Purchase price of 40 priced assets\". Current value covers the six imported assets and says it is not included in total value.",
+      "coverage": "zz-analytics.spec.ts: the asset tiles match the inventory (ANALYTICS-04)"
     },
     {
       "id": "ANALYTICS-05",
       "area": "Analytics",
       "title": "Activity, check-outs and check-ins count what was done",
       "priority": "P1",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "Check one asset out and in again, and change one status.",
         "Reload Analytics on \"7 days\"."
       ],
-      "expected": "Activity is at least 3, Check-outs 1 and Check-ins 1. \"Daily activity\" shows today's bar and \"Most active staff\" lists Aisha Admin by name."
+      "expected": "Activity is at least 3, Check-outs 1 and Check-ins 1. \"Daily activity\" shows today's bar and \"Most active staff\" lists Aisha Admin by name.",
+      "coverage": "zz-analytics.spec.ts: activity, check-outs and check-ins count what was done (ANALYTICS-05)"
     },
     {
       "id": "ANALYTICS-06",
       "area": "Analytics",
       "title": "\"Daily activity\" shows only for the shorter ranges",
       "priority": "P2",
-      "kind": "todo",
+      "kind": "auto",
       "steps": ["Choose \"90 days\", then \"1 year\"."],
-      "expected": "\"Daily activity\" is shown for 7, 30 and 90 days and hidden for 1 year and All time; \"Monthly activity\" stays."
+      "expected": "\"Daily activity\" is shown for 7, 30 and 90 days and hidden for 1 year and All time; \"Monthly activity\" stays.",
+      "coverage": "zz-analytics.spec.ts: \"Daily activity\" shows only for the shorter ranges (ANALYTICS-06)"
     },
     {
       "id": "ANALYTICS-07",
       "area": "Analytics",
       "title": "Empty panels explain themselves",
       "priority": "P2",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "On fresh demo data read \"Monthly activity\" and \"Assets by location\"."
       ],
-      "expected": "\"No activity in this range.\" Panels with no data say why (for example \"No asset has a location yet.\") instead of showing an empty chart."
+      "expected": "\"No activity in this range.\" Panels with no data say why (for example \"No asset has a location yet.\") instead of showing an empty chart.",
+      "coverage": "zz-analytics.spec.ts: panels with nothing to show say so (ANALYTICS-07)"
     },
     {
       "id": "ANALYTICS-08",
       "area": "Analytics",
       "title": "Assets that store a department or category by name are grouped with the real one",
       "priority": "P1",
-      "kind": "todo",
+      "kind": "auto",
       "steps": ["Read \"Assets by department\" and \"Assets by category\"."],
-      "expected": "Fleet and Vehicles each include the six Toyota Hilux assets; there is no separate \"fleet\" or \"vehicles\" row."
+      "expected": "Fleet and Vehicles each include the six Toyota Hilux assets; there is no separate \"fleet\" or \"vehicles\" row.",
+      "coverage": "zz-analytics.spec.ts: assets that store a department or category by name are grouped with the real one (ANALYTICS-08)"
     },
     {
       "id": "ANALYTICS-09",
       "area": "Analytics",
       "title": "Open issues shows the current count",
       "priority": "P2",
-      "kind": "todo",
+      "kind": "auto",
       "steps": ["Report an issue on any asset.", "Reload Analytics."],
-      "expected": "\"Open issues\" shows 1 with the hint \"Right now\"."
+      "expected": "\"Open issues\" shows 1 with the hint \"Right now\".",
+      "coverage": "zz-analytics.spec.ts: open issues shows the current count (ANALYTICS-09)"
     },
     {
       "id": "ANALYTICS-10",
       "area": "Analytics",
       "title": "A failure to load activity is reported",
       "priority": "P1",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "Block the history request in developer tools and open Analytics.",
         "Wait ten seconds."
       ],
       "expected": "The activity tiles and panels show that the activity could not be loaded, with \"Try again\". They do not stay as grey placeholders. The asset panels still work.",
-      "fixed": true
+      "fixed": true,
+      "coverage": "zz-analytics.spec.ts: a failure to load activity is reported, and the asset figures still show (ANALYTICS-10)"
     },
     {
       "id": "ANALYTICS-11",

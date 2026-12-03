@@ -552,6 +552,13 @@
     },
     {
       "model": "AppUser",
+      "name": "no name: the email stands in",
+      "id": "u5",
+      "raw": { "email": "nameless@example.test", "roleId": "ps1" },
+      "expected": { "displayName": "nameless@example.test", "email": "nameless@example.test" }
+    },
+    {
+      "model": "AppUser",
       "name": "empty document",
       "id": "u4",
       "raw": {},

@@ -29,9 +29,21 @@ async function loadSettings(): Promise<SystemSettings> {
 
 function timeZones(): string[] {
   try {
-    return Intl.supportedValuesOf('timeZone')
+    // The browser's list leaves out aliases such as "UTC", which are valid.
+    const zones = Intl.supportedValuesOf('timeZone')
+    return zones.includes('UTC') ? zones : [...zones, 'UTC']
   } catch {
     return ['Asia/Qatar', 'UTC']
+  }
+}
+
+/** Whether the browser can show times in this zone (aliases included). */
+function isTimeZone(zone: string): boolean {
+  try {
+    new Intl.DateTimeFormat('en', { timeZone: zone })
+    return true
+  } catch {
+    return false
   }
 }
 
@@ -71,7 +83,7 @@ function SettingsForm({ settings }: { settings: SystemSettings }) {
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     const zone = timezone.trim()
-    if (zone !== '' && !zones.includes(zone)) {
+    if (zone !== '' && !isTimeZone(zone)) {
       setProblem(
         `“${zone}” is not a time zone. Pick one from the list, such as Asia/Qatar.`,
       )

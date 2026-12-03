@@ -135,13 +135,23 @@ export function assetQualityFindings(input: {
     seen.set(key, (seen.get(key) ?? 0) + 1)
   }
 
+  // Counted per ID, not per asset: one ID on two assets is one problem.
+  const duplicated = new Map<string, string>()
+  for (const item of items) {
+    const key = item.assetId.trim().toLowerCase()
+    if ((seen.get(key) ?? 0) > 1 && !duplicated.has(key))
+      duplicated.set(key, item.assetId)
+  }
+
   const findings = [
-    collect(
-      'duplicate-asset-id',
-      'Asset IDs used more than once',
-      'Two assets share an ID, so a scanned label or a search can open the wrong one. Give one of them a new ID.',
-      (item) => (seen.get(item.assetId.trim().toLowerCase()) ?? 0) > 1,
-    ),
+    {
+      id: 'duplicate-asset-id',
+      title: 'Asset IDs used more than once',
+      detail:
+        'Two assets share an ID, so a scanned label or a search can open the wrong one. Give one of them a new ID.',
+      count: duplicated.size,
+      examples: [...duplicated.values()].slice(0, MAX_EXAMPLES),
+    },
     collect(
       'missing-name',
       'Assets with no name',

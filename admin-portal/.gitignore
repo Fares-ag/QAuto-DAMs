@@ -5,6 +5,7 @@ dist/
 coverage/
 playwright-report/
 test-results/
+test-results-rig*/
 
 # The repo root ignores .env.*; these three hold no secrets (Firebase web
 # config is public and already lives in lib/firebase_options.dart), so they

@@ -55,10 +55,15 @@ order) in the second. Those cases are marked "Bug fixed: re-check", and
 `tests/e2e/qa-regressions.spec.ts`, `tests/e2e/zz-p0.spec.ts` and the unit
 tests keep the fixes from coming undone.
 
-Every P0 case that can be automated now has a browser test. Writing them found one more bug, also
-fixed: an administrator who was disabled while signed in was left on an error
-screen instead of being signed out with the "account disabled" message
-(AUTH-31).
+Every case that can be checked in a browser now has a browser test (315 of
+394; the rest need a person or the live site). Writing them found six more
+bugs, all fixed: a disabled administrator was left on an error screen
+(AUTH-31); signing out in one tab could sign another tab back in (AUTH-33);
+an account with no name showed its code (USER-31); the staff edit dialog
+lost a department stored by name (STAFF-13); "UTC" was refused as a time
+zone (SET-03); and the data audit counted one duplicated asset ID twice
+(AUDIT-04). DASH-17 turned out to be by design and is now a manual case: the
+dashboard shows its saved copy when the server cannot be reached.
 
 ## Environments
 
@@ -93,6 +98,24 @@ screen instead of being signed out with the "account disabled" message
    dedicated QA administrator account and a clearly named test asset
    (`QA-SMOKE-…`) that the run creates and then deletes. No other real data
    is changed. The account needs to be created once by an administrator.
+
+## Several test runs at once
+
+One set of emulators holds one set of data, so two browser-test runs cannot
+share it. `E2E_RIG` gives a run its own set: every emulator port is shifted
+by 1100 per rig, and the run gets its own dev server (port 5173 + rig) and
+its own `test-results-rig<N>` folder. Rig 0 is the standard set.
+
+```sh
+# once per rig, from the repository root (rig 1 shown)
+E2E_RIG=1 node admin-portal/scripts/e2e-rig.mjs   # writes .tmp-e2e-rig1.firebase.json
+firebase emulators:start --config .tmp-e2e-rig1.firebase.json --only auth,firestore,storage,functions --project demo-qa
+
+# then, in admin-portal, as often as needed
+E2E_RIG=1 node scripts/seed-emulators.mjs && E2E_RIG=1 npx playwright test zz-users
+```
+
+The first run on a new rig is slow while its dev server fills its cache.
 
 ## Order of work
 

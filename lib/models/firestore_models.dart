@@ -1060,7 +1060,12 @@ class AppUser extends FirestoreModel {
 
   factory AppUser.fromJson(String id, Map<String, dynamic> json) {
     // Handle both Firestore field names: 'name'/'displayName', 'department'/'departmentId', 'roleId'/'role'/'permissionSetId', 'isActive'/'isDisabled'
-    final displayName = json['name'] as String? ?? json['displayName'] as String? ?? id;
+    // An account code means nothing to an admin; the email at least names
+    // the person.
+    final displayName = _nameFromUnknown(json['name']) ??
+        _nameFromUnknown(json['displayName']) ??
+        _nameFromUnknown(json['email']) ??
+        id;
     final departmentId = json['department'] as String? ?? json['departmentId'] as String?;
     final roleId = json['roleId'] as String? ?? json['role'] as String? ?? json['permissionSetId'] as String?;
     final isActive = json['isActive'] as bool?;

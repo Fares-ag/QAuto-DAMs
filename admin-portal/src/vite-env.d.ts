@@ -9,6 +9,8 @@ interface ImportMetaEnv {
   readonly VITE_FIREBASE_APP_ID: string
   readonly VITE_RECAPTCHA_SITE_KEY?: string
   readonly VITE_USE_EMULATORS?: string
+  /** Added to every emulator port, for a second set (scripts/e2e-rig.mjs). */
+  readonly VITE_EMULATOR_PORT_OFFSET?: string
 }
 
 interface ImportMeta {

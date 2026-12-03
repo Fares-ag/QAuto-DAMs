@@ -63,6 +63,7 @@ secrets/
 *-sa.json
 .tmp-xdg-config/
 .tmp-firebase-cli/
+.tmp-e2e-rig*.firebase.json
 .firebase/
 firebase-debug.log
 firebase-debug.*.log

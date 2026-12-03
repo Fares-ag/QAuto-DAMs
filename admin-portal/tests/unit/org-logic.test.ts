@@ -143,7 +143,9 @@ describe('assetQualityFindings', () => {
     const twin = { ...clean, id: 'ok2', assetId: 'a-1' }
     const findings = find([clean, twin])
     expect(findings.map((finding) => finding.id)).toEqual(['duplicate-asset-id'])
-    expect(findings[0]?.count).toBe(2)
+    // One ID shared by two assets is one problem, named once (AUDIT-04).
+    expect(findings[0]?.count).toBe(1)
+    expect(findings[0]?.examples).toEqual([clean.assetId])
   })
 
   it('flags missing names and asset IDs', () => {
