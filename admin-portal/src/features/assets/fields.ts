@@ -572,24 +572,39 @@ function toStored(field: AssetField, value: AssetFormValue): StoredValue | null 
   }
 }
 
-/** A message for the first thing wrong with the form, or null. */
-export function assetFormProblem(values: AssetFormValues): string | null {
+/** Something wrong with one field of the form. */
+export interface AssetFormIssue {
+  /** The field's key in ASSET_FIELDS. */
+  key: string
+  message: string
+}
+
+/** The first thing wrong with the form and the field it is in, or null. */
+export function assetFormIssue(values: AssetFormValues): AssetFormIssue | null {
   for (const field of ASSET_FIELDS) {
     const value = values[field.key]
     const text = typeof value === 'string' ? value.trim() : ''
+    const issue = (message: string): AssetFormIssue => ({ key: field.key, message })
     if (field.required && field.type !== 'bool' && text === '') {
-      return `${field.label} is required.`
+      return issue(`${field.label} is required.`)
     }
     if ((field.type === 'int' || field.type === 'number') && text !== '') {
       const number = numberFromUnknown(text)
-      if (number === null) return `${field.label} must be a number.`
-      if (number < 0) return `${field.label} cannot be negative.`
+      if (number === null) return issue(`${field.label} must be a number.`)
+      if (number < 0) return issue(`${field.label} cannot be negative.`)
     }
     if ((field.type === 'date' || field.type === 'isoDate') && text !== '') {
-      if (parseTimestamp(text) === null) return `${field.label} is not a valid date.`
+      if (parseTimestamp(text) === null) {
+        return issue(`${field.label} is not a valid date.`)
+      }
     }
   }
   return null
+}
+
+/** A message for the first thing wrong with the form, or null. */
+export function assetFormProblem(values: AssetFormValues): string | null {
+  return assetFormIssue(values)?.message ?? null
 }
 
 /** Turns dotted paths into a nested object, for a document being created. */

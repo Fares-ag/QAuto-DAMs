@@ -7,6 +7,7 @@ import {
   LogInIcon,
   LogOutIcon,
   PencilIcon,
+  PlusIcon,
   QrCodeIcon,
   Trash2Icon,
 } from 'lucide-react'
@@ -56,6 +57,7 @@ import {
 } from '@/features/assets/activity-panels'
 import { CheckInDialog, CheckOutDialog } from '@/features/assets/custody-dialogs'
 import { ASSET_FIELDS, ASSET_SECTIONS, type AssetField } from '@/features/assets/fields'
+import { ReminderDialog } from '@/features/assets/reminder-dialog'
 import { qrPayload, qrPngDataUrl, qrPngFileName } from '@/features/labels/qr'
 import { downloadBlob } from '@/lib/download'
 import { formatCount, formatDate } from '@/lib/format'
@@ -80,6 +82,7 @@ function AssetPage() {
   const [checkingOut, setCheckingOut] = useState(false)
   const [checkingIn, setCheckingIn] = useState(false)
   const [deleting, setDeleting] = useState(false)
+  const [addingReminder, setAddingReminder] = useState(false)
   const [uploading, setUploading] = useState(false)
   const [makingQr, setMakingQr] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
@@ -327,12 +330,20 @@ function AssetPage() {
             )
           })}
 
-          {reminders.length > 0 ? (
-            <section
-              aria-label="Reminders"
-              className="bg-card rounded-xl border p-5 shadow-(--shadow-card)"
-            >
+          <section
+            aria-label="Reminders"
+            className="bg-card rounded-xl border p-5 shadow-(--shadow-card)"
+          >
+            <div className="flex items-center justify-between gap-3">
               <h2 className="text-base font-semibold">Reminders</h2>
+              <Button variant="outline" size="sm" onClick={() => setAddingReminder(true)}>
+                <PlusIcon aria-hidden />
+                Add reminder
+              </Button>
+            </div>
+            {reminders.length === 0 ? (
+              <p className="text-muted-foreground mt-3 text-sm">No reminders yet.</p>
+            ) : (
               <ul className="mt-3 flex flex-col divide-y">
                 {reminders.map((entry, index) => {
                   const reminder = (entry ?? {}) as Record<string, unknown>
@@ -354,8 +365,8 @@ function AssetPage() {
                   )
                 })}
               </ul>
-            </section>
-          ) : null}
+            )}
+          </section>
         </div>
 
         <aside className="flex min-w-0 flex-col gap-6">
@@ -498,6 +509,12 @@ function AssetPage() {
         onClose={() => setCheckingOut(false)}
       />
       <CheckInDialog open={checkingIn} item={item} onClose={() => setCheckingIn(false)} />
+      <ReminderDialog
+        open={addingReminder}
+        itemId={item.id}
+        itemName={item.name}
+        onClose={() => setAddingReminder(false)}
+      />
 
       <ConfirmDialog
         open={deleting}

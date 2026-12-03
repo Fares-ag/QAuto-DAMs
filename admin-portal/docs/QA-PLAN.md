@@ -48,18 +48,17 @@ Priorities: **P0** blocks a release (data written wrong, access wrong, a
 core flow broken). **P1** must be fixed or accepted before cutover. **P2**
 polish.
 
-Reading the code while writing this plan turned up 62 suspected bugs. The
-first QA pass fixed 58 of them: those cases are marked "Bug fixed: re-check",
-and `tests/e2e/qa-regressions.spec.ts` plus the unit tests keep the fixes
-from coming undone. The four marked "Known issue" are not fixed yet:
+Reading the code while writing this plan turned up 62 suspected bugs. All of
+them are fixed: 58 in the first QA pass and the last four (the offline
+notice, adding a reminder, validation messages at the field, and the label
+order) in the second. Those cases are marked "Bug fixed: re-check", and
+`tests/e2e/qa-regressions.spec.ts`, `tests/e2e/zz-p0.spec.ts` and the unit
+tests keep the fixes from coming undone.
 
-- Saving while offline leaves the button spinning until the connection
-  returns (SHELL-18).
-- The portal shows reminders but has no way to add one (ASSET-40).
-- A validation message on the asset form appears at the bottom, not at the
-  field (FORM-27).
-- A labels PDF is in the list's original order, not the order the table was
-  sorted into (LABEL-10).
+Every P0 case that can be automated now has a browser test. Writing them found one more bug, also
+fixed: an administrator who was disabled while signed in was left on an error
+screen instead of being signed out with the "account disabled" message
+(AUTH-31).
 
 ## Environments
 

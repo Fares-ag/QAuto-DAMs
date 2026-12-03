@@ -344,24 +344,27 @@
       "area": "Sign-in and access",
       "title": "Disabling an administrator ends their open session",
       "priority": "P0",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "Sign in as admin2@qauto.test in one browser and leave the dashboard open.",
         "In another browser, as admin@qauto.test, open Users and use \"Disable account\" on Bilal Admin."
       ],
-      "expected": "Within a few seconds the first browser is signed out and the sign-in page shows \"This account has been disabled. Contact your administrator.\""
+      "expected": "Within a few seconds the first browser is signed out and the sign-in page shows \"This account has been disabled. Contact your administrator.\"",
+      "coverage": "zz-p0.spec.ts: disabling an administrator ends their open session",
+      "fixed": true
     },
     {
       "id": "AUTH-32",
       "area": "Sign-in and access",
       "title": "Removing administrator access ends access to the portal straight away",
       "priority": "P0",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "Sign in as admin2@qauto.test in one browser and leave a page open.",
         "In another browser, as admin@qauto.test, edit Bilal Admin and set the role to Operator."
       ],
-      "expected": "The first browser moves to \"No access to the Admin portal\" without a reload."
+      "expected": "The first browser moves to \"No access to the Admin portal\" without a reload.",
+      "coverage": "zz-p0.spec.ts: removing administrator access ends access to the portal"
     },
     {
       "id": "AUTH-33",
@@ -565,16 +568,17 @@
     {
       "id": "SHELL-18",
       "area": "App shell",
-      "title": "Saving while offline does not spin forever",
+      "title": "The portal says when it is offline",
       "priority": "P2",
-      "kind": "manual",
+      "kind": "auto",
       "steps": [
         "Turn the network off in developer tools.",
-        "Change an asset's status, then add a department.",
+        "Change an asset's status.",
         "Turn the network back on."
       ],
-      "expected": "The portal says it cannot reach the server, or finishes the change once the network returns. No button is left spinning with no explanation.",
-      "bug": true
+      "expected": "While the network is off a banner under the top bar says \"You are offline.\" and that anything saved waits for the connection. The change goes through once the network returns and the banner goes away.",
+      "fixed": true,
+      "coverage": "zz-p0.spec.ts: says so while offline, and stops saying it once back"
     },
     {
       "id": "DASH-01",
@@ -1195,13 +1199,14 @@
       "area": "Asset page",
       "title": "Change status",
       "priority": "P0",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "Open QA-2025-0010.",
         "Choose \"Change status\" and pick \"Maintenance\".",
         "Open the History tab."
       ],
-      "expected": "\"Status changed to Maintenance.\" The chip updates, the menu no longer offers Maintenance, and History has a new row for the status change by Aisha Admin."
+      "expected": "\"Status changed to Maintenance.\" The chip updates, the menu no longer offers Maintenance, and History has a new row for the status change by Aisha Admin.",
+      "coverage": "zz-p0.spec.ts: change status"
     },
     {
       "id": "ASSET-07",
@@ -1261,13 +1266,14 @@
       "area": "Asset page",
       "title": "Generate a QR code",
       "priority": "P0",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "Note \"Tagged with QR\" on the dashboard.",
         "Open QA-2025-0002 (no QR code yet).",
         "Choose \"Generate QR code\"."
       ],
-      "expected": "\"QR code saved. The asset now counts as tagged.\" The code is shown, the button becomes \"Regenerate\", and the dashboard's \"Tagged with QR\" goes up by one."
+      "expected": "\"QR code saved. The asset now counts as tagged.\" The code is shown, the button becomes \"Regenerate\", and the dashboard's \"Tagged with QR\" goes up by one.",
+      "coverage": "zz-p0.spec.ts: generate a QR code"
     },
     {
       "id": "ASSET-13",
@@ -1348,13 +1354,14 @@
       "area": "Asset page",
       "title": "A second check-out of the same asset is refused",
       "priority": "P0",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "Open the same available asset in two browsers.",
         "In both, open \"Check out\" and pick a person.",
         "Choose \"Check out\" in the first, then in the second."
       ],
-      "expected": "The second shows \"This asset is already checked out to {name}. Check it in first.\" Only one check-out row is in History."
+      "expected": "The second shows \"This asset is already checked out to {name}. Check it in first.\" Only one check-out row is in History.",
+      "coverage": "zz-p0.spec.ts: a second check-out of the same asset is refused"
     },
     {
       "id": "ASSET-21",
@@ -1577,15 +1584,18 @@
     {
       "id": "ASSET-40",
       "area": "Asset page",
-      "title": "Reminders set in the Operator app are shown",
+      "title": "Reminders are shown and can be added",
       "priority": "P2",
-      "kind": "manual",
+      "kind": "auto",
       "steps": [
-        "Add a reminder to an asset in the Operator app.",
-        "Open the asset in the portal."
+        "Open an asset and find the \"Reminders\" section.",
+        "Choose \"Add reminder\" and save it without a title.",
+        "Enter a title, a date and a note, and choose \"Add reminder\".",
+        "Open the same asset in the Operator app."
       ],
-      "expected": "A \"Reminders\" section lists it. (The portal itself has no way to add a reminder yet.)",
-      "bug": true
+      "expected": "Without a title the dialog says \"Say what the reminder is for.\" at the field. With one, the reminder is listed with its date and note, and the Operator app shows it too. A reminder added in the Operator app appears here as well.",
+      "fixed": true,
+      "coverage": "zz-p0.spec.ts: a reminder can be added from the asset page"
     },
     {
       "id": "ASSET-41",
@@ -1618,12 +1628,13 @@
       "area": "Add and edit asset",
       "title": "A new asset starts as Pending and waits in Approvals",
       "priority": "P0",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "Add an asset without touching \"Status\".",
         "Open Approvals and the dashboard."
       ],
-      "expected": "The asset page shows \"Pending\", Approvals lists it, the dashboard's \"Pending approval\" is one higher, and its History tab has a row for the creation."
+      "expected": "The asset page shows \"Pending\", Approvals lists it, the dashboard's \"Pending approval\" is one higher, and its History tab has a row for the creation.",
+      "coverage": "zz-p0.spec.ts: a new asset starts as Pending and waits in Approvals"
     },
     {
       "id": "FORM-03",
@@ -1913,10 +1924,11 @@
       "area": "Add and edit asset",
       "title": "A validation problem points at the field",
       "priority": "P2",
-      "kind": "manual",
+      "kind": "auto",
       "steps": ["In a long new-asset form leave Name empty and choose \"Add asset\"."],
-      "expected": "The message is visible without scrolling and the field at fault is marked and focused.",
-      "bug": true
+      "expected": "The page scrolls to the field at fault, which is focused and outlined, with the message directly under it. The message goes away as soon as the field is changed.",
+      "fixed": true,
+      "coverage": "zz-p0.spec.ts: a validation problem points at the field"
     },
     {
       "id": "FORM-28",
@@ -1967,9 +1979,10 @@
       "area": "Approvals",
       "title": "Approve several at once",
       "priority": "P0",
-      "kind": "todo",
+      "kind": "auto",
       "steps": ["Tick \"Select all rows\".", "Choose \"Approve 5 selected\"."],
-      "expected": "\"Approved 5 assets.\" The list empties, all five are Active, and each has a history row for the approval."
+      "expected": "\"Approved 5 assets.\" The list empties, all five are Active, and each has a history row for the approval.",
+      "coverage": "zz-p0.spec.ts: approve several at once"
     },
     {
       "id": "APPR-05",
@@ -2172,8 +2185,9 @@
       "priority": "P2",
       "kind": "manual",
       "steps": ["Sort the table by Name, descending.", "Download and open the PDF."],
-      "expected": "Labels are in the same order as the table.",
-      "bug": true
+      "expected": "Labels are in the same order as the table, and the preview shows the first of them.",
+      "fixed": true,
+      "coverage": "zz-p0.spec.ts: the labels follow the order the table shows (checks the preview; open the PDF by hand)"
     },
     {
       "id": "LABEL-11",
@@ -2366,12 +2380,13 @@
       "area": "Users",
       "title": "A new operator account is kept out of the portal",
       "priority": "P0",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "Create an account with the role Operator and note the temporary password.",
         "Sign out and sign in as that account."
       ],
-      "expected": "Sign-in succeeds but \"No access to the Admin portal\" is shown."
+      "expected": "Sign-in succeeds but \"No access to the Admin portal\" is shown.",
+      "coverage": "zz-p0.spec.ts: a new operator account is kept out of the portal"
     },
     {
       "id": "USER-12",
@@ -2451,12 +2466,13 @@
       "area": "Users",
       "title": "Making someone an administrator lets them into the portal",
       "priority": "P0",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "Edit Rana RoleTarget and set the role to Admin; save.",
         "In another browser sign in as rana@qauto.test."
       ],
-      "expected": "Rana reaches the dashboard and can make a change (for example add a department)."
+      "expected": "Rana reaches the dashboard and can make a change (for example add a department).",
+      "coverage": "zz-p0.spec.ts: making someone an administrator lets them in and lets them change things"
     },
     {
       "id": "USER-19",
@@ -2836,13 +2852,14 @@
       "area": "Roles",
       "title": "If the list of users cannot be loaded, roles are not treated as unused",
       "priority": "P0",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "Sign in as legacy@qauto.test (this profile cannot read the list of users) and open Roles.",
         "Open the menu of the Operator card."
       ],
       "expected": "The page says the users could not be loaded. No card claims \"No users hold this role\", and Delete is not offered for any role.",
-      "fixed": true
+      "fixed": true,
+      "coverage": "zz-p0.spec.ts: roles are not offered for deletion"
     },
     {
       "id": "STAFF-01",
@@ -3097,14 +3114,14 @@
       "area": "Departments",
       "title": "Delete is not offered until usage is known",
       "priority": "P0",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "Sign in as legacy@qauto.test (this profile cannot read the list of users) and open Departments.",
         "Also: slow the network, reload Departments and open a row menu at once."
       ],
       "expected": "While assets, users or staff are still loading, or failed to load, the counts are not shown as 0 and Delete is refused with an explanation.",
       "fixed": true,
-      "coverage": "unit: org-logic.test.ts (usageStatus)"
+      "coverage": "zz-p0.spec.ts: a department is not deleted while its use is unknown"
     },
     {
       "id": "DEPT-08",
@@ -3347,7 +3364,7 @@
       "area": "Categories",
       "title": "Renaming a category keeps its assets",
       "priority": "P0",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "Note the Assets count of Vehicles.",
         "Rename Vehicles to \"Fleet vehicles\".",
@@ -3355,7 +3372,7 @@
       ],
       "expected": "The count is unchanged and the Toyota Hilux assets (which stored the old name) show \"Fleet vehicles\".",
       "fixed": true,
-      "coverage": "unit: org-logic.test.ts (looseReferenceIds); same code as DEPT-08"
+      "coverage": "zz-p0.spec.ts: renaming a category keeps the assets that stored its name"
     },
     {
       "id": "SET-01",
@@ -3534,12 +3551,13 @@
       "area": "Import",
       "title": "Choosing a workbook shows what will be imported",
       "priority": "P0",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "Make a workbook with the headers Plate, Name, Model, Assigned to, Value and five rows with new plates.",
         "Choose \"Choose file\" and pick it."
       ],
-      "expected": "The review step shows the file name, \"To import\" 5, \"Skipped\" 0, and a \"Rows to import\" table with Row, Asset ID (the plate), Name, Model, Assigned to and Current value (\"QAR …\")."
+      "expected": "The review step shows the file name, \"To import\" 5, \"Skipped\" 0, and a \"Rows to import\" table with Row, Asset ID (the plate), Name, Model, Assigned to and Current value (\"QAR …\").",
+      "coverage": "zz-p0.spec.ts: a workbook is reviewed, imported, and the assets are complete"
     },
     {
       "id": "IMPORT-03",
@@ -3559,22 +3577,24 @@
       "area": "Import",
       "title": "Import the rows",
       "priority": "P0",
-      "kind": "todo",
+      "kind": "auto",
       "steps": [
         "Choose Fleet, Vehicles and Active; choose \"Import 5 assets\".",
         "Read the confirmation and choose \"Import\".",
         "Choose \"View all assets\"."
       ],
-      "expected": "The confirmation names the department, category and status. Progress shows \"Importing… X of 5\", then \"Imported 5 assets from {file}\". All five are in the asset list."
+      "expected": "The confirmation names the department, category and status. Progress shows \"Importing… X of 5\", then \"Imported 5 assets from {file}\". All five are in the asset list.",
+      "coverage": "zz-p0.spec.ts: a workbook is reviewed, imported, and the assets are complete"
     },
     {
       "id": "IMPORT-05",
       "area": "Import",
       "title": "Imported assets are complete and have a history",
       "priority": "P0",
-      "kind": "todo",
+      "kind": "auto",
       "steps": ["Open one imported asset.", "Read its fields and its History tab."],
-      "expected": "Asset ID is the plate, the name is the Name column, the description is the model, department Fleet, category Vehicles, status Active, \"Assigned to\" as typed, current value as given. History has a row for the creation by Aisha Admin."
+      "expected": "Asset ID is the plate, the name is the Name column, the description is the model, department Fleet, category Vehicles, status Active, \"Assigned to\" as typed, current value as given. History has a row for the creation by Aisha Admin.",
+      "coverage": "zz-p0.spec.ts: a workbook is reviewed, imported, and the assets are complete"
     },
     {
       "id": "IMPORT-06",

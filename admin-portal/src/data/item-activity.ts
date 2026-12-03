@@ -23,6 +23,7 @@ import {
 import { useEffect, useState } from 'react'
 
 import { auth, db } from '@/lib/firebase'
+import { localIso } from '@/lib/format'
 
 import {
   parseComment,
@@ -191,9 +192,11 @@ export async function addReminder(
   await updateDoc(doc(db, 'items', itemId), {
     'customFields.reminders': arrayUnion({
       title: input.title.trim(),
-      date: input.date === null ? null : input.date.toISOString(),
+      // Without a time zone, as the Operator app writes it: it reads the
+      // day straight from the text, so a UTC time would land a day early.
+      date: input.date === null ? null : localIso(input.date),
       notes: input.notes.trim(),
-      createdAt: new Date().toISOString(),
+      createdAt: localIso(new Date()),
     }),
     updatedAt: serverTimestamp(),
   })

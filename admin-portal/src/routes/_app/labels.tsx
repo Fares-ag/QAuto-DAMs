@@ -173,10 +173,21 @@ function LabelsPage() {
     [candidates, departments.data],
   )
 
-  const selected = useMemo(
-    () => candidates.filter((item) => !excluded.has(item.id)),
-    [candidates, excluded],
-  )
+  // The order the table shows (after sorting), so the labels print in it.
+  const [order, setOrder] = useState<readonly string[]>([])
+
+  const selected = useMemo(() => {
+    const position = new Map(order.map((id, index) => [id, index]))
+    return candidates
+      .filter((item) => !excluded.has(item.id))
+      .map((item, index) => ({ item, index }))
+      .sort(
+        (a, b) =>
+          (position.get(a.item.id) ?? order.length + a.index) -
+          (position.get(b.item.id) ?? order.length + b.index),
+      )
+      .map((entry) => entry.item)
+  }, [candidates, excluded, order])
 
   const toggle = useCallback((id: string) => {
     setExcluded((current) => {
@@ -364,6 +375,7 @@ function LabelsPage() {
               data={rows}
               columns={columns}
               getRowId={(row) => row.id}
+              onOrderChange={setOrder}
               onRowClick={(row) => toggle(row.id)}
               className="max-h-[calc(100svh-19rem)] min-h-64"
               empty={

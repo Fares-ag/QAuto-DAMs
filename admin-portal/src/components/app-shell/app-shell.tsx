@@ -6,6 +6,7 @@ import {
   SearchIcon,
   SunIcon,
   TriangleAlertIcon,
+  WifiOffIcon,
 } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { toast } from 'sonner'
@@ -24,6 +25,7 @@ import {
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
 import { backendLabel } from '@/lib/env'
 import { useTheme } from '@/lib/theme'
+import { useOnline } from '@/lib/use-online'
 
 import { CommandPalette } from './command-palette'
 import { SidebarBrand, SidebarNav } from './sidebar'
@@ -101,6 +103,26 @@ function AccountMenu() {
  * Shown when the account was admitted through a role lookup the security
  * rules do not honour (see AccessDecision.rulesEnforced).
  */
+/**
+ * A save made without a connection waits for the server, so its button
+ * stays busy. This says why, instead of leaving a spinner unexplained.
+ */
+function OfflineBanner() {
+  return (
+    <div
+      role="status"
+      className="bg-warning-muted text-warning flex items-center gap-x-3 border-b px-4 py-2 text-sm lg:px-6"
+    >
+      <WifiOffIcon className="size-4 shrink-0" aria-hidden />
+      <p className="min-w-0 flex-1">
+        <span className="font-semibold">You are offline.</span> What you see may be out of
+        date, and anything you save waits until the connection is back. Keep this tab open
+        until it is.
+      </p>
+    </div>
+  )
+}
+
 function LegacyAccessBanner() {
   const [checking, setChecking] = useState(false)
   return (
@@ -134,6 +156,7 @@ function LegacyAccessBanner() {
 /** Sidebar, top bar and the page area for every signed-in screen. */
 export function AppShell({ children }: { children: ReactNode }) {
   const admin = useAdmin()
+  const online = useOnline()
   const [paletteOpen, setPaletteOpen] = useState(false)
   const [drawerOpen, setDrawerOpen] = useState(false)
 
@@ -206,6 +229,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <AccountMenu />
         </header>
 
+        {online ? null : <OfflineBanner />}
         {admin.rulesEnforced ? null : <LegacyAccessBanner />}
 
         <main className="min-h-0 flex-1 overflow-y-auto">

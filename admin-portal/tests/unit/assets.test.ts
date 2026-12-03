@@ -9,10 +9,12 @@ import {
   ASSET_FIELDS,
   assetChanges,
   assetCreateData,
+  assetFormIssue,
   assetFormProblem,
   initialAssetValues,
 } from '@/features/assets/fields'
 import { suggestNextAssetId, tryParseAssetId } from '@/lib/asset-id'
+import { localDay, localIso } from '@/lib/format'
 
 const at = new Date(2026, 5, 1)
 
@@ -150,6 +152,35 @@ describe('asset form', () => {
       /cannot be negative/,
     )
     expect(assetFormProblem(valuesFor({}))).toBeNull()
+  })
+
+  it('names the field at fault, so the form can point at it', () => {
+    expect(assetFormIssue(valuesFor({ name: ' ' }))).toEqual({
+      key: 'name',
+      message: 'Name is required.',
+    })
+    expect(assetFormIssue(valuesFor({ purchasePrice: 'lots' }))?.key).toBe(
+      'purchasePrice',
+    )
+    expect(assetFormIssue(valuesFor({}))).toBeNull()
+  })
+
+  it('reads a day from a date input as that day here', () => {
+    const day = localDay('2031-03-09')
+    expect(day?.getFullYear()).toBe(2031)
+    expect(day?.getMonth()).toBe(2)
+    expect(day?.getDate()).toBe(9)
+    expect(day?.getHours()).toBe(0)
+    expect(localDay('')).toBeNull()
+    expect(localDay('09/03/2031')).toBeNull()
+  })
+
+  it('writes a local time with no zone, as the Flutter apps do', () => {
+    expect(localIso(new Date(2031, 2, 9))).toBe('2031-03-09T00:00:00.000')
+    expect(localIso(new Date(2026, 11, 31, 23, 5, 7, 42))).toBe('2026-12-31T23:05:07.042')
+    // Read back, it is the same moment.
+    const moment = new Date(2031, 2, 9, 14, 30)
+    expect(new Date(localIso(moment)).getTime()).toBe(moment.getTime())
   })
 })
 

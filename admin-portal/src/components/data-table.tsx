@@ -15,7 +15,7 @@ import {
 import { useVirtualizer } from '@tanstack/react-virtual'
 import { cn } from 'cn'
 import { ArrowDownIcon, ArrowUpIcon, ChevronsUpDownIcon } from 'lucide-react'
-import { useRef, type ReactNode } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
 
 import { Checkbox } from '@/components/ui/checkbox'
 
@@ -32,6 +32,11 @@ interface DataTableProps<TData extends RowData> {
   /** Controlled sorting (so the page can keep it in the URL). */
   sorting?: SortingState
   onSortingChange?: (sorting: SortingState) => void
+  /**
+   * Told the row ids in the order shown, whenever that order changes, for a
+   * page that prints or exports "what the table shows". Keep it stable.
+   */
+  onOrderChange?: (ids: string[]) => void
   /** Shown instead of the body when there are no rows. */
   empty?: ReactNode
   onRowClick?: (row: TData) => void
@@ -55,6 +60,7 @@ export function DataTable<TData extends RowData>({
   label,
   sorting,
   onSortingChange,
+  onOrderChange,
   empty,
   onRowClick,
   rowLabel,
@@ -92,6 +98,11 @@ export function DataTable<TData extends RowData>({
   const cellStyle = (size: number) => ({ width: size, flex: `${size} 0 auto` })
 
   const visibleIds = rows.map((row) => row.id)
+  // A string, so the effect below runs only when the order really changes.
+  const orderKey = onOrderChange ? JSON.stringify(visibleIds) : ''
+  useEffect(() => {
+    if (onOrderChange && orderKey !== '') onOrderChange(JSON.parse(orderKey) as string[])
+  }, [onOrderChange, orderKey])
   const selectedVisible = selection
     ? visibleIds.filter((id) => selection.selected.has(id)).length
     : 0

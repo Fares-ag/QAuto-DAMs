@@ -37,7 +37,11 @@ test.describe('sign-in and access', () => {
     await page.getByRole('menuitem', { name: 'Sign out' }).click()
     await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible()
 
-    await expect.poll(firestoreCaches).toEqual([])
+    // The page reloads itself once the cache is cleared; a look that lands
+    // on that reload is simply taken again.
+    await expect
+      .poll(() => firestoreCaches().catch(() => ['(page is reloading)']))
+      .toEqual([])
   })
 
   test('the session survives a reload', async ({ page }) => {

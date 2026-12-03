@@ -28,6 +28,7 @@ import { auth, db } from '@/lib/firebase'
 
 import {
   decideAccess,
+  isUserRecordDisabled,
   resolvePermissions,
   type AccessReader,
   type DocData,
@@ -139,7 +140,42 @@ function displayNameFor(user: User, userDoc: DocData | null): string {
   return user.displayName?.trim() || user.email || 'Administrator'
 }
 
+/**
+ * What to do when the profile can no longer be read. For an account that was
+ * let in, that nearly always means it was disabled while signed in: the rules
+ * refuse a disabled account its own profile. Refreshing the sign-in tells the
+ * two apart, because Firebase refuses to renew a disabled account.
+ */
+async function explainRefusal(user: User, run: number): Promise<void> {
+  // Already signed out (the listener can fail on its way out): nothing to explain.
+  if (auth.currentUser?.uid !== user.uid) return
+  // Set first: when the renewal is refused, Firebase signs the account out
+  // before this function hears about it, and the sign-in page needs to say why.
+  pendingNotice = DISABLED_NOTICE
+  try {
+    await user.getIdToken(true)
+  } catch (error) {
+    const code = (error as { code?: unknown }).code
+    if (code === 'auth/user-disabled' || code === 'auth/user-token-expired') {
+      if (auth.currentUser?.uid === user.uid) await firebaseSignOut(auth)
+      return
+    }
+  }
+  // Still signed in, so it was something else (a profile that was never
+  // set up, or the network).
+  pendingNotice = null
+  if (run !== generation) return
+  setState({ status: 'denied', user, reason: 'error' })
+}
+
 async function evaluate(user: User, userDoc: DocData | null, run: number): Promise<void> {
+  // Checked before anything else is read: once the profile says disabled,
+  // the rules refuse this account every other document.
+  if (isUserRecordDisabled(userDoc)) {
+    pendingNotice = DISABLED_NOTICE
+    await firebaseSignOut(auth)
+    return
+  }
   const [resolved, token] = await Promise.all([
     resolvePermissions(firestoreReader, user.uid, userDoc),
     user.getIdTokenResult(),
@@ -181,7 +217,7 @@ function watchProfile(user: User): void {
       evaluate(user, snap.exists() ? snap.data() : null, run).catch((error: unknown) => {
         if (run !== generation) return
         console.error('Portal access check failed', error)
-        setState({ status: 'denied', user, reason: 'error' })
+        void explainRefusal(user, run)
       })
     },
     (error) => {
@@ -189,7 +225,7 @@ function watchProfile(user: User): void {
       // were never provisioned.
       if (run !== generation) return
       console.error('Portal access check failed', error)
-      setState({ status: 'denied', user, reason: 'error' })
+      void explainRefusal(user, run)
     },
   )
 }

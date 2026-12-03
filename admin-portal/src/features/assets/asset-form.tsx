@@ -54,7 +54,8 @@ import {
   ASSET_FIELDS,
   ASSET_SECTIONS,
   assetChanges,
-  assetFormProblem,
+  assetFormIssue,
+  type AssetFormIssue,
   initialAssetValues,
   type AssetField,
   type AssetFormValue,
@@ -133,6 +134,8 @@ export function AssetForm({ item: liveItem, onSaved, onCancel }: AssetFormProps)
     withResolver: true,
   })
   const [problem, setProblem] = useState<string | null>(null)
+  // A problem with one field: shown at that field, which is also focused.
+  const [fieldIssue, setFieldIssue] = useState<AssetFormIssue | null>(null)
   const [saving, setSaving] = useState(false)
   const [signing, setSigning] = useState(false)
   const [hasSignature, setHasSignature] = useState(false)
@@ -152,8 +155,20 @@ export function AssetForm({ item: liveItem, onSaved, onCancel }: AssetFormProps)
     })
   }, [item, items.status, items.data, counter.data])
 
-  const set = (key: string, value: AssetFormValue) =>
+  const set = (key: string, value: AssetFormValue) => {
     setValues((current) => ({ ...current, [key]: value }))
+    setFieldIssue((current) => (current?.key === key ? null : current))
+  }
+  const pointAt = (issue: AssetFormIssue) => {
+    setProblem(null)
+    setFieldIssue(issue)
+    // After the message has rendered, so the field is not pushed away again.
+    requestAnimationFrame(() => {
+      const control = document.getElementById(`asset-${issue.key}`)
+      control?.focus({ preventScroll: true })
+      control?.scrollIntoView({ block: 'center' })
+    })
+  }
   const text = (key: string) => {
     const value = values[key]
     return typeof value === 'string' ? value : ''
@@ -199,9 +214,13 @@ export function AssetForm({ item: liveItem, onSaved, onCancel }: AssetFormProps)
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    const refusal = assetFormProblem(values)
-    setProblem(refusal)
-    if (refusal !== null) return
+    const issue = assetFormIssue(values)
+    if (issue !== null) {
+      pointAt(issue)
+      return
+    }
+    setProblem(null)
+    setFieldIssue(null)
 
     const duplicate = items.data.find(
       (other) =>
@@ -209,7 +228,10 @@ export function AssetForm({ item: liveItem, onSaved, onCancel }: AssetFormProps)
         other.assetId.trim().toLowerCase() === text('assetId').trim().toLowerCase(),
     )
     if (duplicate) {
-      setProblem(`Asset ID “${duplicate.assetId}” is already used by ${duplicate.name}.`)
+      pointAt({
+        key: 'assetId',
+        message: `Asset ID “${duplicate.assetId}” is already used by ${duplicate.name}.`,
+      })
       return
     }
 
@@ -223,7 +245,10 @@ export function AssetForm({ item: liveItem, onSaved, onCancel }: AssetFormProps)
           setSaving(true)
           try {
             if (await assetIdInUse(text('assetId').trim(), item.id)) {
-              setProblem(`Asset ID “${text('assetId').trim()}” is already in use.`)
+              pointAt({
+                key: 'assetId',
+                message: `Asset ID “${text('assetId').trim()}” is already in use.`,
+              })
               return
             }
           } catch (error) {
@@ -258,11 +283,13 @@ export function AssetForm({ item: liveItem, onSaved, onCancel }: AssetFormProps)
 
   const renderControl = (field: AssetField) => {
     const id = `asset-${field.key}`
+    const invalid = fieldIssue?.key === field.key ? true : undefined
     switch (field.type) {
       case 'textarea':
         return (
           <Textarea
             id={id}
+            aria-invalid={invalid}
             rows={2}
             value={text(field.key)}
             onChange={(event) => set(field.key, event.target.value)}
@@ -273,6 +300,7 @@ export function AssetForm({ item: liveItem, onSaved, onCancel }: AssetFormProps)
         return (
           <Input
             id={id}
+            aria-invalid={invalid}
             type="date"
             value={text(field.key)}
             onChange={(event) => set(field.key, event.target.value)}
@@ -283,6 +311,7 @@ export function AssetForm({ item: liveItem, onSaved, onCancel }: AssetFormProps)
         return (
           <Input
             id={id}
+            aria-invalid={invalid}
             inputMode="decimal"
             autoComplete="off"
             value={text(field.key)}
@@ -305,6 +334,7 @@ export function AssetForm({ item: liveItem, onSaved, onCancel }: AssetFormProps)
             value={current === '' ? null : current}
             onChange={(value) => set(field.key, value ?? '')}
             options={options}
+            invalid={invalid}
             placeholder="Choose a status"
           />
         )
@@ -328,6 +358,7 @@ export function AssetForm({ item: liveItem, onSaved, onCancel }: AssetFormProps)
             value={current === '' ? null : current}
             onChange={(value) => set(field.key, value ?? '')}
             options={refOptions(list, current)}
+            invalid={invalid}
             placeholder={
               field.required ? `Choose a ${field.label.toLowerCase()}` : undefined
             }
@@ -341,6 +372,7 @@ export function AssetForm({ item: liveItem, onSaved, onCancel }: AssetFormProps)
         return (
           <Input
             id={id}
+            aria-invalid={invalid}
             autoComplete="off"
             value={text(field.key)}
             onChange={(event) => set(field.key, event.target.value)}
@@ -423,6 +455,7 @@ export function AssetForm({ item: liveItem, onSaved, onCancel }: AssetFormProps)
                     label={field.label}
                     optional={!field.required}
                     hint={field.hint}
+                    error={fieldIssue?.key === field.key ? fieldIssue.message : undefined}
                   >
                     {renderControl(field)}
                   </FormField>
