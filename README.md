@@ -38,6 +38,24 @@ cd apps/super_admin && flutter run -d chrome
 cd apps/operator && flutter run -d <device-id>
 ```
 
+### Against the local emulators
+
+Add `--dart-define=USE_FIREBASE_EMULATORS=true` to any `flutter run` or
+`flutter build` to point an app at the Firebase emulators (project `demo-qa`,
+ports from `firebase.json`) instead of the live project. Nothing real can be
+changed that way. Start and fill them from `admin-portal/`
+(`npm run emulators`, then `npm run seed`), then sign in as
+`operator@qauto.test` / `Passw0rd!`.
+
+```sh
+cd apps/operator && flutter run -d chrome --dart-define=USE_FIREBASE_EMULATORS=true
+```
+
+On an Android emulator also pass
+`--dart-define=FIREBASE_EMULATOR_HOST=10.0.2.2`. If the emulators run on
+other ports, pass `AUTH_EMULATOR_PORT`, `FIRESTORE_EMULATOR_PORT`,
+`STORAGE_EMULATOR_PORT` and `FUNCTIONS_EMULATOR_PORT` the same way.
+
 ## Test
 
 ```sh
@@ -97,6 +115,19 @@ firebase deploy --only firestore:rules,storage --project qauto-dam
   without one are refused by the rules and by the apps.
 - Ship new app builds alongside the rules: older builds write history and
   issues in a shape the new rules refuse.
+
+## Deploy the Operator web app
+
+The Operator web build is served by Firebase Hosting (target `operator`, site
+`qauto-dam`, https://qauto-dam.web.app):
+
+```sh
+flutter analyze --no-fatal-infos && flutter test      # must pass
+cd apps/operator && flutter test && flutter build web --release && cd ../..
+firebase deploy --only hosting:operator --project qauto-dam
+```
+
+To take it offline again: `firebase hosting:disable --site qauto-dam`.
 
 ## Firebase console settings
 

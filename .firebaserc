@@ -7,6 +7,9 @@
       "hosting": {
         "admin": [
           "qauto-dam-admin"
+        ],
+        "operator": [
+          "qauto-dam"
         ]
       }
     }
