@@ -1,3 +1,6 @@
+import java.io.FileInputStream
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     // START: FlutterFire Configuration
@@ -7,7 +10,18 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+// The Play upload key. android/key.properties (never committed) names the
+// keystore and its passwords; see apps/operator/play/README.md. Without it a
+// release build is signed with the debug key, which Google Play refuses.
+val uploadKeyProperties = Properties()
+val uploadKeyPropertiesFile = rootProject.file("key.properties")
+val hasUploadKey = uploadKeyPropertiesFile.exists()
+if (hasUploadKey) {
+    FileInputStream(uploadKeyPropertiesFile).use { uploadKeyProperties.load(it) }
+}
+
 android {
+    // The Kotlin package of MainActivity; it is not the store identity.
     namespace = "com.example.q_auto_inventory"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
@@ -18,21 +32,30 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "com.example.q_auto_inventory"
-        // You can update the following values to match your application needs.
-        // For more information, see: https://flutter.dev/to/review-gradle-config.
+        // The Play Store identity. It can never change once published.
+        applicationId = "com.qauto.dam.operator"
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        if (hasUploadKey) {
+            create("upload") {
+                keyAlias = uploadKeyProperties.getProperty("keyAlias")
+                keyPassword = uploadKeyProperties.getProperty("keyPassword")
+                storeFile = file(uploadKeyProperties.getProperty("storeFile"))
+                storePassword = uploadKeyProperties.getProperty("storePassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig =
+                if (hasUploadKey) signingConfigs.getByName("upload")
+                else signingConfigs.getByName("debug")
         }
     }
 }

@@ -54,7 +54,7 @@ class DefaultFirebaseOptions {
 
   static const FirebaseOptions android = FirebaseOptions(
     apiKey: 'AIzaSyDBbDROBrgg3VjaSLpuBXvKMDwVGFNTG9k',
-    appId: '1:6001836083:android:399a01d88883bdf7c0e346',
+    appId: '1:6001836083:android:2a1edd9c9e738a1bc0e346',
     messagingSenderId: '6001836083',
     projectId: 'qauto-dam',
     storageBucket: 'qauto-dam.firebasestorage.app',

@@ -91,9 +91,10 @@ cd apps/operator && flutter build apk --release
 `RECAPTCHA_SITE_KEY` turns on App Check for web. Without it the app runs with
 App Check off.
 
-Before a store release, the Android app still needs its own `applicationId`
-(it is `com.example.q_auto_inventory` today), a matching Firebase Android app
-and `google-services.json`, and a release signing config.
+The Android app is published on Google Play as **Q Auto DAM**
+(`com.qauto.dam.operator`). For the Play bundle (`flutter build appbundle`),
+its signing key and the Play Console steps, see
+[apps/operator/play/README.md](apps/operator/play/README.md).
 
 ## Deploy the backend
 
