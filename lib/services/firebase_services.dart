@@ -1310,14 +1310,32 @@ class StaffService {
       _firestore.collection('permissionSets');
 
   Future<List<StaffMember>> listStaff({bool activeOnly = true}) async {
-    Query<Map<String, dynamic>> query = _staff.orderBy('displayName');
-    if (activeOnly) {
-      query = query.where('isActive', isEqualTo: true);
-    }
-    final snapshot = await query.get();
-    return snapshot.docs
-        .map((doc) => StaffMember.fromJson(doc.id, doc.data()))
-        .toList();
+    // The whole roster is read and arranged here. Sorting or filtering in
+    // the query leaves out every record that lacks the field, and older
+    // records have no `displayName` (the name is under `name`) and some have
+    // no `isActive`.
+    final snapshot = await _staff.get();
+    return arrangeStaff(
+      snapshot.docs.map((doc) => StaffMember.fromJson(doc.id, doc.data())),
+      activeOnly: activeOnly,
+    );
+  }
+
+  /// The roster in name order, without inactive people when [activeOnly].
+  static List<StaffMember> arrangeStaff(
+    Iterable<StaffMember> staff, {
+    bool activeOnly = true,
+  }) {
+    final list = [
+      for (final member in staff)
+        if (!activeOnly || member.isActive) member,
+    ];
+    list.sort((a, b) {
+      final byName =
+          a.displayName.toLowerCase().compareTo(b.displayName.toLowerCase());
+      return byName != 0 ? byName : a.id.compareTo(b.id);
+    });
+    return list;
   }
 
   Future<void> updateStaffRole(String staffId, String? roleId) async {

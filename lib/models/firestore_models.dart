@@ -41,6 +41,12 @@ String? _stringFromUnknown(dynamic value) {
   return value.toString();
 }
 
+/// A person's name, or null when the field is missing or blank.
+String? _nameFromUnknown(dynamic value) {
+  final text = _stringFromUnknown(value)?.trim();
+  return text == null || text.isEmpty ? null : text;
+}
+
 /// A number, however it was stored: 1500, 1500.0 or "1,500".
 num? _numFromUnknown(dynamic value) {
   if (value is num) return value;
@@ -895,16 +901,25 @@ class StaffMember extends FirestoreModel {
   final DateTime? lastSignIn;
 
   factory StaffMember.fromJson(String id, Map<String, dynamic> json) {
+    // The roster holds records written by older tools, which keep the name
+    // under `name`, the department under `department` and the phone under
+    // `phone`. Showing the email beats showing the document id.
+    final email = _stringFromUnknown(json['email']) ?? '';
     return StaffMember(
       id: id,
-      displayName: json['displayName'] as String? ?? id,
-      email: json['email'] as String? ?? '',
-      role: json['role'] as String?,
-      phoneNumber: json['phoneNumber'] as String?,
-      departmentId: json['departmentId'] as String?,
-      permissionSetId: json['permissionSetId'] as String?,
-      isActive: json['isActive'] as bool? ?? true,
-      photoUrl: json['photoUrl'] as String?,
+      displayName: _nameFromUnknown(json['displayName']) ??
+          _nameFromUnknown(json['name']) ??
+          _nameFromUnknown(json['fullName']) ??
+          (email.trim().isEmpty ? id : email.trim()),
+      email: email,
+      role: _stringFromUnknown(json['role']),
+      phoneNumber: _stringFromUnknown(json['phoneNumber']) ??
+          _stringFromUnknown(json['phone']),
+      departmentId: _stringFromUnknown(json['departmentId']) ??
+          _stringFromUnknown(json['department']),
+      permissionSetId: _stringFromUnknown(json['permissionSetId']),
+      isActive: _boolFromUnknown(json['isActive']) ?? true,
+      photoUrl: _stringFromUnknown(json['photoUrl']),
       createdAt: _parseTimestamp(json['createdAt']),
       lastSignIn: _parseTimestamp(json['lastSignIn']),
     );

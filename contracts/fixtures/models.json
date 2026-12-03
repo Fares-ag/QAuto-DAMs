@@ -449,6 +449,33 @@
     },
     {
       "model": "StaffMember",
+      "name": "older record: name, department and phone under their old keys",
+      "id": "33zVRi1syVCO",
+      "raw": {
+        "id": "33zVRi1syVCO",
+        "name": "Mona Saleh",
+        "department": "PFP",
+        "phone": "+97450000001",
+        "isActive": true
+      },
+      "expected": {
+        "id": "33zVRi1syVCO",
+        "displayName": "Mona Saleh",
+        "email": "",
+        "phoneNumber": "+97450000001",
+        "departmentId": "PFP",
+        "isActive": true
+      }
+    },
+    {
+      "model": "StaffMember",
+      "name": "no name at all: the email stands in",
+      "id": "s9",
+      "raw": { "email": "nameless@example.test" },
+      "expected": { "displayName": "nameless@example.test", "email": "nameless@example.test" }
+    },
+    {
+      "model": "StaffMember",
       "name": "empty document",
       "id": "uid123",
       "raw": {},

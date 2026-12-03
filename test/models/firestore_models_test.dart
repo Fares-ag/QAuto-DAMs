@@ -204,6 +204,41 @@ void main() {
       expect(staff.isActive, true);
     });
 
+    test('reads an older record that keeps the name under name', () {
+      final staff = StaffMember.fromJson('33zVRi1syVCO', {
+        'id': '33zVRi1syVCO',
+        'name': 'Mona Saleh',
+        'department': 'PFP',
+        'phone': '+97450000001',
+        'isActive': true,
+      });
+
+      expect(staff.displayName, 'Mona Saleh');
+      expect(staff.departmentId, 'PFP');
+      expect(staff.phoneNumber, '+97450000001');
+      expect(staff.email, '');
+    });
+
+    test('a blank displayName falls through to name, then email', () {
+      expect(
+        StaffMember.fromJson('s1', {'displayName': '  ', 'name': 'Omar Aziz'})
+            .displayName,
+        'Omar Aziz',
+      );
+      expect(
+        StaffMember.fromJson('s2', {'email': 'omar@example.com'}).displayName,
+        'omar@example.com',
+      );
+    });
+
+    test('a name stored as a map is read, not thrown on', () {
+      final staff = StaffMember.fromJson('s3', {
+        'displayName': {'name': 'Lina Haddad'},
+        'isActive': 'false',
+      });
+      expect(staff.displayName, 'Lina Haddad');
+    });
+
     test('defaults displayName to id', () {
       final staff = StaffMember.fromJson('uid123', {});
       expect(staff.displayName, 'uid123');
