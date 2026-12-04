@@ -61,7 +61,7 @@ for (const [name, density] of Object.entries(densities)) {
   // Older Android: a white rounded square with the logo.
   const legacy = Math.round(48 * density)
   await shoot(
-    iconHtml(legacy, { scale: 0.62, radius: legacy * 0.22, background: PAPER }),
+    iconHtml(legacy, { scale: 0.8, radius: legacy * 0.22, background: PAPER }),
     legacy,
     legacy,
     join(res, `mipmap-${name}`, 'ic_launcher.png'),
@@ -71,7 +71,7 @@ for (const [name, density] of Object.entries(densities)) {
   // the 66 dp area every launcher mask keeps.
   const adaptive = Math.round(108 * density)
   await shoot(
-    iconHtml(adaptive, { scale: 0.4, radius: 0, background: 'transparent' }),
+    iconHtml(adaptive, { scale: 0.62, radius: 0, background: 'transparent' }),
     adaptive,
     adaptive,
     join(res, `mipmap-${name}`, 'ic_launcher_foreground.png'),
@@ -100,7 +100,7 @@ writeFileSync(
 
 // Store graphics. Play rounds the icon itself, so it is a full square.
 await shoot(
-  iconHtml(512, { scale: 0.62, radius: 0, background: PAPER }),
+  iconHtml(512, { scale: 0.8, radius: 0, background: PAPER }),
   512,
   512,
   join(out, 'icon-512.png'),
