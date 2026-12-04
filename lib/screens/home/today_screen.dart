@@ -184,10 +184,10 @@ class _TodayScreenState extends State<TodayScreen>
                 Row(
                   children: [
                     SvgPicture.asset('assets/QAuto Logo.svg',
-                        width: 40, height: 40),
+                        width: 52, height: 52),
                     const SizedBox(width: 10),
                     SvgPicture.asset('assets/QAuto Word.svg',
-                        height: 24, semanticsLabel: 'Q-Auto'),
+                        height: 30, semanticsLabel: 'Q-Auto'),
                     const Spacer(),
                     Semantics(
                       button: true,

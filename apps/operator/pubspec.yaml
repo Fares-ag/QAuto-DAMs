@@ -2,7 +2,7 @@ name: q_auto_inventory_operator
 publish_to: "none"
 description: Q Auto Inventory — Operator App
 
-version: 1.0.0+3
+version: 1.0.0+4
 
 resolution: workspace
 

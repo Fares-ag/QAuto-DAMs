@@ -235,21 +235,21 @@ class _LoginScreenState extends State<LoginScreen> {
                       children: [
                         SvgPicture.asset(
                           'assets/QAuto Logo.svg',
-                          width: 44,
-                          height: 44,
+                          width: 64,
+                          height: 64,
                           excludeFromSemantics: true,
                         ),
                         const SizedBox(width: 10),
                         SvgPicture.asset(
                           'assets/QAuto Word.svg',
-                          height: 26,
+                          height: 34,
                           semanticsLabel: 'Q-Auto',
                         ),
                       ],
                     ),
                     const SizedBox(height: 40),
                     const Text(
-                      'Q-Auto Inventory',
+                      'Q-Auto DAM',
                       style: TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w600,
