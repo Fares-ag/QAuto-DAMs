@@ -62,6 +62,21 @@ const PHOTOS = {
   'Diagnostic scanner': ['diagnostic-scanner-1.jpg', 'diagnostic-scanner-2.jpg'],
   Laptop: ['laptop-1.jpg'],
   'Hydraulic lift': ['hydraulic-lift-1.jpg'],
+  'Air compressor': ['air-compressor-1.jpg'],
+  'Battery charger': ['battery-charger-1.jpg'],
+  'Cordless drill': ['cordless-drill-1.jpg'],
+  'Engine hoist': ['engine-hoist-1.jpg'],
+  'Floor jack': ['floor-jack-1.jpg'],
+};
+
+// The seed has four kinds of item; these renames (emulator only) give the
+// list a mix of workshop assets. The names sort first in the Active list.
+const RENAMES = {
+  'item-008': 'Air compressor 8',
+  'item-028': 'Battery charger 28',
+  'item-021': 'Cordless drill 21',
+  'item-037': 'Engine hoist 37',
+  'item-029': 'Floor jack 29',
 };
 const PHOTO_BASE = 'http://127.0.0.1:8090/demo-photos/';
 
@@ -87,8 +102,12 @@ function photoFor(name) {
   if (installPhotos()) {
     const items = await db.collection('items').get();
     for (const doc of items.docs) {
-      const url = photoFor(String(doc.get('name') || ''));
-      if (url) batch.update(doc.ref, { thumbnailUrl: url });
+      const name = RENAMES[doc.id] || String(doc.get('name') || '');
+      const url = photoFor(name);
+      const change = {};
+      if (RENAMES[doc.id]) change.name = name;
+      if (url) change.thumbnailUrl = url;
+      if (Object.keys(change).length) batch.update(doc.ref, change);
     }
   } else {
     console.log('No play/demo-photos folder: items keep their placeholder icon.');

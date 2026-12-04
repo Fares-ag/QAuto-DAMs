@@ -99,7 +99,7 @@ async function drawSignature(page) {
   await itemsTab.click();
   await page.waitForTimeout(2500);
   await host.getByRole('button', { name: 'Active', exact: true }).click();
-  await host.getByRole('button', { name: /^Diagnostic scanner 29/ }).first().waitFor({ timeout: 20000 });
+  await host.getByRole('button', { name: /^Air compressor 8/ }).first().waitFor({ timeout: 20000 });
   await page.waitForTimeout(2500);
   await shot(page, '02-items');
 
