@@ -28,6 +28,7 @@ const extraStaff = {
   'staff-noor': { displayName: 'Noor Ibrahim', email: 'noor@qauto.test', departmentId: 'dept-finance', role: 'Accountant' },
   'staff-tariq': { displayName: 'Tariq Mansour', email: 'tariq@qauto.test', departmentId: 'dept-workshop', role: 'Mechanic' },
   'staff-hana': { displayName: 'Hana Youssef', email: 'hana@qauto.test', departmentId: 'dept-fleet', role: 'Fleet coordinator' },
+  'staff-joseph': { displayName: 'Joseph Effiong', email: 'joseph@qauto.test', departmentId: 'dept-workshop', role: 'Technician' },
   'staff-faisal': { displayName: 'Faisal Rahman', email: 'faisal@qauto.test', departmentId: 'dept-workshop', role: 'Mechanic' },
 };
 
@@ -51,8 +52,47 @@ const reminders = [
   { itemId: 'item-018', reminders: [{ title: 'Software licence renewal', date: ts(day(14, 9)) }] },
 ];
 
+// Photos for the demo items, one or two per kind: generated stock-style
+// pictures in play/demo-photos, not photos of real assets. They are copied
+// next to the web build so the app served at 127.0.0.1:8090 can load them.
+const path = require('path');
+const fs = require('fs');
+const PHOTOS = {
+  'Pickup truck': ['pickup-truck-1.jpg', 'pickup-truck-2.jpg'],
+  'Diagnostic scanner': ['diagnostic-scanner-1.jpg', 'diagnostic-scanner-2.jpg'],
+  Laptop: ['laptop-1.jpg'],
+  'Hydraulic lift': ['hydraulic-lift-1.jpg'],
+};
+const PHOTO_BASE = 'http://127.0.0.1:8090/demo-photos/';
+
+function installPhotos() {
+  const src = path.join(__dirname, 'demo-photos');
+  const dest = path.join(__dirname, '..', 'build', 'web', 'demo-photos');
+  if (!fs.existsSync(src)) return false;
+  fs.mkdirSync(dest, { recursive: true });
+  for (const file of fs.readdirSync(src)) fs.copyFileSync(path.join(src, file), path.join(dest, file));
+  return true;
+}
+
+function photoFor(name) {
+  const kind = Object.keys(PHOTOS).find((k) => name.startsWith(k));
+  if (!kind) return null;
+  // The seed numbers each kind every fourth item, so alternate per eight.
+  const n = Number(name.slice(kind.length).trim()) || 0;
+  return PHOTO_BASE + PHOTOS[kind][Math.floor(n / 8) % PHOTOS[kind].length];
+}
+
 (async () => {
   const batch = db.batch();
+  if (installPhotos()) {
+    const items = await db.collection('items').get();
+    for (const doc of items.docs) {
+      const url = photoFor(String(doc.get('name') || ''));
+      if (url) batch.update(doc.ref, { thumbnailUrl: url });
+    }
+  } else {
+    console.log('No play/demo-photos folder: items keep their placeholder icon.');
+  }
   for (const [id, data] of Object.entries(extraStaff)) {
     batch.set(db.doc(`staff/${id}`), { ...data, isActive: true, createdAt: ts(now) });
   }

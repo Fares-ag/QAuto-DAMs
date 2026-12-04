@@ -13,7 +13,7 @@ package name is permanent once the first release is uploaded.
 | Upload key             | `secrets/qauto-dam-upload.jks` (alias `upload`) with its passwords in `secrets/qauto-dam-upload.key.properties`. Neither is in git.                         |
 | Signing                | `android/key.properties` (a copy of the file above, not in git) makes release builds sign with the upload key. Without it they fall back to the debug key. |
 | Icons and store art    | `play/make-graphics.mjs` draws the launcher icons, `graphics/icon-512.png` and `graphics/feature-graphic-1024x500.png` from `assets/QAuto Logo.svg`        |
-| Screenshots            | `graphics/screenshots/`: six 1080×1920 mockups (phone frame plus headline) made by `make-screenshots.mjs` from the raw captures in `graphics/raw/`, which `capture-screens.cjs` takes from demo data on the local emulators, never real records |
+| Screenshots            | `graphics/screenshots/`: six 1080×1920 mockups (phone frame plus headline) made by `make-screenshots.mjs` from the raw captures in `graphics/raw/`, which `capture-screens.cjs` takes from demo data on the local emulators, never real records. The item photos are generated stock-style pictures in `demo-photos/`, not photos of real assets |
 | Privacy policy         | `web/privacy.html`, served at https://qauto-dam.web.app/privacy.html once the Operator web app is deployed                                                 |
 | Reviewer sign-in       | An operator account `play-reviewer@qauto-dam.firebaseapp.com` on the live project; its password is in `secrets/play-reviewer.txt`                         |
 
@@ -42,7 +42,7 @@ Chrome through the Playwright installed in `admin-portal/`.
 cd apps/operator && flutter build web --release --dart-define=USE_FIREBASE_EMULATORS=true && cd ../..
 firebase emulators:start --only auth,firestore,storage,functions --project demo-qa   # leave running
 cd admin-portal && node scripts/seed-emulators.mjs && cd ..
-node apps/operator/play/demo-data.cjs                 # extra staff, check-outs, issues, reminders
+node apps/operator/play/demo-data.cjs                 # extra staff, check-outs, issues, reminders, item photos
 (cd apps/operator/build/web && python -m http.server 8090 --bind 127.0.0.1)          # leave running
 
 # 2. Raw captures (412×732 at 3×) into graphics/raw, then the mockups and the feature graphic

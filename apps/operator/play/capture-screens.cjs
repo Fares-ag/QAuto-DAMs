@@ -45,25 +45,33 @@ async function drawSignature(page) {
     (1 - t) * (1 - t) * p0[0] + 2 * (1 - t) * t * p1[0] + t * t * p2[0],
     (1 - t) * (1 - t) * p0[1] + 2 * (1 - t) * t * p1[1] + t * t * p2[1],
   ];
-  // H: a bowed left stem, then cross bar, right stem and down in one stroke.
-  await stroke(range(18, (t) => slant(bez([102, 312], [92, 360], [98, 406], t))));
+  // "Joseph Effiong": J with a top bar and a hooked tail, in one stroke.
   await stroke([
-    ...range(10, (t) => slant(bez([84, 374], [112, 352], [140, 364], t))),
-    ...range(12, (t) => slant(bez([140, 364], [146, 330], [144, 310], t))).slice(1),
-    ...range(16, (t) => slant(bez([144, 310], [138, 370], [146, 404], t))).slice(1),
+    ...range(8, (t) => slant(bez([100, 320], [122, 314], [146, 322], t))),
+    ...range(20, (t) => slant(bez([126, 322], [132, 376], [120, 418], t))).slice(1),
+    ...range(10, (t) => slant(bez([120, 418], [104, 438], [86, 416], t))).slice(1),
   ]);
-  // Joined loops for "ana".
+  // Joined loops for "oseph".
   const r = 6;
   await stroke(range(80, (t) => {
-    const th = 0.9 + t * 5.6 * Math.PI;
+    const th = 0.9 + t * 5.0 * Math.PI;
     const d = 11 + 3 * Math.sin(t * 4);
-    return slant([150 + r * th - d * Math.sin(th), 392 - (r - d * Math.cos(th)) * 1.4]);
+    return slant([154 + r * th - d * Math.sin(th), 392 - (r - d * Math.cos(th)) * 1.4]);
   }));
-  // Y with a long tail curling back.
-  await stroke(range(10, (t) => slant(bez([268, 352], [272, 378], [286, 384], t))));
-  await stroke(range(24, (t) => slant(bez([300, 346], [284, 430], [244, 446], t))));
+  // E: a tall open zigzag.
+  await stroke([
+    ...range(10, (t) => slant(bez([292, 332], [268, 352], [282, 368], t))),
+    ...range(8, (t) => slant(bez([282, 368], [296, 364], [304, 362], t))).slice(1),
+    ...range(10, (t) => slant(bez([304, 362], [272, 380], [288, 402], t))).slice(1),
+  ]);
+  // Smaller loops for "ffiong", trailing off.
+  await stroke(range(60, (t) => {
+    const th = 0.9 + t * 3.8 * Math.PI;
+    const d = 9 + 2 * Math.sin(t * 5);
+    return slant([306 + r * th - d * Math.sin(th), 394 - (r - d * Math.cos(th)) * 1.2]);
+  }));
   // Underline flourish.
-  await stroke(range(30, (t) => bez([78, 436], [210, 456], [344, 414], t)));
+  await stroke(range(30, (t) => bez([78, 436], [220, 458], [370, 416], t)));
 }
 
 (async () => {
@@ -109,12 +117,12 @@ async function drawSignature(page) {
   await host.getByRole('button', { name: /^Pickup truck 23/ }).first().click();
   await page.waitForTimeout(2500);
   await host.getByRole('button', { name: 'Check out', exact: true }).click();
-  await host.getByRole('button', { name: /Tariq Mansour/ }).waitFor({ timeout: 20000 });
+  await host.getByRole('button', { name: /Joseph Effiong/ }).waitFor({ timeout: 20000 });
   await page.waitForTimeout(2500);
   await shot(page, '04-check-out');
 
   // Hand-over: due date and signature, ready to confirm.
-  await host.getByRole('button', { name: /Hana Youssef/ }).click();
+  await host.getByRole('button', { name: /Joseph Effiong/ }).click();
   await page.waitForTimeout(1200);
   await host.getByRole('button', { name: 'Tomorrow', exact: true }).click();
   await page.waitForTimeout(1200);
@@ -124,7 +132,7 @@ async function drawSignature(page) {
   await drawSignature(page);
   await page.waitForTimeout(800);
   await host.getByRole('button', { name: 'Done' }).click();
-  await host.getByRole('img', { name: 'Signature of Hana Youssef' }).waitFor({ timeout: 20000 });
+  await host.getByRole('img', { name: 'Signature of Joseph Effiong' }).waitFor({ timeout: 20000 });
   await page.waitForTimeout(3000);
   const change = host.getByRole('button', { name: 'Change', exact: true });
   console.log('Change button before scroll', JSON.stringify(await change.boundingBox()));
