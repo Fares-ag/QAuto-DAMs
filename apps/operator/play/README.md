@@ -13,7 +13,7 @@ package name is permanent once the first release is uploaded.
 | Upload key             | `secrets/qauto-dam-upload.jks` (alias `upload`) with its passwords in `secrets/qauto-dam-upload.key.properties`. Neither is in git.                         |
 | Signing                | `android/key.properties` (a copy of the file above, not in git) makes release builds sign with the upload key. Without it they fall back to the debug key. |
 | Icons and store art    | `play/make-graphics.mjs` draws the launcher icons, `graphics/icon-512.png` and `graphics/feature-graphic-1024x500.png` from `assets/QAuto Logo.svg`        |
-| Screenshots            | `graphics/screenshots/`, taken from demo data, not real records                                                                                            |
+| Screenshots            | `graphics/screenshots/`: six 1080×1920 mockups (phone frame plus headline) made by `make-screenshots.mjs` from the raw captures in `graphics/raw/`, which `capture-screens.cjs` takes from demo data on the local emulators, never real records |
 | Privacy policy         | `web/privacy.html`, served at https://qauto-dam.web.app/privacy.html once the Operator web app is deployed                                                 |
 | Reviewer sign-in       | An operator account `play-reviewer@qauto-dam.firebaseapp.com` on the live project; its password is in `secrets/play-reviewer.txt`                         |
 
@@ -31,6 +31,28 @@ after `+` must go up each time; `1.0.0+1` is the first release). Then:
 cd apps/operator && flutter build appbundle --release
 # → build/app/outputs/bundle/release/app-release.aab
 ```
+
+## Remaking the store graphics
+
+Needed after a change to the logo or to the screens shown. All scripts use
+Chrome through the Playwright installed in `admin-portal/`.
+
+```sh
+# 1. App served from the local emulators (Java 21 on PATH; from the repo root)
+cd apps/operator && flutter build web --release --dart-define=USE_FIREBASE_EMULATORS=true && cd ../..
+firebase emulators:start --only auth,firestore,storage,functions --project demo-qa   # leave running
+cd admin-portal && node scripts/seed-emulators.mjs && cd ..
+node apps/operator/play/demo-data.cjs                 # extra staff, check-outs, issues, reminders
+(cd apps/operator/build/web && python -m http.server 8090 --bind 127.0.0.1)          # leave running
+
+# 2. Raw captures (412×732 at 3×) into graphics/raw, then the mockups and the feature graphic
+node apps/operator/play/capture-screens.cjs
+node apps/operator/play/make-screenshots.mjs
+node apps/operator/play/make-graphics.mjs
+```
+
+Then stop the emulators and the web server. The emulators write large debug
+logs in the directory they were started from; delete them.
 
 ## In Play Console (first release)
 

@@ -6,7 +6,7 @@
 // Writes the Android icons into apps/operator/android/app/src/main/res and
 // the store graphics (512 px icon, 1024×500 feature graphic) into
 // apps/operator/play/graphics.
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -34,14 +34,26 @@ function iconHtml(size, { scale, radius, background }) {
     </div></body></html>`
 }
 
+// The feature graphic: name and tagline on the left, the Today screen in a
+// phone frame on the right (graphics/raw/01-today.png from
+// capture-screens.cjs; the frame is left out when that capture is missing).
 function featureHtml() {
-  return `<html><body style="margin:0">
-    <div style="width:1024px;height:500px;background:${PAPER};display:flex;align-items:center;justify-content:center;gap:48px;font-family:'Segoe UI',Roboto,Arial,sans-serif;color:${INK}">
-      <div style="width:200px;height:200px">${logo}</div>
-      <div>
-        <div style="font-size:84px;font-weight:800;letter-spacing:-2px;line-height:1">Q Auto DAM</div>
-        <div style="font-size:34px;font-weight:500;margin-top:18px;color:#555">Asset inventory for operators</div>
+  const todayPng = join(here, 'graphics', 'raw', '01-today.png')
+  const phone = existsSync(todayPng)
+    ? `<div style="position:absolute;left:660px;top:64px;width:300px;padding:10px;border-radius:38px;background:${INK};box-shadow:0 30px 70px rgba(0,0,0,.22)">
+         <img src="data:image/png;base64,${readFileSync(todayPng).toString('base64')}" style="display:block;width:300px;border-radius:28px">
+       </div>`
+    : ''
+  return `<html><head><meta charset="utf-8">
+    <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;800&display=swap" rel="stylesheet">
+    </head><body style="margin:0">
+    <div style="position:relative;width:1024px;height:500px;overflow:hidden;background:${PAPER};font-family:Manrope,'Segoe UI',Roboto,Arial,sans-serif;color:${INK}">
+      <div style="position:absolute;left:72px;top:88px;width:560px">
+        <div style="width:72px;height:72px;margin-bottom:34px">${logo}</div>
+        <div style="font-size:78px;font-weight:800;letter-spacing:-2.6px;line-height:1">Q Auto DAM</div>
+        <div style="font-size:30px;font-weight:500;line-height:1.3;margin-top:22px;color:#5c5c5c">Scan, check out and track company assets from your phone.</div>
       </div>
+      ${phone}
     </div></body></html>`
 }
 
@@ -50,7 +62,8 @@ const page = await browser.newPage()
 
 async function shoot(html, width, height, file, transparent = false) {
   await page.setViewportSize({ width, height })
-  await page.setContent(html)
+  await page.setContent(html, { waitUntil: 'load' })
+  await page.evaluate(() => document.fonts.ready)
   mkdirSync(dirname(file), { recursive: true })
   writeFileSync(file, await page.screenshot({ omitBackground: transparent }))
 }
