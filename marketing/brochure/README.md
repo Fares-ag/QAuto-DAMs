@@ -22,13 +22,29 @@ node marketing/brochure/make-brochure-v2.mjs [output folder]
 ```
 
 Writes `Q-Auto-DAM-brochure-v2.pdf`, `Q-Auto-DAM-brochure-v2-print.pdf` and
-`pages/` into `~/Downloads/Q Auto DAM brochure/v2`. It uses the same inputs
-plus `photos/cover-scan@2x.jpg` (the phone scanning the label the right way
-round; `cover-scan.jpg` enlarged 2x with Lanczos and a light unsharp mask,
-to be replaced by a true 4K version), `photos/hand-over.jpg`, the
-bilingual wordmark (`assets/Q-Auto White.svg`) and the sign-in screen's
-pattern (`assets/Login Background Pattern.svg`). Version 1 uses
+`pages/` (300 ppi previews) into `~/Downloads/Q Auto DAM brochure/v2`. On top
+of version 1's inputs it uses `photos/cover-scan@2x.jpg` (the phone scanning
+the label the right way round), `photos/hand-over@2x.jpg`,
+`photos/assets/*@2x.jpg`, `shots/portal-dashboard.html`, the bilingual
+wordmark (`assets/Q-Auto White.svg`) and the sign-in screen's pattern
+(`assets/Login Background Pattern.svg`). Version 1 uses
 `photos/scan-floor-jack.jpg`, in which the phone faces the wrong way.
+
+Version 2 keeps everything sharp on screen as well as in print:
+
+- **App screens** are never shown narrower than 70 mm, or they are shown as
+  a close-up of part of a screen (the phone's `scroll` option). A whole
+  phone at 45-55 mm shrinks the app's text to about 4 pt, which a screen
+  can only draw as a grey smudge next to the brochure's own text.
+- **The Admin portal** is a static copy of the dashboard
+  (`shots/portal-dashboard.html`, made by `snapshot-portal.cjs` from the
+  demo data), placed in an iframe and printed as real text and shapes. It
+  uses static Montserrat files (`fonts/Montserrat-*.ttf`), as the
+  portal's variable font would turn into Type 3 glyphs in the PDF.
+- **Photos** are enlarged 2x by `upscale.py` (Real-ESRGAN x2plus on the CPU,
+  mixed 4:1 with a Lanczos enlargement; the docstring says where the
+  weights come from). The originals are 1152 x 2048 (cover), 2048 x 1152
+  (hand-over) and 1280 x 720 (assets).
 
 ## What it uses
 
@@ -36,8 +52,11 @@ pattern (`assets/Login Background Pattern.svg`). Version 1 uses
 | ------------------------------------------- | ----------------------------------------------------------------------- |
 | `apps/operator/play/graphics/raw/*.png`     | `apps/operator/play/capture-screens.cjs` (Operator app, demo data)      |
 | `shots/portal-*.png`                        | `capture-portal.cjs` (Admin portal, demo data; see the comment at its top for the servers it needs) |
+| `shots/portal-dashboard.html`               | `snapshot-portal.cjs` (same servers)                                    |
 | `photos/*.jpg`, `apps/operator/play/demo-photos/*.jpg` | Generated stock-style pictures, not photos of real Q-Auto assets |
-| `fonts/Manrope-*.ttf`                       | Static weights cut from the Manrope variable font (SIL OFL, `fonts/OFL.txt`) with fontTools |
+| `photos/**/*@2x.jpg`                        | `upscale.py` from the pictures above                                    |
+| `fonts/Manrope-*.ttf`                       | Static weights cut from the Manrope variable font (SIL OFL, `fonts/OFL-Manrope.txt`) with fontTools |
+| `fonts/Montserrat-*.ttf`                    | Static weights cut from `@fontsource-variable/montserrat` in `admin-portal/` (SIL OFL, `fonts/OFL-Montserrat.txt`) |
 | `assets/QAuto Logo.svg`                     | The logo                                                                |
 
 Two choices that keep the print PDF clean for print shops:

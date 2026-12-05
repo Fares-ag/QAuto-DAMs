@@ -12,6 +12,12 @@
 // phone scans the label the right way round, a photo of a signed hand-over,
 // Q-Auto's bilingual wordmark and the diagonal pattern from the sign-in
 // screen, numbered sections, and spreads that pair up (light, dark, light).
+//
+// Sharpness: app screenshots are shown at 70 mm or wider (or as a close-up of
+// part of a screen), so their text is not shrunk below what a screen can
+// draw cleanly; the Admin portal is a static copy of the page
+// (shots/portal-dashboard.html, from snapshot-portal.cjs) and prints as real
+// text and shapes; the photos are 2x Real-ESRGAN enlargements (upscale.py).
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { homedir, tmpdir } from 'node:os'
@@ -35,9 +41,15 @@ const WEB_URL = 'https://qauto-dam.web.app'
 // ── Pictures and brand ──────────────────────────────────────────────────────
 const fileUrl = (...p) => pathToFileURL(join(...p)).href
 const app = (n) => fileUrl(root, 'apps', 'operator', 'play', 'graphics', 'raw', `${n}.png`)
-const portal = (n) => fileUrl(here, 'shots', `${n}.png`)
+const portal = (n) => fileUrl(here, 'shots', `${n}.html`)
 const photo = (n) => fileUrl(here, 'photos', n)
-const demoPhoto = (n) => fileUrl(root, 'apps', 'operator', 'play', 'demo-photos', n)
+const assetPhoto = (n) => fileUrl(here, 'photos', 'assets', n)
+
+// The portal snapshot is a 1280 x 800 page, scaled into the laptop's screen.
+const PORTAL = { width: 1280, height: 800, screenMm: 164 }
+const portalScale = (PORTAL.screenMm * 96) / 25.4 / PORTAL.width
+// App screenshots are 1236 x 2196 px (412 x 732 CSS px at 3x).
+const APP_W = 1236
 const asset = (n) => readFileSync(join(root, 'assets', n), 'utf8')
 
 const sized = (svg) => svg.replace(/width="[\d.]+"/, 'width="100%"').replace(/height="[\d.]+"/, 'height="100%"')
@@ -62,13 +74,22 @@ const qr = (text) =>
   QRCode.toString(text, { type: 'svg', errorCorrectionLevel: 'M', margin: 0, color: { dark: '#0e0e0eff', light: '#00000000' } })
 
 // ── Building blocks ─────────────────────────────────────────────────────────
-/** A phone in a frame; its size follows `width` (mm). */
-const phone = (src, width, { dark = false, style = '' } = {}) =>
-  `<div class="phone${dark ? ' on-dark' : ''}" style="font-size:${width}mm;${style}"><img src="${src}"></div>`
+/**
+ * A phone in a frame; its size follows `width` (mm). `scroll` (screenshot px)
+ * scrolls the screen, so a close-up can start further down the page.
+ */
+const phone = (src, width, { dark = false, style = '', scroll = 0 } = {}) => {
+  const shift = scroll ? ` style="margin-top:-${((scroll / APP_W) * 100).toFixed(3)}%"` : ''
+  return `<div class="phone${dark ? ' on-dark' : ''}" style="font-size:${width}mm;${style}"><div class="scr"><img src="${src}"${shift}></div></div>`
+}
 
-/** The top of a phone rising out of a tile: `height` mm of it shows. */
-const peek = (src, width, height, top = 6) =>
-  `<div class="peek" style="height:${height}mm">${phone(src, width, { style: `position:absolute;left:50%;top:${top}mm;transform:translateX(-50%)` })}</div>`
+/**
+ * The top of a phone rising out of a tile: `height` mm of it shows. Centred
+ * with auto margins, not left:50% + translate: an untransformed box reaching
+ * past the page edge makes Chrome shrink every page of the PDF to fit.
+ */
+const peek = (src, width, height, { top = 6, scroll = 0 } = {}) =>
+  `<div class="peek" style="height:${height}mm">${phone(src, width, { scroll, style: `position:absolute;left:0;right:0;margin:0 auto;top:${top}mm` })}</div>`
 
 const section = (no, title) => `<div class="sec"><span class="no">${no}</span><span class="rule"></span><span>${title}</span></div>`
 
@@ -116,7 +137,7 @@ async function pages(coverBg) {
 
   const why = `
   <section class="page paper"><div class="sheet">
-    <div class="band"><img src="${photo('hand-over.jpg')}"><div class="band-cap">Every hand-over is signed on the phone and saved with the asset.</div></div>
+    <div class="band"><img src="${photo('hand-over@2x.jpg')}"><div class="band-cap">Every hand-over is signed on the phone and saved with the asset.</div></div>
     <div class="trim">
       ${section('01', 'Why Q Auto DAM')}
       <h1>Equipment moves all day.<br>The record keeps up.</h1>
@@ -133,9 +154,10 @@ async function pages(coverBg) {
   const sigCrop = `<div class="sigcard"><div class="sigcrop"><img src="${app('05-hand-over')}"></div></div>`
   const steps = [
     ['01', 'Label', 'Administrators print QR labels from the portal, three to a strip, on the label stock already in use. One goes on each asset.', `<div class="strip">${labels}</div>`],
-    ['02', 'Scan', 'Point the Operator app at the label and the asset opens: its photo, status, location and who has it.', peek(app('03-item-detail'), 44, 48)],
+    // Close-ups at 76 mm: the asset's name, place and holder; the first alerts.
+    ['02', 'Scan', 'Point the Operator app at the label and the asset opens: its photo, status, location and who has it.', peek(app('03-item-detail'), 76, 48, { top: 5, scroll: 846 })],
     ['03', 'Hand over', 'Pick the colleague, set a due date and let them sign on the phone. The signature is saved with the record.', sigCrop],
-    ['04', 'Return and track', 'Check the asset back in with one tap. Overdue returns, open issues and coming renewals show up in Alerts.', peek(app('06-alerts'), 44, 48)],
+    ['04', 'Return and track', 'Check the asset back in with one tap. Overdue returns, open issues and coming renewals show up in Alerts.', peek(app('06-alerts'), 76, 48, { top: 5, scroll: 285 })],
   ]
     .map(
       ([n, t, p, visual]) => `
@@ -161,7 +183,7 @@ async function pages(coverBg) {
     ['hydraulic-lift-1.jpg', 'Hydraulic lift 12', 'Equipment · Workshop'],
     ['laptop-1.jpg', 'Laptop 14', 'Electronics · Finance'],
   ]
-    .map(([f, n, m]) => `<div class="asset"><img src="${demoPhoto(f)}"><b>${n}</b><span>${m}</span></div>`)
+    .map(([f, n, m]) => `<div class="asset"><img src="${assetPhoto(f.replace('.jpg', '@2x.jpg'))}"><b>${n}</b><span>${m}</span></div>`)
     .join('')
 
   const operator = `
@@ -190,15 +212,11 @@ async function pages(coverBg) {
       ${section('03', 'The Operator app')}
       <h1>Clear screens.<br>Quick hand-overs.</h1>
       <p class="lead">Each screen does one job, in plain words, so a hand-over takes a few taps.</p>
-      <div class="trio">
-        ${phone(app('02-items'), 52, { dark: true, style: 'position:absolute;left:0;top:30mm' })}
-        ${phone(app('05-hand-over'), 70, { dark: true, style: 'position:absolute;left:50%;top:0;transform:translateX(-50%)' })}
-        ${phone(app('03-item-detail'), 52, { dark: true, style: 'position:absolute;right:0;top:30mm' })}
-      </div>
-      <div class="captions">
-        <div><b>Every asset, one search</b>Filter by status, department or location and open any item in a tap.</div>
-        <div><b>Signed on screen</b>The receiver signs on the phone and the signature stays with the record.</div>
-        <div><b>Know who has what</b>Each asset shows its holder, the due date, photos and history.</div>
+      <div class="duo">
+        <figure>${phone(app('02-items'), 80, { dark: true })}
+          <figcaption><b>Every asset, one search</b>Filter by status, department or location and open any item in a tap.</figcaption></figure>
+        <figure>${phone(app('05-hand-over'), 80, { dark: true })}
+          <figcaption><b>Signed on screen</b>The receiver signs on the phone and the signature stays with the record.</figcaption></figure>
       </div>
       <div class="available">
         <div class="chip"><span class="ci">${icon('Smartphone')}</span>Android · Google Play</div>
@@ -215,7 +233,8 @@ async function pages(coverBg) {
     <h1>Run the whole inventory<br>from your desk.</h1>
     <p class="lead wide">Administrators manage people, assets, labels and reports in a web portal. What the Operator app records shows up here as it happens.</p>
     <div class="laptop">
-      <div class="lid"><span class="cam"></span><img src="${portal('portal-dashboard')}"></div>
+      <div class="lid"><span class="cam"></span>
+        <div class="pscr"><iframe src="${portal('portal-dashboard')}" scrolling="no" tabindex="-1" title="Admin portal"></iframe></div></div>
       <div class="base"></div>
     </div>
     <div class="features three">
@@ -286,7 +305,7 @@ async function pages(coverBg) {
           </div></div></li>
         <li><span class="big">3</span><div><h3>Sign in and scan</h3><p>Scan the label on any asset to open it. From there, hand it over, check it in or report a problem.</p></div></li>
       </ol>
-      ${phone(app('01-today'), 60, { dark: true, style: 'position:absolute;right:16mm;top:96mm' })}
+      ${phone(app('01-today'), 70, { dark: true, style: 'position:absolute;right:14mm;top:92mm' })}
       <div class="back-foot">
         <div class="wm">${wordmarkWhite}</div>
         <div class="contact">
@@ -362,7 +381,8 @@ function css(mode) {
            box-shadow: 0 .05em .12em rgba(0,0,0,.22), 0 .012em .035em rgba(0,0,0,.14) }
   .phone::before { content: ''; position: absolute; right: -.007em; top: .3em; width: .008em; height: .13em; border-radius: 0 .004em .004em 0; background: #1c1c1c }
   .phone::after { content: ''; position: absolute; left: -.007em; top: .24em; width: .008em; height: .2em; border-radius: .004em 0 0 .004em; background: #1c1c1c }
-  .phone img { display: block; width: 100%; border-radius: .064em }
+  .phone .scr { overflow: hidden; border-radius: .064em; aspect-ratio: 1236 / 2196 }
+  .phone .scr img { display: block; width: 100% }
   .phone.on-dark { background: linear-gradient(150deg, #4a4a4a 0%, #222 22%, #1a1a1a 70%, #3a3a3a 100%);
                    box-shadow: 0 0 0 .25mm #3a3a3a, 0 .06em .16em rgba(0,0,0,.7) }
   .peek { position: relative; overflow: hidden }
@@ -370,7 +390,9 @@ function css(mode) {
   .lid { position: relative; background: linear-gradient(180deg, #1c1c1c, #0b0b0b); border-radius: 3.6mm 3.6mm .8mm .8mm;
          padding: 3mm 3mm 3.4mm; box-shadow: 0 0 0 .3mm #2c2c2c, 0 2.4mm 7mm rgba(0,0,0,.18) }
   .lid .cam { position: absolute; left: 50%; top: 1.1mm; width: 1mm; height: 1mm; margin-left: -.5mm; border-radius: 50%; background: #333 }
-  .lid img { display: block; width: 100%; border-radius: .6mm }
+  .pscr { position: relative; width: 100%; aspect-ratio: ${PORTAL.width} / ${PORTAL.height}; overflow: hidden; border-radius: .6mm; background: #f9fafb }
+  .pscr iframe { position: absolute; left: 0; top: 0; width: ${PORTAL.width}px; height: ${PORTAL.height}px; border: 0;
+                 transform: scale(${portalScale.toFixed(6)}); transform-origin: 0 0 }
   .base { position: relative; height: 4.4mm; margin: 0 -10mm; border-radius: 0 0 5.5mm 5.5mm / 0 0 3.8mm 3.8mm;
           background: linear-gradient(180deg, #ecebe7 0%, #d6d5d0 50%, #b4b3ae 100%); box-shadow: 0 2.6mm 4.5mm rgba(0,0,0,.16) }
   .base::before { content: ''; position: absolute; left: 50%; top: 0; width: 28mm; height: 1.6mm; transform: translateX(-50%);
@@ -448,10 +470,11 @@ function css(mode) {
   /* 5 · Showcase */
   .pattern { position: absolute; width: 300mm; height: 201.5mm; right: -92mm; top: 64mm }
   .pattern.back { right: -70mm; top: auto; bottom: -26mm; width: 330mm; height: 221.6mm }
-  .trio { position: relative; height: 124mm; margin-top: 14mm }
-  .captions { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8mm; margin-top: 10mm; padding-top: 5mm;
-              border-top: .25mm solid #333; font-size: 8.6pt; line-height: 1.5; color: var(--dmuted); font-weight: 500 }
-  .captions b { display: block; color: #fff; font-size: 10.4pt; font-weight: 800; margin-bottom: 1mm }
+  .duo { display: flex; justify-content: space-between; margin-top: 12mm; position: relative }
+  .duo figure { margin: 0; width: 80mm }
+  .duo figcaption { margin-top: 7mm; padding-top: 4.4mm; border-top: .25mm solid #333; font-size: 8.6pt; line-height: 1.5;
+                    color: var(--dmuted); font-weight: 500 }
+  .duo figcaption b { display: block; color: #fff; font-size: 10.4pt; font-weight: 800; margin-bottom: 1mm }
   .available { position: absolute; left: 16mm; right: 16mm; bottom: 24mm; display: flex; gap: 3mm }
   .chip { display: flex; align-items: center; gap: 2mm; padding: 2.4mm 4mm; border-radius: 10mm; background: var(--card);
           box-shadow: 0 0 0 .25mm var(--dline); font-size: 8.2pt; font-weight: 700 }
@@ -540,8 +563,7 @@ const browser = await chromium.launch({ channel: process.env.PW_CHANNEL ?? 'chro
 
 // The cover background (photo, fades and black) as one 300 ppi picture for
 // the 216 x 303 mm bleed box, so the PDF has no see-through layer there.
-// photos/cover-scan@2x.jpg is cover-scan.jpg enlarged 2x with Lanczos and a
-// light unsharp mask; swap in a true 4K version when one is available.
+// photos/cover-scan@2x.jpg is cover-scan.jpg enlarged 2x by upscale.py.
 {
   const file = join(work, 'cover.html')
   writeFileSync(
@@ -573,18 +595,30 @@ async function open(mode, scale = 1) {
     [500, 600, 700, 800].every((w) => document.fonts.check(`${w} 12pt 'Manrope Brochure'`)),
   )
   if (!fonts) throw new Error('Manrope did not load from fonts/')
+  // The portal snapshot (an iframe) must have its static Montserrat loaded.
+  for (const frame of page.frames()) {
+    if (frame === page.mainFrame()) continue
+    const loaded = await frame.evaluate(async () => {
+      await document.fonts.ready
+      return [...document.fonts].filter((f) => f.status === 'loaded').length
+    })
+    if (!loaded) throw new Error('The portal snapshot has no fonts loaded: ' + frame.url())
+  }
   return page
 }
 
-const screen = await open('screen', 2.5)
+// Previews at 300 ppi (A4 = 2480 x 3508 px).
+const screen = await open('screen', 300 / 96)
 writeFileSync(join(OUT, 'Q-Auto-DAM-brochure-v2.pdf'), await screen.pdf({ preferCSSPageSize: true, printBackground: true }))
 const sections = await screen.$$('section.page')
 for (const [i, s] of sections.entries()) {
+  // Chrome paints the portal iframe only once it is on screen.
+  await s.evaluate((el) => el.scrollIntoView({ block: 'start' }))
+  await screen.waitForTimeout(600)
   const b = await s.boundingBox()
   await screen.screenshot({
     path: join(OUT, 'pages', `page-${i + 1}.png`),
     clip: { x: b.x + 0.5, y: b.y + 0.5, width: b.width - 1, height: b.height - 1 },
-    fullPage: true,
   })
 }
 await screen.close()
