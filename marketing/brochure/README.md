@@ -15,6 +15,21 @@ The default output folder is `~/Downloads/Q Auto DAM brochure`. It gets:
 | `Q-Auto-DAM-brochure-print.pdf` | The print shop: 3 mm bleed, crop marks, trim and bleed boxes set     |
 | `pages/page-1.png` … `page-8.png` | Previews                                                           |
 
+### Version 2
+
+```sh
+node marketing/brochure/make-brochure-v2.mjs [output folder]
+```
+
+Writes `Q-Auto-DAM-brochure-v2.pdf`, `Q-Auto-DAM-brochure-v2-print.pdf` and
+`pages/` into `~/Downloads/Q Auto DAM brochure/v2`. It uses the same inputs
+plus `photos/cover-scan@2x.jpg` (the phone scanning the label the right way
+round; `cover-scan.jpg` enlarged 2x with Lanczos and a light unsharp mask,
+to be replaced by a true 4K version), `photos/hand-over.jpg`, the
+bilingual wordmark (`assets/Q-Auto White.svg`) and the sign-in screen's
+pattern (`assets/Login Background Pattern.svg`). Version 1 uses
+`photos/scan-floor-jack.jpg`, in which the phone faces the wrong way.
+
 ## What it uses
 
 | Input                                       | Made by                                                                 |
