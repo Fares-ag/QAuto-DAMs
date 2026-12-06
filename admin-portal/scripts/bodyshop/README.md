@@ -75,3 +75,27 @@ What the import writes:
 - puts the asset-ID counter back, if nothing else has moved it.
 
 Tests for the row-to-document mapping: `node --test scripts/bodyshop/mapping.test.mjs`.
+
+## Audi lifts recorded twice
+
+The live dry run showed that the workbook's Lifts & Machines sheet was already in the system, twice. There were two records per lift:
+
+- the 2025 tagging round, such as `2025_00400`, with QR tags, photos and SAP data;
+- an Aug 2026 import, such as `AU01`, with serial numbers and models.
+
+Those lines were left out of the import. `merge-audi-lifts.mjs` merges the 21 Audi pairs that the site list confirms. For each pair it:
+
+- keeps the tagged record;
+- copies the serial number, model and AU code onto it, filling only empty fields and touching no finance field;
+- removes the AU record;
+- writes a history entry for each change.
+
+```sh
+node scripts/bodyshop/merge-audi-lifts.mjs --target live                    # dry run: checks every pair
+node scripts/bodyshop/merge-audi-lifts.mjs --target live --write --confirm  # backup, then merge
+node scripts/bodyshop/merge-audi-lifts.mjs --target live --undo --confirm   # restore from the backup
+```
+
+The backup is `lift-merge-backup-<target>.json` in the output folder.
+
+The VW lifts and the unmatched records are left as they are. `lift-reconciliation.xlsx` lists them for a site check.
